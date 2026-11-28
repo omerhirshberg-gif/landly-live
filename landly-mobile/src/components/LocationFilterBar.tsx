@@ -1,12 +1,11 @@
 import { useMemo, useState } from 'react'
-import { FlatList, Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import {Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native'
 import { citiesOfRegion, cityLabel, ISRAEL_REGIONS, type RegionId } from '@shared/israelCities'
 import { RADII_KM, type LocationFilter, type RadiusKm } from '@shared/perks/locationFilter'
 import AppText from './AppText'
 import LineIcon from './LineIcon'
 import DirectionalIcon from './DirectionalIcon'
-import SheetSlot, { SCRIM_COLOR, useSheetBounds } from './SheetSlot'
+import SwipeSheet, { SheetFlatList } from './SwipeSheet'
 import { useLang } from '../i18n/LangProvider'
 import { webOnly } from '../lib/webStyles'
 import { colors } from '../theme'
@@ -53,8 +52,6 @@ export default function LocationFilterBar({ filter, onRadius, onClear }: {
 
 export function AreaPickerSheet({ visible, onClose, onPick }: { visible: boolean; onClose: () => void; onPick: (a: Extract<LocationFilter, { kind: 'area' }>) => void }) {
   const { t, lang, isRtl } = useLang()
-  const insets = useSafeAreaInsets()
-  const bounds = useSheetBounds()
   const [region, setRegion] = useState<RegionId | null>(null)
   const [query, setQuery] = useState('')
   const q = query.trim().toLowerCase()
@@ -70,41 +67,36 @@ export function AreaPickerSheet({ visible, onClose, onPick }: { visible: boolean
         ...cities.map((c) => ({ key: c.he, label: c.label, onPress: () => { close(); onPick({ kind: 'area', region: null, city: c.he }) } })),
       ]
   return (
-    <Modal visible={visible} transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={close}>
-      <Pressable style={styles.scrim} onPress={close} accessibilityRole="button" accessibilityLabel={t('avatar_cancel')} />
-      <SheetSlot>
-        <View style={[styles.sheet, bounds, { paddingBottom: insets.bottom + 8, direction: isRtl ? 'rtl' : 'ltr' }]} accessibilityViewIsModal>
-          <View style={styles.handle} />
-          <View style={styles.sheetHead}>
-            {region && !q ? (
-              <Pressable accessibilityRole="button" accessibilityLabel={t('loc_back')} onPress={() => setRegion(null)} style={styles.back} hitSlop={8}>
-                <DirectionalIcon name="chevronStart" size={18} color={colors.textStrong} strokeWidth={2} />
-              </Pressable>
-            ) : null}
-            <AppText accessibilityRole="header" style={styles.sheetTitle}>{region && !q ? regionName : t('loc_region_title')}</AppText>
-          </View>
-          <View style={styles.search}>
-            <LineIcon name="search" size={16} color={colors.textFaint} strokeWidth={2} />
-            <TextInput value={query} onChangeText={setQuery} placeholder={t('loc_city_search')} placeholderTextColor={colors.textFaint} style={[styles.input, { textAlign: isRtl ? 'right' : 'left' }]} accessibilityLabel={t('loc_city_search')} />
-          </View>
-          <FlatList
-            showsVerticalScrollIndicator={false}
-            showsHorizontalScrollIndicator={false}
-            data={rows}
-            keyExtractor={(r) => r.key}
-            style={styles.list}
-            keyboardShouldPersistTaps="handled"
-            ListEmptyComponent={<AppText style={styles.empty}>{t('loc_no_cities')}</AppText>}
-            renderItem={({ item }) => (
-              <Pressable accessibilityRole="button" onPress={item.onPress} style={({ pressed }) => [styles.item, pressed && styles.itemPressed]}>
-                <AppText style={[styles.itemText, item.strong && styles.itemStrong]}>{item.label}</AppText>
-                {item.chevron && <DirectionalIcon name="chevronEnd" size={16} color={colors.textFaint} strokeWidth={2} />}
-              </Pressable>
-            )}
-          />
-        </View>
-      </SheetSlot>
-    </Modal>
+    <SwipeSheet visible={visible} onClose={close} scrimLabel={t('avatar_cancel')} style={styles.sheet}>
+      <View style={styles.handle} />
+      <View style={styles.sheetHead}>
+        {region && !q ? (
+          <Pressable accessibilityRole="button" accessibilityLabel={t('loc_back')} onPress={() => setRegion(null)} style={styles.back} hitSlop={8}>
+            <DirectionalIcon name="chevronStart" size={18} color={colors.textStrong} strokeWidth={2} />
+          </Pressable>
+        ) : null}
+        <AppText accessibilityRole="header" style={styles.sheetTitle}>{region && !q ? regionName : t('loc_region_title')}</AppText>
+      </View>
+      <View style={styles.search}>
+        <LineIcon name="search" size={16} color={colors.textFaint} strokeWidth={2} />
+        <TextInput value={query} onChangeText={setQuery} placeholder={t('loc_city_search')} placeholderTextColor={colors.textFaint} style={[styles.input, { textAlign: isRtl ? 'right' : 'left' }]} accessibilityLabel={t('loc_city_search')} />
+      </View>
+      <SheetFlatList
+        showsVerticalScrollIndicator={false}
+        showsHorizontalScrollIndicator={false}
+        data={rows}
+        keyExtractor={(r) => r.key}
+        style={styles.list}
+        keyboardShouldPersistTaps="handled"
+        ListEmptyComponent={<AppText style={styles.empty}>{t('loc_no_cities')}</AppText>}
+        renderItem={({ item }) => (
+          <Pressable accessibilityRole="button" onPress={item.onPress} style={({ pressed }) => [styles.item, pressed && styles.itemPressed]}>
+            <AppText style={[styles.itemText, item.strong && styles.itemStrong]}>{item.label}</AppText>
+            {item.chevron && <DirectionalIcon name="chevronEnd" size={16} color={colors.textFaint} strokeWidth={2} />}
+          </Pressable>
+        )}
+      />
+    </SwipeSheet>
   )
 }
 
@@ -115,7 +107,6 @@ const styles = StyleSheet.create({
   pillOn: { backgroundColor: colors.brand, borderColor: colors.brand },
   pillText: { fontSize: 13, fontWeight: '600', color: colors.textStrong },
   pillTextOn: { color: '#FFFFFF' },
-  scrim: { flex: 1, backgroundColor: SCRIM_COLOR },
   sheet: { backgroundColor: colors.surfaceContainer, borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingTop: 8, maxHeight: '82%', ...webOnly({ width: '100%', maxWidth: 560, alignSelf: 'center' }) },
   handle: { alignSelf: 'center', width: 32, height: 4, borderRadius: 2, backgroundColor: colors.textFaint, marginBottom: 8 },
   sheetHead: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 20, paddingVertical: 8 },

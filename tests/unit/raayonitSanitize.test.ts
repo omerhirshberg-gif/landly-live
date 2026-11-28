@@ -79,6 +79,7 @@ const EXPECTED: Record<string, string[]> = {
     'ארבל עיצוב פנים - מומלץ אמון הציבור',
   ],
   'Fashion and Shopping': [
+    'מגה ספורט',
     'aerie', 'ALDO', 'AMERICAN EAGLE', 'BILLABONG',
     'DIAMOND FACTORY', 'DKNY', 'EMPORIUM', 'Foot Locker',
     'FOX', 'G CONCEPT STORE', 'Gali', 'GOLF',
@@ -87,9 +88,6 @@ const EXPECTED: Record<string, string[]> = {
     'NAUTICA', 'NINE WEST', 'ONE PROJECT', 'POLGAT',
     'SAM EDELAMAN', 'SHOW/OFF', 'TALADA', 'Timberland',
     'VILEBREQUIN TEL AVIV', 'ארנקי עמנואל',
-  ],
-  'Sport and Fitness': [
-    'מגה ספורט',
   ],
 }
 
@@ -154,7 +152,8 @@ describe('catalogue finalising', () => {
     expect(cat('ספא לאונרדו')).toBe('Pampering Bundles')
     expect(cat('ארבל עיצוב פנים - מומלץ אמון הציבור')).toBe('Beauty and Skincare')
     for (const food of ['joya', 'טנדוקה', 'הסושיה', 'iz café', 'הפינה החלבית', 'הלובי']) expect(cat(food), food).toBe('Restaurants and Cafes')
-    expect(cat('מגה ספורט')).toBe('Sport and Fitness')
+    // A sporting-goods chain is a shop (no new category key outside BUSINESS_CATEGORIES).
+    expect(cat('מגה ספורט')).toBe('Fashion and Shopping')
     expect(cat('FOX')).toBe('Fashion and Shopping')
     expect(cat('FOX home')).toBe('Home and Furnishing')
     expect(cat('ADAM HOTELS')).toBe('Israel and Global Tourism')

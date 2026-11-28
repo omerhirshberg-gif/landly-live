@@ -17,8 +17,13 @@ vi.mock('@/lib/inventory/raayonitLiveDiff', async (original) => ({
 
 import { EMPTY_CATALOGUE_REASON, MAX_ADDITIONS, emptyCatalogueProblem, runDailySync, unknownPagesProblem } from '@/lib/inventory/raayonitDailySync'
 
+import { readFileSync } from 'node:fs'
+import { printListUrl } from '@/lib/inventory/raayonitPrintList'
+
 const html = '<html>תו על</html>'
-const fetcher = (async () => new Response(html, { headers: { 'content-type': 'text/html' } })) as unknown as typeof fetch
+const printHtml = readFileSync('tests/fixtures/raayonitPrintList.html', 'utf8')
+const page = (body: string) => new Response(body, { headers: { 'content-type': 'text/html' } })
+const fetcher = (async (url: string) => page(url === printListUrl() ? printHtml : html)) as unknown as typeof fetch
 const dbWith = (cards: Record<string, unknown>[]) => ({
   collection: () => ({ where: () => ({ get: async () => ({ docs: cards.map((data, i) => ({ id: `c${i}`, data: () => data })) }) }) }),
 }) as never

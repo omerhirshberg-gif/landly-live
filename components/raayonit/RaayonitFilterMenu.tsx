@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom'
 import { Check, MapPin, Navigation, SlidersHorizontal, X } from 'lucide-react'
 import { useLang } from '@/lib/i18n/useLang'
 import { useBodyScrollLock } from '@/lib/useBodyScrollLock'
+import { useSheetDrag } from '@/lib/useSheetDrag'
 import { useIsSheet } from '@/lib/useIsSheet'
 import type { RaayonitCategoryId } from '@/lib/offers/raayonitCategories'
 import type { Coordinates } from '@/lib/geo'
@@ -81,6 +82,7 @@ export default function RaayonitFilterMenu({
   }, [open, isSheet, close])
 
   useBodyScrollLock(open && isSheet)
+  useSheetDrag(panelRef, open && isSheet, close)
 
   const tile = (key: string, label: string, selected: boolean, onPick: () => void) => (
     <button key={key} type="button" role="radio" aria-checked={selected} onClick={onPick}

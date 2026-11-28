@@ -3,9 +3,11 @@ import { FieldValue, Timestamp, type Firestore } from 'firebase-admin/firestore'
 import { officialBrandName } from './raayonitBrandNames'
 import { indexUrl, networkUrl, parseNetworkIndex, parseNetworkPage, RAAYONIT_BASE, RAAYONIT_VOUCHER_NUM, type RaayonitBrand } from './raayonitCatalog'
 import { bundledCatalog, type SnapshotBrand, type TranslateBatch } from './raayonitCatalogSync'
-import { classifyAdded, diffCatalog, parseLiveDirectory, type AddedKind, type CatalogDiff, type ExistingCard, type LiveDirectory, type LiveEntry } from './raayonitLiveDiff'
+import { classifyAdded, diffCatalog, identitiesOf, parseLiveDirectory, type AddedKind, type CatalogDiff, type ExistingCard, type LiveDirectory, type LiveEntry } from './raayonitLiveDiff'
 import { brandOfRow, groupListing, isSuspended, parseSupplierInfo, type SupplierInfo } from './raayonitListing'
 import { finalizeCatalog } from './raayonitSanitize'
+import { parsePrintList, printIdentitySet, printListUrl, printProblem } from './raayonitPrintList'
+import { applyPrintReconcile, planPrintReconcile, readReconCards } from './raayonitPrintReconcile'
 import { sendSyncAlert, type AlertOutcome } from './raayonitSyncAlert'
 import { brandSourceKey } from './raayonitMigration'
 import { branchDrift, type DriftReport } from './raayonitBranchDrift'
@@ -20,6 +22,9 @@ import { methodChanges, methodFingerprint, recordBusinessChanges, snapshotOf, SN
 //                        isRaayonitDisplayEnabled(). Approving an addition publishes a known brand or stages an unknown one as
 //                        a draft; approving a removal soft-archives the card (never deleted, so vouchers keep working).
 // A safety guard stops the run, with no offer written, when the page looks wrong or the change is implausibly large.
+// Raayonit's PRINT page (the "הדפסה" button, raayonitPrintList.ts) is read first and is the source of truth for which businesses are listed
+// and under which section: it fixes each card's categories (raayonitPrintReconcile.ts) and hides a card whose business it no longer lists. An
+// HTTP error, a non-HTML answer or fewer than MIN_PRINT_ROWS rows stops the run before anything is read or written.
 
 export const MIN_LIVE_ROWS = 150
 export const MIN_LIVE_BRANDS = 150
@@ -52,6 +57,8 @@ export interface SyncReport {
   added: { key: string; nameHe: string; nameEn: string; kind: AddedKind; category: string }[]
   reactivated: { key: string; nameHe: string; kind: AddedKind }[]
   archived: { id: string; nameHe: string }[]
+  /** What the print page changed: cards re-categorised, cards hidden because the print page no longer lists them, print rows no card matches. */
+  print?: { rows: number; sections: number; updated: number; hidden: number; unlisted: number; hiddenNames: string[]; recategorised: { nameHe: string; from?: string; to: string }[] }
   alert?: AlertOutcome
 }
 
@@ -195,6 +202,20 @@ export async function runDailySync(db: Firestore, options: DailySyncOptions = {}
   }
 
   try {
+    // 0. The print page: the directory's source of truth. Unreadable, not HTML or too short: stop with nothing written.
+    let printHtml: string
+    try {
+      const got = await getText(fetcher, printListUrl())
+      if (!/text\/html/i.test(got.contentType)) throw new Error(`unexpected content-type ${got.contentType || '(none)'}`)
+      printHtml = got.text
+    } catch (err) {
+      return finish({ ...base, status: 'aborted_guard', abortReason: `the Raayonit print page could not be read: ${(err as Error).message}` })
+    }
+    const printList = parsePrintList(printHtml)
+    const printIssue = printProblem(printList, printHtml)
+    if (printIssue) return finish({ ...base, status: 'aborted_guard', abortReason: printIssue })
+    const printed = printIdentitySet(printList)
+
     // 1. The page, and whether it can be trusted.
     let html: string
     try {
@@ -216,7 +237,8 @@ export async function runDailySync(db: Firestore, options: DailySyncOptions = {}
     if (empty) return finish({ ...base, status: 'aborted_guard', abortReason: empty, counts: { ...emptyCounts(), rows: live.rows.length, liveBrands: live.entries.length } })
     let drift: DriftReport | undefined
     try { drift = branchDrift(live, existing) } catch (err) { console.error('[raayonit-sync] branch drift check failed', err) } // never blocks the sync
-    let entries = live.entries
+    // A named brand the print page does not list is not added; a network page is known by number only and is judged once it has a name.
+    let entries = live.entries.filter((e) => !e.nameHe || identitiesOf(e.nameHe, e.nameEn).some((i) => printed.has(i)))
     let diff = diffCatalog(entries, existing)
     if (diff.unresolved.length > 0) {
       if (diff.unresolved.length > MAX_ADDITIONS) {
@@ -238,12 +260,25 @@ export async function runDailySync(db: Firestore, options: DailySyncOptions = {}
     const tooBig = options.force ? null : changeProblem(diff, active)
     if (tooBig) return finish({ ...base, status: 'aborted_guard', abortReason: tooBig, counts: { ...counts, added: diff.added.length, reactivated: diff.reactivated.length, archived: diff.removed.length } })
 
+    // 2b. The print page against our cards: categories fixed, a business it no longer lists hidden (and so not recorded again as a removal).
+    const plan = planPrintReconcile(await readReconCards(db), printList)
+    if (plan.blocked && !options.force) return finish({ ...base, status: 'aborted_guard', abortReason: `print page: ${plan.blocked}`, counts: { ...counts, added: diff.added.length, reactivated: diff.reactivated.length, archived: diff.removed.length } })
+    const printReport: NonNullable<SyncReport['print']> = {
+      rows: printList.rows.length, sections: printList.sections.length, updated: plan.updates.length, hidden: plan.hide.length, unlisted: plan.unlisted.length,
+      hiddenNames: plan.hide.map((h) => h.nameHe), recategorised: plan.updates.filter((u) => u.raayonitCategory || u.category).map((u) => ({ nameHe: u.nameHe, from: u.raayonitCategory?.from ?? u.category?.from, to: u.raayonitCategory?.to ?? u.category!.to })),
+    }
+    if (!dry) {
+      await applyPrintReconcile(db, plan)
+      const hidden = new Set(plan.hide.map((h) => h.id))
+      diff = { ...diff, removed: diff.removed.filter((c) => !hidden.has(c.id)) }
+    }
+
     // 3. What each new or returning brand is, and how it goes out.
     const bundledLogos = new Map(bundledCatalog().map((b) => [b.key, !!b.logoFile]))
     const kinds = new Map<string, AddedKind>()
     const built: SnapshotBrand[] = []
     const reuse = new Map<string, string>()
-    const report: SyncReport = { ...base, counts, ...(drift ? { drift } : {}) }
+    const report: SyncReport = { ...base, counts, print: printReport, ...(drift ? { drift } : {}) }
     const wanted = [...diff.added.map((entry) => ({ entry, card: null as ExistingCard | null })), ...diff.reactivated]
     for (const { entry, card } of wanted) {
       let brand: RaayonitBrand | null = null

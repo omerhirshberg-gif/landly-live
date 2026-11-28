@@ -129,8 +129,7 @@ const CATEGORY_TABLE: ReadonlyArray<readonly [string, readonly string[]]> = [
     'NAUTICA', 'NINE WEST', 'ONE PROJECT', 'POLGAT',
     'SAM EDELAMAN', 'SHOW/OFF', 'TALADA', 'Timberland',
     'VILEBREQUIN TEL AVIV', 'ארנקי עמנואל',
-  ]],
-  ['Sport and Fitness', [
+    // A sporting-goods chain is a shop: Raayonit's directory has no fitness category and GoLandly keeps one shopping bucket for it.
     'מגה ספורט',
   ]],
 ]
@@ -148,7 +147,6 @@ export function knownCategory(nameHe: string, nameEn = ''): string | null {
 
 const SPA = /ספא|גלובל תו|קליניקה|spa\b/i
 const FOOD = /ארוחות|משלוחים|שולחן|מסעד|קפה|cafe|pizza|פיצה|בית קפה|ביס|סושי|sushi|burger|pretzel|bakery|מאפ/i
-const SPORT = /ספורט|כושר|fitness|gym/i
 const FUN = /סינמה|קולנוע|cinema|אטרקצי|חדרי בריחה|פארק|הצג/i
 
 /** The category for a brand: the table above, and for a business it does not list (a new brand on Raayonit's pages) a guess from its name and fine print. */
@@ -156,7 +154,6 @@ export function inferCategory(nameHe: string, restrictions: string[]): string {
   const known = knownCategory(nameHe, /^[\x20-\x7e]+$/.test(nameHe) ? nameHe : '')
   if (known) return known
   const hay = `${nameHe} ${restrictions.join(' ')}`
-  if (SPORT.test(hay)) return 'Sport and Fitness'
   if (SPA.test(hay)) return 'Pampering Bundles'
   if (FUN.test(hay)) return 'Attractions and Tours'
   if (FOOD.test(hay)) return 'Restaurants and Cafes'

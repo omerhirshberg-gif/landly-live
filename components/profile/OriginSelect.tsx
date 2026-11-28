@@ -6,6 +6,8 @@ import { ChevronRight, X } from 'lucide-react'
 import { countryName, flagEmoji } from '@/lib/auth/onboarding'
 import { isCountryCode } from '@/lib/profile/countryOfOrigin'
 import { useLang } from '@/lib/i18n/useLang'
+import { useIsSheet } from '@/lib/useIsSheet'
+import { useSheetDrag } from '@/lib/useSheetDrag'
 import CountryOfOriginPicker from './CountryOfOriginPicker'
 
 // Edit profile's "Country of origin" (the app's twin: OriginSelectRow and
@@ -27,6 +29,9 @@ export default function OriginSelect({ id, value, onChange }: { id: string; valu
     setOpen(false)
     rowRef.current?.focus()
   }
+  // On phones the sheet also drops with a downward swipe.
+  const isSheet = useIsSheet()
+  useSheetDrag(panelRef, open && isSheet, close)
 
   useEffect(() => {
     if (!open) return

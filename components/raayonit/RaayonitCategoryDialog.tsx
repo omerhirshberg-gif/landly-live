@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom'
 import { Search, X } from 'lucide-react'
 import { useLang } from '@/lib/i18n/useLang'
 import { useBodyScrollLock } from '@/lib/useBodyScrollLock'
+import { useSheetDrag } from '@/lib/useSheetDrag'
 import { useIsSheet } from '@/lib/useIsSheet'
 import type { OfferDocument } from '@/lib/firebase/offers'
 import { normalizeQuery } from '@/lib/perks/perksFilter'
@@ -28,6 +29,7 @@ export default function RaayonitCategoryDialog({ title, offers, onClose }: { tit
   const panelRef = useRef<HTMLDivElement>(null)
   const titleId = useId()
   useBodyScrollLock(true)
+  useSheetDrag(panelRef, isSheet, onClose)
   useEffect(() => { panelRef.current?.focus() }, [])
   const onKeyDown = (event: React.KeyboardEvent) => {
     if (event.key === 'Escape') { event.preventDefault(); onClose() }

@@ -1,10 +1,9 @@
 import { useState } from 'react'
-import { Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import {Platform, Pressable, StyleSheet, View } from 'react-native'
 import { DEFAULT_PERK_SORT, PERK_SORTS, PERK_SORT_LABELS, type CategoryFilter, type PerkSort } from '@shared/perks/perksFilter'
 import { OFFER_KINDS, OFFER_KIND_LABELS, type OfferKind } from '@shared/offers/offerKind'
 import AppText from './AppText'
-import SheetSlot, { SCRIM_COLOR, useSheetBounds } from './SheetSlot'
+import SwipeSheet, { SheetScrollView } from './SwipeSheet'
 import LineIcon from './LineIcon'
 import ScalePressable from './ScalePressable'
 import { useLang } from '../i18n/LangProvider'
@@ -77,9 +76,7 @@ export default function FilterSheet({
 }
 
 function FilterModal({ visible, values, onApply, facets, hideCategory, onClose }: { visible: boolean; values: FilterValues; onApply: (next: FilterValues) => void; facets: FilterFacets; hideCategory: boolean; onClose: () => void }) {
-  const { t, isRtl } = useLang()
-  const insets = useSafeAreaInsets()
-  const bounds = useSheetBounds()
+  const { t } = useLang()
   // The picks are a draft until "Show results"; it starts from what is applied each time the sheet opens.
   const [draft, setDraft] = useState<FilterValues>(values)
   const [allCategories, setAllCategories] = useState(false)
@@ -111,42 +108,37 @@ function FilterModal({ visible, values, onApply, facets, hideCategory, onClose }
   )
   const categories = allCategories ? facets.categories : facets.categories.slice(0, CHIPS_FOLDED)
   return (
-    <Modal visible={visible} transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
-      <Pressable style={styles.scrim} onPress={onClose} accessibilityRole="button" accessibilityLabel={t('avatar_cancel')} />
-      <SheetSlot>
-        <View style={[styles.sheet, bounds, { paddingBottom: insets.bottom + 8, direction: isRtl ? 'rtl' : 'ltr' }]} accessibilityViewIsModal>
-          <View style={styles.handle} />
-          <ScrollView showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false}>
-            <AppText accessibilityRole="header" style={styles.sectionTitle}>{t('filter_sort_by')}</AppText>
-            {PERK_SORTS.map((value) => row(value, t(PERK_SORT_LABELS[value]), value === draft.sort, () => setDraft((d) => ({ ...d, sort: value }))))}
-            <AppText accessibilityRole="header" style={styles.sectionTitle}>{t('filter_offer_type')}</AppText>
-            <View style={styles.chips}>
-              {OFFER_KINDS.filter((k) => facets.kinds[k] > 0 || draft.kind === k).map((k) => chip(k, t(OFFER_KIND_LABELS[k]), draft.kind === k, () => setDraft((d) => ({ ...d, kind: d.kind === k ? 'all' : k })), facets.kinds[k]))}
-            </View>
-            {!hideCategory && <>
-            <AppText accessibilityRole="header" style={styles.sectionTitle}>{t('filter_category')}</AppText>
-            <View style={styles.chips}>
-              {categories.map((c) => chip(c.key, c.label, draft.category === c.key, () => setDraft((d) => ({ ...d, category: d.category === c.key ? 'all' : c.key })), c.count))}
-              {facets.categories.length > CHIPS_FOLDED && (
-                <Pressable accessibilityRole="button" onPress={() => setAllCategories((v) => !v)} style={styles.moreLink}>
-                  <AppText style={styles.moreText}>{t(allCategories ? 'filter_show_fewer' : 'filter_show_all')}</AppText>
-                </Pressable>
-              )}
-            </View>
-            </>}
-          </ScrollView>
-          {/* Sticky footer: the high-contrast action, and a plain text reset. */}
-          <View style={styles.footer}>
-            <Pressable accessibilityRole="button" onPress={() => setDraft(DEFAULT_VALUES)} hitSlop={8} style={styles.reset}>
-              <AppText style={styles.resetText}>{t('filter_reset')}</AppText>
-            </Pressable>
-            <Pressable accessibilityRole="button" onPress={commit} style={({ pressed }) => [styles.apply, pressed && styles.applyPressed]}>
-              <AppText style={styles.applyText}>{t('filter_show_results')}</AppText>
-            </Pressable>
-          </View>
+    <SwipeSheet visible={visible} onClose={onClose} scrimLabel={t('avatar_cancel')} style={styles.sheet}>
+      <View style={styles.handle} />
+      <SheetScrollView showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false}>
+        <AppText accessibilityRole="header" style={styles.sectionTitle}>{t('filter_sort_by')}</AppText>
+        {PERK_SORTS.map((value) => row(value, t(PERK_SORT_LABELS[value]), value === draft.sort, () => setDraft((d) => ({ ...d, sort: value }))))}
+        <AppText accessibilityRole="header" style={styles.sectionTitle}>{t('filter_offer_type')}</AppText>
+        <View style={styles.chips}>
+          {OFFER_KINDS.filter((k) => facets.kinds[k] > 0 || draft.kind === k).map((k) => chip(k, t(OFFER_KIND_LABELS[k]), draft.kind === k, () => setDraft((d) => ({ ...d, kind: d.kind === k ? 'all' : k })), facets.kinds[k]))}
         </View>
-      </SheetSlot>
-    </Modal>
+        {!hideCategory && <>
+        <AppText accessibilityRole="header" style={styles.sectionTitle}>{t('filter_category')}</AppText>
+        <View style={styles.chips}>
+          {categories.map((c) => chip(c.key, c.label, draft.category === c.key, () => setDraft((d) => ({ ...d, category: d.category === c.key ? 'all' : c.key })), c.count))}
+          {facets.categories.length > CHIPS_FOLDED && (
+            <Pressable accessibilityRole="button" onPress={() => setAllCategories((v) => !v)} style={styles.moreLink}>
+              <AppText style={styles.moreText}>{t(allCategories ? 'filter_show_fewer' : 'filter_show_all')}</AppText>
+            </Pressable>
+          )}
+        </View>
+        </>}
+      </SheetScrollView>
+      {/* Sticky footer: the high-contrast action, and a plain text reset. */}
+      <View style={styles.footer}>
+        <Pressable accessibilityRole="button" onPress={() => setDraft(DEFAULT_VALUES)} hitSlop={8} style={styles.reset}>
+          <AppText style={styles.resetText}>{t('filter_reset')}</AppText>
+        </Pressable>
+        <Pressable accessibilityRole="button" onPress={commit} style={({ pressed }) => [styles.apply, pressed && styles.applyPressed]}>
+          <AppText style={styles.applyText}>{t('filter_show_results')}</AppText>
+        </Pressable>
+      </View>
+    </SwipeSheet>
   )
 }
 
@@ -184,7 +176,6 @@ const styles = StyleSheet.create({
   apply: { flex: 1, minHeight: 48, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.heading, ...webOnly({ cursor: 'pointer' }) },
   applyPressed: { opacity: 0.85 },
   applyText: { fontSize: 16, fontWeight: '700', color: colors.white },
-  scrim: { flex: 1, backgroundColor: SCRIM_COLOR },
   sheet: { backgroundColor: colors.surfaceContainer, borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingTop: 8, maxHeight: '86%', ...webOnly({ width: '100%', maxWidth: 560, alignSelf: 'center' }) },
   handle: { alignSelf: 'center', width: 32, height: 4, borderRadius: 2, backgroundColor: colors.textFaint, marginBottom: 8 },
   sectionTitle: { fontSize: 17, fontWeight: '700', color: colors.heading, paddingHorizontal: 24, paddingTop: 12, paddingBottom: 4 },

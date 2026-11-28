@@ -80,7 +80,9 @@ describe('mixed-category chains are split by listing section', () => {
 describe('the sync stores the rail category from the brand name too', () => {
   it('files Brown (numeric key 227) under hotels, not Chains', () => {
     expect(raayonitCategoryOf({ sourceKey: 'raayonit:227', brandName: 'BROWN' }, byKey)).toBe('hotels')
-    expect(raayonitCategoryOf({ sourceKey: 'raayonit:227' }, byKey)).toBe('networks')
+    // The print-page table answers for a network page by key alone, so a Brown card never falls back to Chains.
+    expect(raayonitCategoryOf({ sourceKey: 'raayonit:227' }, byKey)).toBe('hotels')
+    expect(raayonitCategoryOf({ sourceKey: 'raayonit:227' })).toBe('networks')
     expect(raayonitCategoryOf({ sourceKey: 'raayonit:l-u-hotels', brandName: 'יו' }, byKey)).toBe('hotels')
   })
   it('passes the brand name when the sync writes the category', async () => {

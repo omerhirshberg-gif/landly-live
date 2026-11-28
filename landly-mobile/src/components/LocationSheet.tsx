@@ -1,13 +1,12 @@
 import { useState } from 'react'
-import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import {ActivityIndicator, Pressable, StyleSheet, View } from 'react-native'
 import type { Coordinates } from '@shared/geo'
 import { ISRAEL_REGIONS } from '@shared/israelCities'
 import { DEFAULT_RADIUS_KM, RADII_KM, type LocationFilter, type RadiusKm } from '@shared/perks/locationFilter'
 import AppText from './AppText'
 import { areaName, AreaPickerSheet } from './LocationFilterBar'
 import { useNearMe } from '../lib/useNearMe'
-import SheetSlot, { SCRIM_COLOR, useSheetBounds } from './SheetSlot'
+import SwipeSheet, { SheetScrollView } from './SwipeSheet'
 import LineIcon from './LineIcon'
 import { useLang } from '../i18n/LangProvider'
 import { tick } from '../lib/haptics'
@@ -29,9 +28,7 @@ export default function LocationSheet({ visible, filter, onApply, onClose }: {
   onApply: (next: LocationFilter | null) => void
   onClose: () => void
 }) {
-  const { t, lang, isRtl } = useLang()
-  const insets = useSafeAreaInsets()
-  const bounds = useSheetBounds()
+  const { t, lang } = useLang()
   const [draft, setDraft] = useState<Draft>(() => draftOf(filter))
   const [error, setError] = useState<string | null>(null)
   const [cities, setCities] = useState(false)
@@ -63,46 +60,40 @@ export default function LocationSheet({ visible, filter, onApply, onClose }: {
   )
   const km = (n: number) => `${n} ${lang === 'he' ? 'ק״מ' : lang === 'ru' ? 'км' : 'km'}`
   return (
-    <Modal visible={visible} transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
-      <Pressable style={styles.scrim} onPress={onClose} accessibilityRole="button" accessibilityLabel={t('avatar_cancel')} />
-      <SheetSlot>
-        <View style={[styles.sheet, bounds, { paddingBottom: insets.bottom + 8, direction: isRtl ? 'rtl' : 'ltr' }]} accessibilityViewIsModal>
-          <View style={styles.handle} />
-          <ScrollView showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-            <AppText accessibilityRole="header" style={styles.title}>{t('loc_sheet_title')}</AppText>
-            <AppText accessibilityRole="header" style={styles.sectionTitle}>{t('loc_near_me_title')}</AppText>
-            {row('near', t('geo_near_me_current'), !!draft.coords, () => { void nearMe.locate() }, 'locate', requesting)}
-            {!!draft.coords && (
-              <View style={styles.pills} accessibilityRole="toolbar">
-                {RADII_KM.map((r) => (
-                  <Pressable key={r} accessibilityRole="button" accessibilityState={{ selected: draft.radiusKm === r }} accessibilityLabel={`${t('loc_radius_label')} ${r}`} onPress={() => { tick(); setDraft((d) => ({ ...d, radiusKm: r })) }} style={[styles.pill, draft.radiusKm === r && styles.pillOn]}>
-                    <AppText ltr style={[styles.pillText, draft.radiusKm === r && styles.pillTextOn]}>{km(r)}</AppText>
-                  </Pressable>
-                ))}
-              </View>
-            )}
-            {!!error && !draft.coords && <AppText accessibilityLiveRegion="polite" style={styles.error}>{error}</AppText>}
-            <AppText accessibilityRole="header" style={styles.sectionTitle}>{t('loc_choose_region_city')}</AppText>
-            {ISRAEL_REGIONS.map((r) => row(r.id, r.names[lang], draft.area?.region === r.id && !draft.area.city, () => pickArea({ kind: 'area', region: r.id, city: null }), 'pin'))}
-            {row('city', draft.area?.city ? areaName(draft.area, lang) : t('loc_other_city'), !!draft.area?.city, () => setCities(true), 'pin')}
-          </ScrollView>
-          <View style={styles.footer}>
-            <Pressable accessibilityRole="button" onPress={() => { setDraft({ coords: null, radiusKm: DEFAULT_RADIUS_KM, area: null }); setError(null) }} hitSlop={8} style={styles.reset}>
-              <AppText style={styles.resetText}>{t('loc_reset')}</AppText>
-            </Pressable>
-            <Pressable accessibilityRole="button" onPress={apply} style={({ pressed }) => [styles.apply, pressed && styles.applyPressed]}>
-              <AppText style={styles.applyText}>{t('loc_apply')}</AppText>
-            </Pressable>
+    <SwipeSheet visible={visible} onClose={onClose} scrimLabel={t('avatar_cancel')} style={styles.sheet}>
+      <View style={styles.handle} />
+      <SheetScrollView showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+        <AppText accessibilityRole="header" style={styles.title}>{t('loc_sheet_title')}</AppText>
+        <AppText accessibilityRole="header" style={styles.sectionTitle}>{t('loc_near_me_title')}</AppText>
+        {row('near', t('geo_near_me_current'), !!draft.coords, () => { void nearMe.locate() }, 'locate', requesting)}
+        {!!draft.coords && (
+          <View style={styles.pills} accessibilityRole="toolbar">
+            {RADII_KM.map((r) => (
+              <Pressable key={r} accessibilityRole="button" accessibilityState={{ selected: draft.radiusKm === r }} accessibilityLabel={`${t('loc_radius_label')} ${r}`} onPress={() => { tick(); setDraft((d) => ({ ...d, radiusKm: r })) }} style={[styles.pill, draft.radiusKm === r && styles.pillOn]}>
+                <AppText ltr style={[styles.pillText, draft.radiusKm === r && styles.pillTextOn]}>{km(r)}</AppText>
+              </Pressable>
+            ))}
           </View>
-          <AreaPickerSheet visible={cities} onClose={() => setCities(false)} onPick={(a) => { setCities(false); pickArea(a) }} />
-        </View>
-      </SheetSlot>
-    </Modal>
+        )}
+        {!!error && !draft.coords && <AppText accessibilityLiveRegion="polite" style={styles.error}>{error}</AppText>}
+        <AppText accessibilityRole="header" style={styles.sectionTitle}>{t('loc_choose_region_city')}</AppText>
+        {ISRAEL_REGIONS.map((r) => row(r.id, r.names[lang], draft.area?.region === r.id && !draft.area.city, () => pickArea({ kind: 'area', region: r.id, city: null }), 'pin'))}
+        {row('city', draft.area?.city ? areaName(draft.area, lang) : t('loc_other_city'), !!draft.area?.city, () => setCities(true), 'pin')}
+      </SheetScrollView>
+      <View style={styles.footer}>
+        <Pressable accessibilityRole="button" onPress={() => { setDraft({ coords: null, radiusKm: DEFAULT_RADIUS_KM, area: null }); setError(null) }} hitSlop={8} style={styles.reset}>
+          <AppText style={styles.resetText}>{t('loc_reset')}</AppText>
+        </Pressable>
+        <Pressable accessibilityRole="button" onPress={apply} style={({ pressed }) => [styles.apply, pressed && styles.applyPressed]}>
+          <AppText style={styles.applyText}>{t('loc_apply')}</AppText>
+        </Pressable>
+      </View>
+      <AreaPickerSheet visible={cities} onClose={() => setCities(false)} onPick={(a) => { setCities(false); pickArea(a) }} />
+    </SwipeSheet>
   )
 }
 
 const styles = StyleSheet.create({
-  scrim: { flex: 1, backgroundColor: SCRIM_COLOR },
   sheet: { backgroundColor: colors.surfaceContainer, borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingTop: 8, maxHeight: '86%', ...webOnly({ width: '100%', maxWidth: 560, alignSelf: 'center' }) },
   handle: { alignSelf: 'center', width: 32, height: 4, borderRadius: 2, backgroundColor: colors.textFaint, marginBottom: 8 },
   title: { fontSize: 20, lineHeight: 26, fontWeight: '800', color: colors.heading, paddingHorizontal: 24, paddingTop: 4, paddingBottom: 4 },

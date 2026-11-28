@@ -15,6 +15,7 @@ import { useLang } from '@/lib/i18n/useLang'
 import { webOfferHref } from '@/lib/offers/offerRoutes'
 import { superTavHeadline } from '@/lib/offers/superTav'
 import { useBodyScrollLock } from '@/lib/useBodyScrollLock'
+import { useSheetDrag } from '@/lib/useSheetDrag'
 
 // A bottom sheet below 1024px (the hamburger drawer owns the side), a popover from there.
 const SHEET_QUERY = '(max-width: 1023px)'
@@ -61,6 +62,8 @@ export default function WishlistPopover() {
   }, [])
 
   useBodyScrollLock(open && isSheet)
+  const sheetRef = useRef<HTMLDivElement>(null)
+  useSheetDrag(sheetRef, open && isSheet, close)
 
   const title = t('wishlist_popover_title')
   const content = <WishlistList ids={wishlistIds} count={wishlistCount} title={title} onNavigate={() => close()} onClose={isSheet ? () => close(true) : undefined} />
@@ -97,6 +100,7 @@ export default function WishlistPopover() {
           <div className="fixed inset-0 z-[1001]">
             <div aria-hidden="true" onClick={() => close()} className="perks-scrim absolute inset-0 bg-ink/30" />
             <div
+              ref={sheetRef}
               id={panelId}
               role="dialog"
               aria-modal="true"

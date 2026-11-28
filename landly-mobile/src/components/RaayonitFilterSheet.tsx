@@ -1,12 +1,11 @@
 import { useState } from 'react'
-import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import {Pressable, StyleSheet, View } from 'react-native'
 import type { RaayonitCategoryId } from '@shared/offers/raayonitCategories'
 import type { Coordinates } from '@shared/geo'
 import { RAAYONIT_REGION_LABEL_KEYS, type RaayonitRegionFilter } from '@shared/offers/raayonitRegions'
 import AppText from './AppText'
 import LineIcon from './LineIcon'
-import SheetSlot, { SCRIM_COLOR, useSheetBounds } from './SheetSlot'
+import SwipeSheet, { SheetScrollView } from './SwipeSheet'
 import { useLang } from '../i18n/LangProvider'
 import { tick } from '../lib/haptics'
 import { useNearMe } from '../lib/useNearMe'
@@ -65,9 +64,7 @@ export default function RaayonitFilterSheet({
 }
 
 function SheetModal({ visible, values, onApply, categories, regions, mode, onClose }: { mode: RaayonitFilterMode; visible: boolean; values: RaayonitFilterValues; onApply: (next: RaayonitFilterValues) => void; categories: { id: RaayonitCategoryId; label: string }[]; regions: RaayonitRegionFilter[]; onClose: () => void }) {
-  const { t, isRtl } = useLang()
-  const insets = useSafeAreaInsets()
-  const bounds = useSheetBounds()
+  const { t } = useLang()
   const [draft, setDraft] = useState<RaayonitFilterValues>(values)
   const [geoError, setGeoError] = useState<string | null>(null)
   const { locate, state: geoState } = useNearMe({
@@ -90,45 +87,40 @@ function SheetModal({ visible, values, onApply, categories, regions, mode, onClo
     </Pressable>
   )
   return (
-    <Modal visible={visible} transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
-      <Pressable style={styles.scrim} onPress={onClose} accessibilityRole="button" accessibilityLabel={t('avatar_cancel')} />
-      <SheetSlot>
-        <View style={[styles.sheet, bounds, { paddingBottom: insets.bottom + 8, direction: isRtl ? 'rtl' : 'ltr' }]} accessibilityViewIsModal>
-          <View style={styles.handle} />
-          <ScrollView showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false}>
-            {mode === 'category' && (<>
-            <AppText accessibilityRole="header" style={styles.sectionTitle}>{t('filter_category')}</AppText>
-            <View style={styles.grid}>
-              {tile('all', t('raayonit_filter_all'), draft.category === 'all', () => setDraft((d) => ({ ...d, category: 'all' })))}
-              {categories.map((c) => tile(c.id, c.label, draft.category === c.id, () => setDraft((d) => ({ ...d, category: c.id }))))}
-            </View>
-            </>)}
-            {mode === 'region' && regions.length > 1 && (
-              <>
-                <AppText accessibilityRole="header" style={styles.sectionTitle}>{t('raayonit_region_label')}</AppText>
-                <View style={styles.grid}>
-                  <Pressable accessibilityRole="button" disabled={geoState === 'requesting'} onPress={locate} style={({ pressed }) => [styles.nearMe, pressed && styles.pressed]}>
-                    <LineIcon name="navigation" size={16} color={colors.brand} strokeWidth={1.75} />
-                    <AppText numberOfLines={1} style={styles.nearMeText}>{t('geo_near_me_current')}</AppText>
-                    {values.near && <LineIcon name="check" size={16} color={colors.brand} strokeWidth={2.4} />}
-                  </Pressable>
-                  {geoError && <AppText accessibilityLiveRegion="polite" style={styles.geoError}>{geoError}</AppText>}
-                  {regions.map((r) => tile(r, t(RAAYONIT_REGION_LABEL_KEYS[r]), draft.region === r && !draft.near, () => setDraft((d) => ({ ...d, region: r, near: null }))))}
-                </View>
-              </>
-            )}
-          </ScrollView>
-          <View style={styles.footer}>
-            <Pressable accessibilityRole="button" onPress={() => setDraft((d) => (mode === 'region' ? { ...d, region: 'all', near: null } : { ...d, category: 'all' }))} hitSlop={8} style={styles.reset}>
-              <AppText style={styles.resetText}>{t('raayonit_filter_reset')}</AppText>
-            </Pressable>
-            <Pressable accessibilityRole="button" onPress={() => { onApply(draft); onClose() }} style={({ pressed }) => [styles.apply, pressed && styles.pressed]}>
-              <AppText style={styles.applyText}>{t('raayonit_filter_apply')}</AppText>
-            </Pressable>
-          </View>
+    <SwipeSheet visible={visible} onClose={onClose} scrimLabel={t('avatar_cancel')} style={styles.sheet}>
+      <View style={styles.handle} />
+      <SheetScrollView showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false}>
+        {mode === 'category' && (<>
+        <AppText accessibilityRole="header" style={styles.sectionTitle}>{t('filter_category')}</AppText>
+        <View style={styles.grid}>
+          {tile('all', t('raayonit_filter_all'), draft.category === 'all', () => setDraft((d) => ({ ...d, category: 'all' })))}
+          {categories.map((c) => tile(c.id, c.label, draft.category === c.id, () => setDraft((d) => ({ ...d, category: c.id }))))}
         </View>
-      </SheetSlot>
-    </Modal>
+        </>)}
+        {mode === 'region' && regions.length > 1 && (
+          <>
+            <AppText accessibilityRole="header" style={styles.sectionTitle}>{t('raayonit_region_label')}</AppText>
+            <View style={styles.grid}>
+              <Pressable accessibilityRole="button" disabled={geoState === 'requesting'} onPress={locate} style={({ pressed }) => [styles.nearMe, pressed && styles.pressed]}>
+                <LineIcon name="navigation" size={16} color={colors.brand} strokeWidth={1.75} />
+                <AppText numberOfLines={1} style={styles.nearMeText}>{t('geo_near_me_current')}</AppText>
+                {values.near && <LineIcon name="check" size={16} color={colors.brand} strokeWidth={2.4} />}
+              </Pressable>
+              {geoError && <AppText accessibilityLiveRegion="polite" style={styles.geoError}>{geoError}</AppText>}
+              {regions.map((r) => tile(r, t(RAAYONIT_REGION_LABEL_KEYS[r]), draft.region === r && !draft.near, () => setDraft((d) => ({ ...d, region: r, near: null }))))}
+            </View>
+          </>
+        )}
+      </SheetScrollView>
+      <View style={styles.footer}>
+        <Pressable accessibilityRole="button" onPress={() => setDraft((d) => (mode === 'region' ? { ...d, region: 'all', near: null } : { ...d, category: 'all' }))} hitSlop={8} style={styles.reset}>
+          <AppText style={styles.resetText}>{t('raayonit_filter_reset')}</AppText>
+        </Pressable>
+        <Pressable accessibilityRole="button" onPress={() => { onApply(draft); onClose() }} style={({ pressed }) => [styles.apply, pressed && styles.pressed]}>
+          <AppText style={styles.applyText}>{t('raayonit_filter_apply')}</AppText>
+        </Pressable>
+      </View>
+    </SwipeSheet>
   )
 }
 
@@ -140,7 +132,6 @@ const styles = StyleSheet.create({
   badge: { minWidth: 18, height: 18, paddingHorizontal: 5, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.brand },
   badgeText: { fontSize: 11, lineHeight: 14, fontWeight: '700', color: colors.white },
   pressed: { opacity: 0.75 },
-  scrim: { flex: 1, backgroundColor: SCRIM_COLOR },
   sheet: { backgroundColor: colors.white, borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingTop: 8, maxHeight: '86%', ...webOnly({ width: '100%', maxWidth: 560, alignSelf: 'center' }) },
   handle: { alignSelf: 'center', width: 32, height: 4, borderRadius: 2, backgroundColor: colors.textFaint, marginBottom: 8 },
   sectionTitle: { fontSize: 17, fontWeight: '700', color: colors.heading, paddingHorizontal: 20, paddingTop: 14, paddingBottom: 8 },
