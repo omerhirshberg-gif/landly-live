@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react'
-import { FlatList, Pressable, ScrollView, StyleSheet, TextInput, View, type TextStyle } from 'react-native'
+import { Pressable, ScrollView, StyleSheet, TextInput, View, type TextStyle } from 'react-native'
 import { filterCountries, listOriginCountries, type OriginCountry } from '@shared/profile/countryOfOrigin'
 import AppText from './AppText'
 import LineIcon from './LineIcon'
+import { SheetFlatList } from './SwipeSheet'
 import { useLang } from '../i18n/LangProvider'
 import { webOnly } from '../lib/webStyles'
 import { colors, radius } from '../theme'
@@ -93,7 +94,7 @@ export default function CountryOfOriginList({
       {!!error && <AppText style={styles.error}>{error}</AppText>}
       <View accessibilityRole="radiogroup" style={[styles.list, fill ? styles.fill : styles.inline]}>
         {fill ? (
-          <FlatList
+          <SheetFlatList
             showsVerticalScrollIndicator={false}
             showsHorizontalScrollIndicator={false}
             data={items}

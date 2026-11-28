@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { CATEGORY_TILES } from '@/lib/categories'
 import type { OfferDocument } from '@/lib/firebase/offers'
-import { landlyCategoryForIds, LANDLY_TO_RAAYONIT, parseRaayonitScope, raayonitIdsFor, raayonitScopeHref, raayonitTargetFor } from '@/lib/offers/landlyRaayonitCategories'
+import { chainsInLandlyCategory, landlyCategoryForIds, LANDLY_TO_RAAYONIT, parseLandlyScope, parseRaayonitScope, raayonitIdsFor, raayonitLandlyHref, raayonitScopeHref, raayonitTargetFor } from '@/lib/offers/landlyRaayonitCategories'
 import { RAAYONIT_CATEGORY_IDS, raayonitCategoryName, raayonitCategoryShortName } from '@/lib/offers/raayonitCategories'
 
 const chain = (id: string, raayonitCategory: string): OfferDocument => ({ id, fulfillmentType: 'raayonit_pool', perkScope: 'single_merchant', brandName: id, raayonitCategory }) as unknown as OfferDocument
@@ -29,14 +29,32 @@ describe('GoLandly -> Raayonit category mapping', () => {
   })
 })
 
-describe('raayonitTargetFor', () => {
-  const chains = [chain('a', 'cafes-restaurants'), chain('b', 'pizza-story'), chain('c', 'jewelry')]
-  it('counts the businesses in the mapped categories', () => {
-    expect(raayonitTargetFor(chains, 'Restaurants and Cafes')).toMatchObject({ matched: true, count: 2 })
+describe('raayonitTargetFor (brand-level)', () => {
+  const brand = (id: string, category: string, raayonitCategory: string): OfferDocument => ({ ...chain(id, raayonitCategory), category }) as OfferDocument
+  const chains = [
+    brand('mango', 'Fashion and Shopping', 'networks'),
+    brand('fox', 'Fashion and Shopping', 'networks'),
+    brand('holmes', 'Pampering Bundles', 'spa'),
+    brand('mila', 'Pampering Bundles', 'spa'),
+    brand('gadgets', 'Home and Furnishing', 'luggage-gadgets-home'),
+    brand('cafe', 'Restaurants and Cafes', 'cafes-restaurants'),
+  ]
+  it('counts only the businesses whose own category is the tapped one', () => {
+    expect(raayonitTargetFor(chains, 'Fashion and Shopping')).toEqual({ ids: [], count: 2, matched: true, landly: 'Fashion and Shopping' })
+    expect(raayonitTargetFor(chains, 'Pampering Bundles')).toMatchObject({ matched: true, count: 2 })
   })
-  it('falls back to every business when there is no match', () => {
-    expect(raayonitTargetFor(chains, 'Cars and Transport')).toEqual({ ids: [], count: 3, matched: false })
-    expect(raayonitTargetFor(chains, 'Chef Restaurants')).toMatchObject({ matched: false, count: 3 })
+  it('Perks -> Fashion lists exactly the fashion stores, Perks -> Spa exactly the spas', () => {
+    expect(chainsInLandlyCategory(chains, 'Fashion and Shopping').map((o) => o.id)).toEqual(['mango', 'fox'])
+    expect(chainsInLandlyCategory(chains, 'Pampering Bundles').map((o) => o.id)).toEqual(['holmes', 'mila'])
+  })
+  it('falls back to every business when the category has none', () => {
+    expect(raayonitTargetFor(chains, 'Cars and Transport')).toEqual({ ids: [], count: 6, matched: false, landly: null })
+  })
+  it('round-trips the hub link and rejects an unknown category', () => {
+    const href = raayonitLandlyHref('Fashion and Shopping')
+    expect(parseLandlyScope(new URL(href, 'https://x.test').searchParams.get('landly'))).toBe('Fashion and Shopping')
+    expect(parseLandlyScope('nope')).toBeNull()
+    expect(parseLandlyScope(undefined)).toBeNull()
   })
 })
 

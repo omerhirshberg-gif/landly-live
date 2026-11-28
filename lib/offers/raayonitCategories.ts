@@ -73,12 +73,13 @@ const NETWORK_NAME_CATEGORY: ReadonlyArray<readonly [RegExp, RaayonitCategoryId]
 export function raayonitCategoryOf(offer: { raayonitCategory?: unknown; sourceKey?: unknown; brandName?: unknown }, byKey: Readonly<Record<string, string>> = {}): RaayonitCategoryId {
   if (isRaayonitCategoryId(offer.raayonitCategory)) return offer.raayonitCategory
   const key = typeof offer.sourceKey === 'string' ? offer.sourceKey.replace(/^raayonit:/, '') : ''
+  // The table built from Raayonit's print page (raayonitCategoryByKey.json) answers for every brand it lists, a "רשתות" network page included.
+  const mapped = byKey[key]
+  if (isRaayonitCategoryId(mapped)) return mapped
   if (/^\d+$/.test(key)) {
     const name = typeof offer.brandName === 'string' ? offer.brandName : ''
     return NETWORK_NAME_CATEGORY.find(([re]) => re.test(name))?.[1] ?? 'networks'
   }
-  const mapped = byKey[key]
-  if (isRaayonitCategoryId(mapped)) return mapped
   const section = key.match(/^l-s(\d+)$/)?.[1]
   return (section && SECTION_CATEGORY_ID[section]) || 'cafes-restaurants'
 }
@@ -89,9 +90,11 @@ export function raayonitCategoryOf(offer: { raayonitCategory?: unknown; sourceKe
  * what Home counts. The extra ones come from raayonitCategoryMembership.json (scripts/raayonit-category-membership.mts, read from the live
  * directory), so the Raayonit tab's rows and filter can list the business under each of them without any stored field.
  */
-export function raayonitCategoriesOf(offer: { raayonitCategory?: unknown; sourceKey?: unknown; brandName?: unknown }, byKey: Readonly<Record<string, string>> = {}): RaayonitCategoryId[] {
+export function raayonitCategoriesOf(offer: { raayonitCategory?: unknown; raayonitCategories?: unknown; sourceKey?: unknown; brandName?: unknown }, byKey: Readonly<Record<string, string>> = {}): RaayonitCategoryId[] {
   const primary = raayonitCategoryOf(offer, byKey)
+  // The nightly sync stores the sections it read from the print page on the card; the committed table covers cards it has not touched yet.
+  const stored = Array.isArray(offer.raayonitCategories) ? offer.raayonitCategories.filter(isRaayonitCategoryId) : null
   const key = typeof offer.sourceKey === 'string' ? offer.sourceKey.replace(/^raayonit:/, '') : ''
-  const extra = (CATEGORY_MEMBERSHIP[key] ?? []).filter(isRaayonitCategoryId)
+  const extra = stored ?? (CATEGORY_MEMBERSHIP[key] ?? []).filter(isRaayonitCategoryId)
   return [...new Set([primary, ...extra])]
 }

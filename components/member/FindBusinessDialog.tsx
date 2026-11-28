@@ -17,6 +17,7 @@ import { raayonitCategoryName, raayonitCategoryOf } from '@/lib/offers/raayonitC
 import { chainMatchesSearch } from '@/lib/offers/raayonitRegions'
 import { normalizeQuery } from '@/lib/perks/perksFilter'
 import { useBodyScrollLock } from '@/lib/useBodyScrollLock'
+import { useSheetDrag } from '@/lib/useSheetDrag'
 import { useIsSheet } from '@/lib/useIsSheet'
 import { RAAYONIT_LOGO_PATH } from '@/lib/payments/issuer'
 
@@ -35,6 +36,7 @@ export default function FindBusinessDialog({ chains, only, onClose }: { chains: 
   const panelRef = useRef<HTMLDivElement>(null)
   const titleId = useId()
   useBodyScrollLock(true)
+  useSheetDrag(panelRef, isSheet, onClose)
   useEffect(() => { panelRef.current?.focus() }, [])
   const canGoBack = !!picked && !only
   const onKeyDown = (event: React.KeyboardEvent) => {

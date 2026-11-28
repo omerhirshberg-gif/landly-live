@@ -1,14 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { FlatList, Image, Modal, Pressable, StyleSheet, TextInput, View, type ImageSourcePropType } from 'react-native'
+import {FlatList, Image, Pressable, StyleSheet, TextInput, View, type ImageSourcePropType } from 'react-native'
 import { useRouter } from 'expo-router'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { parseBusinessTranslations, localizedBusinessName } from '@shared/business/businessText'
 import type { BrandIndexEntry } from '@shared/offers/branches'
 import { sortBrandsByReach } from '@shared/offers/resolveChainBrand'
 import AppText from './AppText'
 import DirectionalIcon from './DirectionalIcon'
 import LineIcon from './LineIcon'
-import SheetSlot, { SCRIM_COLOR, useSheetBounds } from './SheetSlot'
+import SwipeSheet, { SheetFlatList } from './SwipeSheet'
 import { useLang } from '../i18n/LangProvider'
 import { secureImageUrl } from '../lib/imageSource'
 import { bundledBrandImage } from '../lib/raayonitBrandImages'
@@ -117,44 +116,37 @@ function Tile({ entry, label }: { entry: BrandIndexEntry; label: string }) {
 function AllBrands({ visible, onClose, entries }: { visible: boolean; onClose: () => void; entries: (BrandIndexEntry & { label: string })[] }) {
   const { t, isRtl } = useLang()
   const router = useRouter()
-  const insets = useSafeAreaInsets()
-  const bounds = useSheetBounds()
   const [query, setQuery] = useState('')
   const q = query.trim().toLowerCase()
   const rows = q ? entries.filter((e) => e.label.toLowerCase().includes(q) || e.name.includes(query.trim())) : entries
   return (
-    <Modal visible={visible} transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
-      <Pressable style={styles.scrim} onPress={onClose} accessibilityRole="button" accessibilityLabel={t('avatar_cancel')} />
-      <SheetSlot>
-        <View style={[styles.sheet, bounds, { paddingBottom: insets.bottom + 8, direction: isRtl ? 'rtl' : 'ltr' }]} accessibilityViewIsModal>
-          <View style={styles.handle} />
-          <View style={[styles.search, styles.sheetSearch]}>
-            <LineIcon name="search" size={16} color={colors.textFaint} strokeWidth={2} />
-            <TextInput value={query} onChangeText={setQuery} placeholder={t('brands_search')} placeholderTextColor={colors.textFaint} style={[styles.input, { textAlign: isRtl ? 'right' : 'left' }]} accessibilityLabel={t('brands_search')} />
-          </View>
-          <FlatList
-            showsVerticalScrollIndicator={false}
-            showsHorizontalScrollIndicator={false}
-            data={rows}
-            numColumns={2}
-            key="all-brands-2"
-            keyExtractor={(e) => e.offerId}
-            style={styles.list}
-            columnWrapperStyle={styles.gridRow}
-            contentContainerStyle={styles.grid}
-            keyboardShouldPersistTaps="handled"
-            ListEmptyComponent={<AppText style={styles.empty}>{t('brands_no_results')}</AppText>}
-            renderItem={({ item }) => (
-              <Pressable accessibilityRole="link" accessibilityLabel={item.label} onPress={() => openAfterSheet(onClose, () => router.push({ pathname: '/offer/[offerId]', params: { offerId: item.offerId } }))} style={({ pressed }) => [styles.gridCell, pressed && styles.pressed]}>
-                <View style={styles.gridStage}><Logo entry={item} backdrop /></View>
-                <AppText autoDir numberOfLines={1} style={styles.name}>{item.label}</AppText>
-                {item.branchCount > 0 && <AppText style={styles.count}>{countLabel(t as never, item.branchCount)}</AppText>}
-              </Pressable>
-            )}
-          />
-        </View>
-      </SheetSlot>
-    </Modal>
+    <SwipeSheet visible={visible} onClose={onClose} scrimLabel={t('avatar_cancel')} style={styles.sheet}>
+      <View style={styles.handle} />
+      <View style={[styles.search, styles.sheetSearch]}>
+        <LineIcon name="search" size={16} color={colors.textFaint} strokeWidth={2} />
+        <TextInput value={query} onChangeText={setQuery} placeholder={t('brands_search')} placeholderTextColor={colors.textFaint} style={[styles.input, { textAlign: isRtl ? 'right' : 'left' }]} accessibilityLabel={t('brands_search')} />
+      </View>
+      <SheetFlatList
+        showsVerticalScrollIndicator={false}
+        showsHorizontalScrollIndicator={false}
+        data={rows}
+        numColumns={2}
+        key="all-brands-2"
+        keyExtractor={(e) => e.offerId}
+        style={styles.list}
+        columnWrapperStyle={styles.gridRow}
+        contentContainerStyle={styles.grid}
+        keyboardShouldPersistTaps="handled"
+        ListEmptyComponent={<AppText style={styles.empty}>{t('brands_no_results')}</AppText>}
+        renderItem={({ item }) => (
+          <Pressable accessibilityRole="link" accessibilityLabel={item.label} onPress={() => openAfterSheet(onClose, () => router.push({ pathname: '/offer/[offerId]', params: { offerId: item.offerId } }))} style={({ pressed }) => [styles.gridCell, pressed && styles.pressed]}>
+            <View style={styles.gridStage}><Logo entry={item} backdrop /></View>
+            <AppText autoDir numberOfLines={1} style={styles.name}>{item.label}</AppText>
+            {item.branchCount > 0 && <AppText style={styles.count}>{countLabel(t as never, item.branchCount)}</AppText>}
+          </Pressable>
+        )}
+      />
+    </SwipeSheet>
   )
 }
 
@@ -183,7 +175,6 @@ const styles = StyleSheet.create({
   gridRow: { gap: 12 },
   gridCell: { flex: 1, maxWidth: '48.5%', gap: 4 },
   gridStage: { height: 92, borderRadius: 16, borderCurve: 'continuous', borderWidth: 1, borderColor: '#E2E8F0', backgroundColor: '#FFFFFF', overflow: 'hidden' },
-  scrim: { flex: 1, backgroundColor: SCRIM_COLOR },
   sheet: { backgroundColor: colors.surfaceContainer, borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingTop: 8, maxHeight: '82%', ...webOnly({ width: '100%', maxWidth: 560, alignSelf: 'center' }) },
   handle: { alignSelf: 'center', width: 32, height: 4, borderRadius: 2, backgroundColor: colors.textFaint, marginBottom: 12 },
   list: { flexGrow: 0 },

@@ -3,7 +3,9 @@
 import { useCallback, useEffect, useId, useRef, type KeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { useLang } from '@/lib/i18n/useLang'
+import { useIsSheet } from '@/lib/useIsSheet'
 import { useBodyScrollLock } from '@/lib/useBodyScrollLock'
+import { useSheetDrag } from '@/lib/useSheetDrag'
 import { buildBranchNavigationUrls, type BranchPoint } from '@/lib/maps/navigation'
 
 export interface BranchTarget {
@@ -27,11 +29,13 @@ export default function BranchNavigationModal({ branch, onClose, returnFocusTo }
   const titleId = useId()
   const open = !!branch
   useBodyScrollLock(open)
+  const isSheet = useIsSheet()
 
   const close = useCallback(() => {
     onClose()
     returnFocusTo?.focus()
   }, [onClose, returnFocusTo])
+  useSheetDrag(panelRef, open && isSheet, close)
 
   useEffect(() => {
     if (open) panelRef.current?.querySelector<HTMLElement>('a')?.focus()

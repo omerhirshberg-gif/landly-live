@@ -6,6 +6,7 @@ import { Check, LocateFixed, MapPin, Search, X } from 'lucide-react'
 import { useLang } from '@/lib/i18n/useLang'
 import { citiesOfRegion, cityLabel, ISRAEL_REGIONS } from '@/lib/israelCities'
 import { useBodyScrollLock } from '@/lib/useBodyScrollLock'
+import { useSheetDrag } from '@/lib/useSheetDrag'
 import { useGeolocation, type GeoStatus } from '@/lib/useGeolocation'
 import { useIsSheet } from '@/lib/useIsSheet'
 import { DEFAULT_RADIUS_KM, RADII_KM, type LocationFilter, type RadiusKm } from '@/lib/perks/locationFilter'
@@ -54,6 +55,7 @@ export default function LocationSheet() {
     return () => document.removeEventListener('pointerdown', onPointerDown)
   }, [open, isSheet, close])
   useBodyScrollLock(open && isSheet)
+  useSheetDrag(panelRef, open && isSheet, close)
 
   const requesting = geo.status === 'requesting'
   const nearMe = async () => {

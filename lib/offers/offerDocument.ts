@@ -68,6 +68,8 @@ export interface OfferDocument {
   brandIndex?: BrandIndexEntry[]
   /** Raayonit: which of Raayonit's 18 filter categories the card sits in (lib/offers/raayonitCategories.ts). */
   raayonitCategory?: RaayonitCategoryId
+  /** Raayonit: every section the print page lists the business under, primary first (written by the nightly sync). */
+  raayonitCategories?: RaayonitCategoryId[]
   /** Raayonit: the business's own website (cleaned) and, for a single-location business, its phone as listed. */
   websiteUrl?: string
   contactPhone?: string
@@ -115,6 +117,7 @@ export function toOfferDocument(id: string, data: Record<string, unknown>): Offe
     ...(parseBrandIndex(data.brandIndex).length > 0 ? { brandIndex: parseBrandIndex(data.brandIndex) } : {}),
     ...(data.logoKind === 'logo' || data.logoKind === 'photo' || data.logoKind === 'fallback' ? { logoKind: data.logoKind } : {}),
     ...(isRaayonitCategoryId(data.raayonitCategory) ? { raayonitCategory: data.raayonitCategory } : {}),
+    ...(Array.isArray(data.raayonitCategories) && data.raayonitCategories.every(isRaayonitCategoryId) && data.raayonitCategories.length > 0 ? { raayonitCategories: data.raayonitCategories as RaayonitCategoryId[] } : {}),
     ...(typeof data.kosherBranchCount === 'number' && data.kosherBranchCount > 0 ? { kosherBranchCount: data.kosherBranchCount } : {}),
     ...readPerkScope(data),
     ...(data.comingSoon === true ? { comingSoon: true } : {}),

@@ -128,8 +128,17 @@ describe('native screens follow the live window', () => {
 
   it.each(['components/SortSheet.tsx', 'components/AreaPicker.tsx', 'components/AvatarPicker.tsx'])('%s rises in a scrim-dimmed slot when bounded', (path) => {
     const source = read(path)
-    expect(source).toContain('<SheetSlot>')
-    expect(source).toContain('<View style={[styles.sheet, bounds, ')
+    expect(source).toContain('<SwipeSheet')
+    expect(source).toContain('style={styles.sheet}')
+  })
+
+  // SwipeSheet owns the scrim (full-screen, so it dims beside a bounded sheet too), the width cap and the swipe-down dismissal.
+  it('SwipeSheet caps the sheet width, dims the whole screen and dismisses on a downward drag', () => {
+    const source = read('components/SwipeSheet.tsx')
+    expect(source).toContain('useSheetBounds()')
+    expect(source).toContain('StyleSheet.absoluteFill')
+    expect(source).toContain('Gesture.Pan()')
+    expect(source).toContain('manualActivation(true)')
   })
 
   it('lays the offer out as two panes in the reading direction, kept clear of the fold', () => {

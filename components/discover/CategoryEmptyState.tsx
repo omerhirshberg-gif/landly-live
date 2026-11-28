@@ -7,7 +7,7 @@ import { useRaayonitDisplay } from '@/lib/flags/raayonitDisplayStore'
 import { isolateLtr } from '@/lib/home/superShowcase'
 import { useLang } from '@/lib/i18n/useLang'
 import { isChain, isFlagship, isRaayonitOffer } from '@/lib/offers/discoverTab'
-import { raayonitScopeHref, raayonitTargetFor } from '@/lib/offers/landlyRaayonitCategories'
+import { raayonitLandlyHref, raayonitTargetFor } from '@/lib/offers/landlyRaayonitCategories'
 import { RAAYONIT_HUB } from '@/lib/offers/offerRoutes'
 import { useOffers } from '@/lib/offers/useOffers'
 
@@ -34,7 +34,7 @@ export default function CategoryEmptyState({ category, label }: { category: stri
           count={target.count}
           title={target.matched ? t('category_strip_title').replace('{category}', label) : t('category_strip_title_all')}
           sub={(target.matched ? t('category_strip_sub') : t('category_soon_cta_all')).replace('{count}', count)}
-          href={target.matched ? raayonitScopeHref(target.ids) : RAAYONIT_HUB}
+          href={target.matched ? raayonitLandlyHref(category) : RAAYONIT_HUB}
         />
       </div>
       {note}

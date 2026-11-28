@@ -33,7 +33,8 @@ describe('the country of origin is one selector row', () => {
     expect(row).toMatch(/DirectionalIcon/)
     const sheet = read(`${APP}components/CountryOfOriginSheet.tsx`)
     expect(sheet).toContain('<CountryOfOriginList')
-    expect(sheet).toContain('animationType="slide"')
+    // The shared SwipeSheet rises over the scrim and can be dragged down to dismiss.
+    expect(sheet).toContain('<SwipeSheet')
   })
 
   it('opens a bottom sheet on phones and a centred dialog from md (web)', () => {

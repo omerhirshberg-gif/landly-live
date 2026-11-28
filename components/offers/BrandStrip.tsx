@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { Search, X } from 'lucide-react'
 import RailArrows, { useRail } from './RailArrows'
@@ -10,6 +10,8 @@ import type { BrandIndexEntry } from '@/lib/offers/branches'
 import { webOfferPath } from '@/lib/offers/offerRoutes'
 import { sortBrandsByReach } from '@/lib/offers/resolveChainBrand'
 import { useBodyScrollLock } from '@/lib/useBodyScrollLock'
+import { useIsSheet } from '@/lib/useIsSheet'
+import { useSheetDrag } from '@/lib/useSheetDrag'
 import { RAAYONIT_LOGO_PATH } from '@/lib/payments/issuer'
 
 // The brands a multi-chain pass works at, as a row of logo tiles (a logo on a white stage, the name, how many branches honour
@@ -93,12 +95,25 @@ export default function BrandStrip({ entries, compact = false }: { entries: Bran
 function AllBrands({ entries, onClose }: { entries: (BrandIndexEntry & { label: string })[]; onClose: () => void }) {
   const { t } = useLang()
   const [query, setQuery] = useState('')
+  const panelRef = useRef<HTMLDivElement>(null)
+  const isSheet = useIsSheet()
   useBodyScrollLock(true)
+  // A downward swipe drops the sheet on phones; Escape closes it wherever focus is, on any screen.
+  useSheetDrag(panelRef, isSheet, onClose)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose()
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [onClose])
   const q = query.trim().toLowerCase()
   const rows = entries.filter((e) => !q || e.label.toLowerCase().includes(q) || e.name.includes(query.trim()))
   return (
-    <div className="fixed inset-0 z-[80] flex items-end justify-center bg-slate-900/40 md:items-center md:p-6" onClick={onClose}>
-      <div role="dialog" aria-modal="true" aria-label={t('perk_chains_title')} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.key === 'Escape' && onClose()} className="flex max-h-[88vh] w-full max-w-[920px] flex-col rounded-t-[28px] bg-white pb-2 shadow-2xl md:rounded-3xl">
+    <div className="fixed inset-0 z-[80] flex items-end justify-center md:items-center md:p-6">
+      <div aria-hidden="true" onClick={onClose} className="perks-scrim absolute inset-0 bg-slate-900/40" />
+      <div ref={panelRef} role="dialog" aria-modal="true" aria-label={t('perk_chains_title')} className="origin-dialog relative flex max-h-[88dvh] w-full max-w-[920px] flex-col rounded-t-[28px] bg-white pb-[max(8px,env(safe-area-inset-bottom))] pt-2 shadow-2xl md:rounded-3xl md:pt-0">
+        <div aria-hidden="true" className="mx-auto mt-1 h-1 w-9 shrink-0 rounded-full bg-slate-300 md:hidden" />
         <div className="flex items-center gap-2 p-4 pb-3">
           <label className="flex h-11 flex-1 items-center gap-2 rounded-[14px] bg-slate-100 px-3.5 focus-within:ring-2 focus-within:ring-brand/40">
             <Search aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-400" strokeWidth={2} />
@@ -109,7 +124,7 @@ function AllBrands({ entries, onClose }: { entries: (BrandIndexEntry & { label: 
         {rows.length === 0 ? (
           <p className="py-8 text-center text-sm text-muted">{t('brands_no_results')}</p>
         ) : (
-          <ul data-all-brands-grid className="grid grid-cols-2 gap-3 overflow-y-auto px-4 pb-4 sm:grid-cols-3 md:grid-cols-4">
+          <ul data-all-brands-grid className="grid grid-cols-2 gap-3 min-h-0 overflow-y-auto overscroll-contain px-4 pb-4 sm:grid-cols-3 md:grid-cols-4">
             {rows.map((e) => (
               <li key={e.offerId}>
                 <Link href={webOfferPath(e.offerId)} onClick={onClose} className="group block rounded-2xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">

@@ -21,6 +21,7 @@ function Catalog() {
   const flagship = useMemo(() => raayonit.find(isFlagship) ?? null, [raayonit])
   const chains = useMemo(() => raayonit.filter((o) => !isFlagship(o)), [raayonit])
   const category = params.get('category') ?? undefined
+  const landly = params.get('landly') ?? undefined
   const q = params.get('q') ?? undefined
   return (
     <MemberPageShell fluid>
@@ -32,7 +33,7 @@ function Catalog() {
         </div>
       </MemberColumn>
       <div className="pb-28 sm:pb-12">
-        <RaayonitTab key={`${category ?? 'all'}|${q ?? ''}`} offers={chains} initialCategory={category} initialQuery={q} />
+        <RaayonitTab key={`${category ?? 'all'}|${landly ?? ''}|${q ?? ''}`} offers={chains} initialCategory={category} initialLandly={landly} initialQuery={q} />
       </div>
     </MemberPageShell>
   )

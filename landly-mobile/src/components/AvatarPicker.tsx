@@ -1,15 +1,14 @@
 import { useState } from 'react'
-import { ActionSheetIOS, ActivityIndicator, Modal, Platform, Pressable, StyleSheet, View } from 'react-native'
+import {ActionSheetIOS, ActivityIndicator, Platform, Pressable, StyleSheet, View } from 'react-native'
 import * as ImagePicker from 'expo-image-picker'
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Svg, { Circle, Path } from 'react-native-svg'
 import { GestureDetector } from 'react-native-gesture-handler'
 import type { User } from 'firebase/auth'
 import { AVATAR_QUALITY, AVATAR_SIZE, coverCrop } from '@shared/avatar/avatar'
 import { uploadAvatar } from '@shared/firebase/avatar'
 import AppText from './AppText'
-import SheetSlot, { SCRIM_COLOR, useSheetBounds } from './SheetSlot'
+import SwipeSheet from './SwipeSheet'
 import Avatar from './Avatar'
 import AvatarViewer, { useAvatarPeek } from './AvatarViewer'
 import { useLang } from '../i18n/LangProvider'
@@ -185,33 +184,26 @@ export default function AvatarPicker({
 // Android's camera / library choice: a Material bottom sheet with ripple rows.
 function SourceSheet({ visible, onPick, onClose }: { visible: boolean; onPick: (source: Source) => void; onClose: () => void }) {
   const { t } = useLang()
-  const insets = useSafeAreaInsets()
-  const bounds = useSheetBounds()
   const rows: { key: Source | 'cancel'; label: string }[] = [
     { key: 'camera', label: t('avatar_take_photo') },
     { key: 'library', label: t('avatar_choose_library') },
     { key: 'cancel', label: t('avatar_cancel') },
   ]
   return (
-    <Modal visible={visible} transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
-      <Pressable style={styles.scrim} onPress={onClose} accessibilityLabel={t('avatar_cancel')} />
-      <SheetSlot>
-        <View style={[styles.sheet, bounds, { paddingBottom: insets.bottom + 8 }]}>
-          <View style={styles.handle} />
-          {rows.map((row) => (
-            <Pressable
-              key={row.key}
-              accessibilityRole="button"
-              android_ripple={{ color: 'rgba(0, 56, 184, 0.12)' }}
-              onPress={() => (row.key === 'cancel' ? onClose() : onPick(row.key))}
-              style={styles.sheetRow}
-            >
-              <AppText style={[styles.sheetLabel, row.key === 'cancel' && styles.sheetCancel]}>{row.label}</AppText>
-            </Pressable>
-          ))}
-        </View>
-      </SheetSlot>
-    </Modal>
+    <SwipeSheet visible={visible} onClose={onClose} scrimLabel={t('avatar_cancel')} style={styles.sheet}>
+      <View style={styles.handle} />
+      {rows.map((row) => (
+        <Pressable
+          key={row.key}
+          accessibilityRole="button"
+          android_ripple={{ color: 'rgba(0, 56, 184, 0.12)' }}
+          onPress={() => (row.key === 'cancel' ? onClose() : onPick(row.key))}
+          style={styles.sheetRow}
+        >
+          <AppText style={[styles.sheetLabel, row.key === 'cancel' && styles.sheetCancel]}>{row.label}</AppText>
+        </Pressable>
+      ))}
+    </SwipeSheet>
   )
 }
 
@@ -257,7 +249,6 @@ const styles = StyleSheet.create({
     ...webOnly({ cursor: 'pointer' }),
   },
   error: { marginTop: 10, fontSize: 13, fontWeight: '600', color: colors.danger, textAlign: 'center' },
-  scrim: { flex: 1, backgroundColor: SCRIM_COLOR },
   sheet: {
     backgroundColor: colors.surfaceContainer,
     borderTopLeftRadius: 28,

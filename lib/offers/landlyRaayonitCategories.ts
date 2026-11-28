@@ -1,8 +1,9 @@
 // Which Raayonit categories answer each GoLandly category: a category with no direct deal yet points members at the businesses that accept the
 // Raayonit Card today. Pure and shared by the website and the Expo app; counts come from the live offers, so DEV and PROD stay consistent.
 import type { OfferDocument } from '../firebase/offers'
-import { chainsByCategory } from './discoverTab'
+import { isChain } from './discoverTab'
 import { RAAYONIT_HUB } from './offerRoutes'
+import { BUSINESS_CATEGORIES } from '../categories'
 import { isRaayonitCategoryId, type RaayonitCategoryId } from './raayonitCategories'
 
 /** GoLandly category -> Raayonit categories. Categories with no counterpart are left out on purpose (the fallback is every business). */
@@ -32,12 +33,22 @@ export function landlyCategoryForIds(ids: readonly RaayonitCategoryId[]): string
   return Object.keys(LANDLY_TO_RAAYONIT).find((c) => [...LANDLY_TO_RAAYONIT[c]].sort().join() === key) ?? null
 }
 
-/** How many distinct chains the ids hold, and the scope to open: the mapped categories while they hold chains, else every business. */
-export function raayonitTargetFor(chains: readonly OfferDocument[], landlyCategory: string, lang = 'en'): { ids: RaayonitCategoryId[]; count: number; matched: boolean } {
-  const groups = chainsByCategory(chains, lang, { membership: true })
-  const wanted = raayonitIdsFor(landlyCategory)
-  const distinct = (list: typeof groups) => new Set(list.flatMap((g) => g.offers.map((o) => o.id))).size
-  const hit = groups.filter((g) => wanted.includes(g.id))
-  if (hit.length > 0) return { ids: [...wanted], count: distinct(hit), matched: true }
-  return { ids: [], count: distinct(groups), matched: false }
+/** `?landly=` on the Raayonit hub: one GoLandly category, kept only when it is a real one. */
+export const parseLandlyScope = (raw: string | null | undefined): string | null => ((BUSINESS_CATEGORIES as readonly string[]).includes(raw ?? '') ? (raw as string) : null)
+
+/** The hub link that lists exactly the businesses whose own GoLandly category this is (a brand-level scope, not a set of Raayonit sections). */
+export const raayonitLandlyHref = (landlyCategory: string): string => `${RAAYONIT_HUB}?landly=${encodeURIComponent(landlyCategory)}`
+
+/** The chains whose own GoLandly category is this one (Fashion lists fashion stores, Spa lists spas). */
+export const chainsInLandlyCategory = <T extends Pick<OfferDocument, 'category'>>(chains: readonly T[], landlyCategory: string): T[] => chains.filter((o) => o.category === landlyCategory)
+
+/**
+ * How many distinct chains a GoLandly category holds on the Raayonit Card, and the scope to open: the businesses of exactly that category
+ * (by each brand's own category, so a spa chain never shows under Fashion and gadgets never show under Fashion either), else every business.
+ */
+export function raayonitTargetFor(chains: readonly OfferDocument[], landlyCategory: string, _lang = 'en'): { ids: RaayonitCategoryId[]; count: number; matched: boolean; landly: string | null } {
+  void _lang
+  const hit = chainsInLandlyCategory(chains.filter(isChain), landlyCategory)
+  if (hit.length > 0) return { ids: [], count: new Set(hit.map((o) => o.id)).size, matched: true, landly: landlyCategory }
+  return { ids: [], count: new Set(chains.filter(isChain).map((o) => o.id)).size, matched: false, landly: null }
 }

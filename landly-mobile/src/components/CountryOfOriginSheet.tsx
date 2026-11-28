@@ -1,9 +1,8 @@
-import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import {Pressable, StyleSheet, View, useWindowDimensions } from 'react-native'
 import AppText from './AppText'
 import CountryOfOriginList from './CountryOfOriginList'
 import LineIcon from './LineIcon'
-import SheetSlot, { SCRIM_COLOR, useSheetBounds } from './SheetSlot'
+import SwipeSheet from './SwipeSheet'
 import { useLang } from '../i18n/LangProvider'
 import { webOnly } from '../lib/webStyles'
 import { colors } from '../theme'
@@ -24,48 +23,42 @@ export default function CountryOfOriginSheet({
   onChange: (code: string) => void
   onClose: () => void
 }) {
-  const { t, isRtl } = useLang()
-  const insets = useSafeAreaInsets()
-  const bounds = useSheetBounds()
+  const { t } = useLang()
   const { height } = useWindowDimensions()
   return (
-    <Modal visible={visible} transparent animationType="slide" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.fill}>
-        <Pressable style={styles.scrim} onPress={onClose} accessibilityRole="button" accessibilityLabel={t('onb_close')} />
-        <SheetSlot>
-          <View
-            accessibilityViewIsModal
-            style={[styles.sheet, bounds, { height: Math.min(height * 0.82, 720), paddingBottom: insets.bottom + 12, direction: isRtl ? 'rtl' : 'ltr' }]}
-          >
-            <View style={styles.handle} />
-            <View style={styles.titleRow}>
-              <AppText accessibilityRole="header" style={styles.title}>
-                {t('profile_origin_label')}
-              </AppText>
-              <Pressable accessibilityRole="button" accessibilityLabel={t('onb_close')} onPress={onClose} hitSlop={8} style={styles.close}>
-                <LineIcon name="close" size={20} color={colors.heading} />
-              </Pressable>
-            </View>
-            <View style={styles.body}>
-              <CountryOfOriginList
-                value={value}
-                fill
-                onChange={(code) => {
-                  onChange(code)
-                  onClose()
-                }}
-              />
-            </View>
-          </View>
-        </SheetSlot>
-      </KeyboardAvoidingView>
-    </Modal>
+    <SwipeSheet
+      visible={visible}
+      onClose={onClose}
+      scrimLabel={t('onb_close')}
+      bottomPadding={12}
+      keyboardAvoiding
+      style={[styles.sheet, { height: Math.min(height * 0.82, 720) }]}
+    >
+      <View style={styles.handle} />
+      <View style={styles.titleRow}>
+        <AppText accessibilityRole="header" style={styles.title}>
+          {t('profile_origin_label')}
+        </AppText>
+        <Pressable accessibilityRole="button" accessibilityLabel={t('onb_close')} onPress={onClose} hitSlop={8} style={styles.close}>
+          <LineIcon name="close" size={20} color={colors.heading} />
+        </Pressable>
+      </View>
+      <View style={styles.body}>
+        <CountryOfOriginList
+          value={value}
+          fill
+          onChange={(code) => {
+            onChange(code)
+            onClose()
+          }}
+        />
+      </View>
+    </SwipeSheet>
   )
 }
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  scrim: { flex: 1, backgroundColor: SCRIM_COLOR },
   sheet: {
     backgroundColor: colors.surfaceContainer,
     borderTopLeftRadius: 28,

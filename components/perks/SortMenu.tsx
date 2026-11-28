@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom'
 import { ArrowDownWideNarrow, Check, ChevronDown } from 'lucide-react'
 import { useLang } from '@/lib/i18n/useLang'
 import { useBodyScrollLock } from '@/lib/useBodyScrollLock'
+import { useSheetDrag } from '@/lib/useSheetDrag'
 import { DEFAULT_PERK_SORT, PERK_SORTS, PERK_SORT_LABELS, type PerkSort } from '@/lib/perks/perksFilter'
 
 const SHEET_QUERY = '(max-width: 767px)'
@@ -60,8 +61,9 @@ export default function SortMenu({ value, onChange }: { value: PerkSort; onChang
     return () => document.removeEventListener('pointerdown', onPointerDown)
   }, [open, isSheet, close])
 
-  // Sheet: the page behind doesn't scroll while it's up.
+  // Sheet: the page behind doesn't scroll while it's up, and a downward swipe drops it.
   useBodyScrollLock(open && isSheet)
+  useSheetDrag(menuRef, open && isSheet, close)
 
   const pick = (next: PerkSort) => {
     onChange(next)

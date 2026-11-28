@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, TextInput, useWindowDimensions, View } from 'rea
 import type { OfferDocument } from '@shared/firebase/offers'
 import { chainsByCategory, keepRaayonitFilter } from '@shared/offers/discoverTab'
 import { raayonitCategoryName, type RaayonitCategoryId } from '@shared/offers/raayonitCategories'
-import { landlyCategoryForIds, parseRaayonitScope } from '@shared/offers/landlyRaayonitCategories'
+import { chainsInLandlyCategory, landlyCategoryForIds, parseLandlyScope, parseRaayonitScope } from '@shared/offers/landlyRaayonitCategories'
 import { CATEGORY_TILES } from '@shared/categories'
 import { normalizeQuery } from '@shared/perks/perksFilter'
 import { availableRegionFilters, chainMatchesSearch, matchesRegionFilter, nearMe, NEAR_ME_RADIUS_KM, RAAYONIT_REGION_LABEL_KEYS } from '@shared/offers/raayonitRegions'
@@ -22,13 +22,16 @@ import { colors } from '../theme'
 // "Where to redeem" (web: components/raayonit/RaayonitTab.tsx): a title, one search field with a Filter button beside it (Category and Region
 // live in the button's bottom sheet, RaayonitFilterSheet.tsx), a summary bar with "Clear filters" while any filter is on, the live result
 // count and a grid of framed venue cards. Tapping a card opens its page. `initialCategory` (?category=) pre-selects a category; `initialQuery` (?q=) fills the search.
-export default memo(function RaayonitTab({ offers, initialCategory, initialQuery }: { offers: OfferDocument[]; initialCategory?: string; initialQuery?: string }) {
+export default memo(function RaayonitTab({ offers: allOffers, initialCategory, initialLandly, initialQuery }: { offers: OfferDocument[]; initialCategory?: string; initialLandly?: string; initialQuery?: string }) {
   const { t, lang, isRtl } = useLang()
   // `?category=` is one Raayonit category or several (a GoLandly category's businesses, comma-separated): several narrow the list as one scope, cleared with the filters.
+  // `?landly=` is one GoLandly category, answered by each business's own category (Fashion lists fashion stores, Spa lists spas), not by a set of Raayonit sections.
+  const [landly, setLandly] = useState<string | null>(() => parseLandlyScope(initialLandly))
+  const offers = useMemo(() => (landly ? chainsInLandlyCategory(allOffers, landly) : allOffers), [allOffers, landly])
   const initialIds = useMemo(() => parseRaayonitScope(initialCategory), [initialCategory])
   const [scope, setScope] = useState<RaayonitCategoryId[] | null>(initialIds.length > 1 ? initialIds : null)
   const [filters, setFilters] = useState<RaayonitFilterValues>({ ...NO_RAAYONIT_FILTERS, category: initialIds.length === 1 ? initialIds[0] : 'all' })
-  const applyFilters = (next: RaayonitFilterValues) => { setScope(null); setFilters(next) }
+  const applyFilters = (next: RaayonitFilterValues) => { setScope(null); setLandly(null); setFilters(next) }
   const [query, setQuery] = useState(initialQuery ?? '')
   const q = normalizeQuery(query)
   const allGroups = useMemo(() => chainsByCategory(offers, lang, { membership: true }), [offers, lang])
@@ -46,14 +49,15 @@ export default memo(function RaayonitTab({ offers, initialCategory, initialQuery
     return { visible: near ? bySearch.filter((o) => picked.some((g) => g.offers.includes(o))) : [...new Map(picked.flatMap((g) => g.offers).map((o) => [o.id, o] as const)).values()], groups: picked }
   }, [offers, region, near, q, category, scope, t, lang])
   // Browsing (no search, no category) is one row per category; a search or a picked category lists the matches as a grid.
-  const rows = !q && category === 'all' && !near && !scope
+  const rows = !q && category === 'all' && !near && !scope && !landly
   const rowList = useMemo(() => raayonitRows(groups), [groups])
   const rowTitle = (id: string) => (id === RAAYONIT_MORE_ROW ? t('raayonit_row_more') : raayonitCategoryName(id as RaayonitCategoryId, lang))
   const openRow = openId ? rowList.find((r) => r.id === openId) : undefined
   const active: RaayonitFilterValues = { category, region, near }
-  const count = raayonitFilterCount(active) + (scope ? 1 : 0)
+  const count = raayonitFilterCount(active) + (scope || landly ? 1 : 0)
   const scopeTile = scope ? CATEGORY_TILES.find((tile) => tile.category === landlyCategoryForIds(scope)) : undefined
-  const scopeLabel = scope ? (scopeTile ? t(scopeTile.labelKey) : scope.map((id) => raayonitCategoryName(id, lang)).join(', ')) : null
+  const landlyTile = landly ? CATEGORY_TILES.find((tile) => tile.category === landly) : undefined
+  const scopeLabel = landly ? (landlyTile ? t(landlyTile.labelKey) : landly) : scope ? (scopeTile ? t(scopeTile.labelKey) : scope.map((id) => raayonitCategoryName(id, lang)).join(', ')) : null
   const summary = [scopeLabel, category !== 'all' ? raayonitCategoryName(category, lang) : null, near ? `${t('geo_near_me_btn')} · ${NEAR_ME_RADIUS_KM} ${lang === 'he' ? 'ק״מ' : lang === 'ru' ? 'км' : 'km'}` : region !== 'all' ? t(RAAYONIT_REGION_LABEL_KEYS[region]) : null].filter(Boolean).join(' · ')
   const { width } = useWindowDimensions()
   const cellPct = width >= 1280 ? '18.6%' : width >= 900 ? '23.8%' : '48%'
