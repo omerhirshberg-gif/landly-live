@@ -16,10 +16,10 @@ import ChainTile from './ChainTile'
 
 // A category's full list (native: landly-mobile/src/components/RaayonitCategorySheet.tsx), opened by the row's "Show all": a bottom sheet on phones,
 // a centred dialog from 768px, with the same scrim, rise and Escape / outside-tap close as the Filter panel.
-export default function RaayonitCategoryDialog({ title, offers, onClose }: { title: string; offers: OfferDocument[]; onClose: () => void }) {
+export default function RaayonitCategoryDialog({ title, offers, onClose, initialQuery = '', initialSub = 'all', onLeave }: { title: string; offers: OfferDocument[]; onClose: () => void; /** The list's search and category pill as the member left them (restored on Back). */ initialQuery?: string; initialSub?: string; /** A business was tapped: the hub leaves a ticket with the search and pill so Back reopens this list. */ onLeave?: (query: string, sub: string) => void }) {
   const { t, lang } = useLang()
-  const [query, setQuery] = useState('')
-  const [category, setCategory] = useState<RaayonitCategoryId | 'all'>('all')
+  const [query, setQuery] = useState(initialQuery)
+  const [category, setCategory] = useState<RaayonitCategoryId | 'all'>(() => (initialSub !== 'all' && offers.some((o) => raayonitCategoriesOf(o).includes(initialSub as RaayonitCategoryId)) ? (initialSub as RaayonitCategoryId) : 'all'))
   // A list spanning several categories (the details page's every business) can be narrowed by category; one category's own list has nothing to narrow.
   const categories = useMemo(() => [...new Set(offers.map((o) => raayonitCategoryOf(o)))], [offers])
   const q = normalizeQuery(query)
@@ -67,7 +67,7 @@ export default function RaayonitCategoryDialog({ title, offers, onClose }: { tit
       )}
       {shown.length === 0 && <p role="status" className="py-8 text-center text-sm text-slate-600">{t('raayonit_no_results')}</p>}
       <ul className="grid min-h-0 flex-1 content-start grid-cols-2 gap-3 overflow-y-auto pb-[max(16px,env(safe-area-inset-bottom))] sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
-        {shown.map((o) => <li key={o.id}><ChainTile offer={o} /></li>)}
+        {shown.map((o) => <li key={o.id}><ChainTile offer={o} onOpen={() => onLeave?.(query, category)} /></li>)}
       </ul>
     </div>
   )

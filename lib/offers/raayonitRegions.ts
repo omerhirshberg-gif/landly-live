@@ -5,7 +5,9 @@ import { haversineDistanceKm, type Coordinates } from '../geo'
 import type { OfferDocument } from '../firebase/offers'
 import type { TranslationKey } from '../i18n/translations'
 import { localizedBranch } from './branches'
-import { offerMatchesSearch } from '../perks/perksFilter'
+import { HOTEL_CHANNEL_LABEL_KEYS, type HotelChannel } from './redemption'
+import { RAAYONIT_CATEGORY_NAMES, raayonitCategoriesOf } from './raayonitCategories'
+import { foldedIncludes, offerMatchesSearch } from '../perks/perksFilter'
 
 export const RAAYONIT_REGION_FILTERS = ['all', 'center', 'sharon', 'jerusalem', 'north', 'south', 'nationwide', 'online'] as const
 export type RaayonitRegionFilter = (typeof RAAYONIT_REGION_FILTERS)[number]
@@ -122,6 +124,14 @@ export const REDEMPTION_BADGE_KEYS: Record<RedemptionBadge, TranslationKey> = {
   in_store: 'raayonit_badge_in_store',
 }
 
+/**
+ * The label on a venue card (the hub rails, "Show all", every outer tile): a hotel says how to book, exactly as its own page does ("Book via Raayonit",
+ * "Book directly with the venue", "Booking varies by property"); every other venue keeps its method's badge ("By phone", "In-store", "Online").
+ */
+export function redemptionLabelKey(offer: Pick<Subject, 'redemptionMethod' | 'redemptionModes'> & { bookingChannel?: HotelChannel }): TranslationKey {
+  return offer.bookingChannel ? HOTEL_CHANNEL_LABEL_KEYS[offer.bookingChannel] : REDEMPTION_BADGE_KEYS[redemptionBadge(offer)]
+}
+
 /** Which regions have at least one venue, for hiding empty pills. `all` is always there. */
 export function availableRegionFilters(offers: readonly Subject[]): RaayonitRegionFilter[] {
   return RAAYONIT_REGION_FILTERS.filter((f) => f === 'all' || offers.some((o) => matchesRegionFilter(o, f)))
@@ -131,5 +141,8 @@ export function availableRegionFilters(offers: readonly Subject[]): RaayonitRegi
 export function chainMatchesSearch(offer: OfferDocument, normalizedQuery: string, t: (key: TranslationKey) => string, lang: string): boolean {
   if (!normalizedQuery) return true
   if (offerMatchesSearch(offer, normalizedQuery, t, lang)) return true
-  return (offer.branches ?? []).some((b) => b.city.toLowerCase().includes(normalizedQuery) || localizedBranch(b, lang).city.toLowerCase().includes(normalizedQuery))
+  // Raayonit's own section names, in every language: a card stored under a Latin name ("CaféCafé") is still found by "קפה קפה" or "פיצה סטורי",
+  // because Raayonit files it under the section that is named that way.
+  if (raayonitCategoriesOf(offer as never).some((id) => Object.values(RAAYONIT_CATEGORY_NAMES[id]).some((name) => foldedIncludes(name, normalizedQuery)))) return true
+  return (offer.branches ?? []).some((b) => foldedIncludes(`${b.city} ${localizedBranch(b, lang).city}`, normalizedQuery))
 }

@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Check, MapPin, Navigation, SlidersHorizontal, X } from 'lucide-react'
 import { useLang } from '@/lib/i18n/useLang'
@@ -29,6 +29,26 @@ export type RaayonitFilterMode = 'category' | 'region'
 // button's end edge; on phones the same panel rises as a bottom sheet. The picks are a draft until "Apply"; "Reset" clears the draft.
 const GEO_MESSAGES: Partial<Record<GeoStatus, TranslationKey>> = { denied: 'geo_denied', unavailable: 'geo_off', timeout: 'geo_timeout', unsupported: 'geo_unsupported' }
 
+const POPOVER_WIDTH = 400
+const EDGE = 12
+interface PopoverBox { top?: number; bottom?: number; left: number; width: number; maxHeight: number; origin: string }
+
+/** Where the desktop popover sits: under the button when there is room, over it when there is more room above, never past the window's edge, its height clamped to the room it has. */
+function placePopover(trigger: HTMLElement): PopoverBox {
+  const r = trigger.getBoundingClientRect()
+  const vw = document.documentElement.clientWidth
+  const vh = window.innerHeight
+  const rtl = getComputedStyle(trigger).direction === 'rtl'
+  const width = Math.min(POPOVER_WIDTH, vw - EDGE * 2)
+  const left = Math.max(EDGE, Math.min(rtl ? r.left : r.right - width, vw - width - EDGE))
+  const below = vh - r.bottom - 8 - EDGE
+  const above = r.top - 8 - EDGE
+  const down = below >= Math.min(420, above) || below >= above
+  return down
+    ? { top: r.bottom + 8, left, width, maxHeight: Math.max(below, 200), origin: rtl ? 'top left' : 'top right' }
+    : { bottom: vh - r.top + 8, left, width, maxHeight: Math.max(above, 200), origin: rtl ? 'bottom left' : 'bottom right' }
+}
+
 export default function RaayonitFilterMenu({
   values,
   onApply,
@@ -56,6 +76,7 @@ export default function RaayonitFilterMenu({
   }
   const triggerRef = useRef<HTMLButtonElement>(null)
   const panelRef = useRef<HTMLDivElement>(null)
+  const [box, setBox] = useState<PopoverBox | null>(null)
   const panelId = useId()
   const titleId = useId()
   const count = mode === 'region' ? Number(values.region !== 'all' || !!values.near) : Number(values.category !== 'all')
@@ -69,7 +90,7 @@ export default function RaayonitFilterMenu({
   useEffect(() => {
     if (!open) return
     panelRef.current?.querySelector<HTMLButtonElement>('[aria-checked="true"]')?.focus()
-  }, [open, isSheet])
+  }, [open, isSheet, box !== null])
 
   useEffect(() => {
     if (!open || isSheet) return
@@ -80,6 +101,17 @@ export default function RaayonitFilterMenu({
     document.addEventListener('pointerdown', onPointerDown)
     return () => document.removeEventListener('pointerdown', onPointerDown)
   }, [open, isSheet, close])
+
+  // The popover follows its button and re-clamps to the window while the page scrolls or resizes.
+  useLayoutEffect(() => {
+    if (!open || isSheet || !triggerRef.current) { setBox(null); return }
+    const trigger = triggerRef.current
+    const update = () => setBox(placePopover(trigger))
+    update()
+    window.addEventListener('resize', update)
+    window.addEventListener('scroll', update, true)
+    return () => { window.removeEventListener('resize', update); window.removeEventListener('scroll', update, true) }
+  }, [open, isSheet])
 
   useBodyScrollLock(open && isSheet)
   useSheetDrag(panelRef, open && isSheet, close)
@@ -93,7 +125,7 @@ export default function RaayonitFilterMenu({
   )
   const body = (
     <>
-      <div className="max-h-[min(68dvh,560px)] overflow-y-auto pe-1">
+      <div className={isSheet ? 'max-h-[min(68dvh,560px)] overflow-y-auto pe-1' : 'min-h-0 flex-1 overflow-y-auto overscroll-contain pe-1'}>
         {mode === 'category' && <div role="radiogroup" aria-label={t('filter_category')} className="py-2">
           <div className="mb-2 text-sm font-bold text-ink">{t('filter_category')}</div>
           <div className="grid grid-cols-2 gap-2">
@@ -117,7 +149,7 @@ export default function RaayonitFilterMenu({
           </div>
         )}
       </div>
-      <div className="mt-2 flex items-center justify-between gap-3 border-t border-slate-100 pt-3">
+      <div className="mt-2 flex shrink-0 items-center justify-between gap-3 border-t border-slate-100 pt-3">
         <button type="button" onClick={() => setDraft((d) => (mode === 'region' ? { ...d, region: 'all', near: null } : { ...d, category: 'all' }))} className="min-h-11 rounded-xl px-3 text-sm font-semibold text-slate-600 underline [@media(hover:hover)]:hover:bg-slate-100">
           {t('raayonit_filter_reset')}
         </button>
@@ -148,12 +180,14 @@ export default function RaayonitFilterMenu({
         {count > 0 && <span aria-hidden="true" className="inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-brand px-1 text-[11px] font-bold leading-none text-white"><bdi dir="ltr">{count}</bdi></span>}
       </button>
 
-      {open && !isSheet && (
+      {open && !isSheet && box && createPortal(
         <div ref={panelRef} id={panelId} role="dialog" aria-labelledby={titleId} onKeyDown={onKeyDown}
-          className="perks-pop absolute end-0 top-[calc(100%+8px)] z-40 w-[400px] origin-top-right rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_12px_36px_rgba(15,23,42,.14)] rtl:origin-top-left">
+          style={{ position: 'fixed', top: box.top, bottom: box.bottom, left: box.left, width: box.width, maxHeight: box.maxHeight, transformOrigin: box.origin }}
+          className="perks-pop z-[70] flex flex-col rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_12px_36px_rgba(15,23,42,.14)]">
           <h2 id={titleId} className="sr-only">{label}</h2>
           {body}
-        </div>
+        </div>,
+        document.body
       )}
 
       {open && isSheet && createPortal(

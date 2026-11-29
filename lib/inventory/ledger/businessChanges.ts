@@ -8,8 +8,11 @@ import type { LiveDirectory, LiveEntry } from '../raayonitLiveDiff'
 //   added            a business now listed that we hold no card for (or an archived one that came back)
 //   removed          a card whose business the directory no longer lists
 //   method_changed   the business's redemption fingerprint changed (in store / online / by phone, or listing <-> network)
+//   updated          branches, phones or kosher status drifted from the live directory (raayonitBranchDrift.ts); `after` is the summary
 
-export type ChangeKind = 'added' | 'removed' | 'method_changed'
+export type ChangeKind = 'added' | 'removed' | 'method_changed' | 'updated'
+/** Who found it: the 04:00 run or an admin's manual one. */
+export type ChangeSource = 'nightly' | 'manual'
 export type ChangeStatus = 'pending' | 'approved' | 'dismissed'
 
 export interface BusinessChange {
@@ -27,6 +30,7 @@ export interface BusinessChange {
   detectedAt: Timestamp
   decidedAt: Timestamp | null
   decidedBy: string | null
+  source?: ChangeSource
 }
 
 export type MethodSnapshot = Record<string, { nameHe: string; method: string }>
@@ -56,19 +60,26 @@ export interface RecordedChange { kind: ChangeKind; key: string; nameHe: string;
 const safeId = (s: string) => s.replace(/[^A-Za-z0-9_-]+/g, '_').slice(0, 80)
 
 /** Writes the changes as pending, idempotently (the same change on the same day is written once). Returns how many are new. */
-export async function recordBusinessChanges(db: Firestore, day: string, changes: readonly RecordedChange[], now: Timestamp = Timestamp.now(), supplierId: SupplierId = 'raayonit'): Promise<number> {
+export async function recordBusinessChanges(db: Firestore, day: string, changes: readonly RecordedChange[], now: Timestamp = Timestamp.now(), supplierId: SupplierId = 'raayonit', source: ChangeSource = 'nightly'): Promise<{ created: number; fresh: RecordedChange[] }> {
+  // A change still waiting for review is never recorded a second day (a card the sync cannot archive by itself would otherwise come back every night),
+  // and an identical "updated" summary is recorded once.
+  const known = await db.collection(BUSINESS_CHANGES_COLLECTION).orderBy('detectedAt', 'desc').limit(1000).get()
+  const seen = new Set(known.docs.filter((d) => d.data().supplierId === supplierId && (d.data().status === 'pending' || d.data().kind === 'updated')).map((d) => `${d.data().kind}|${d.data().key}|${d.data().kind === 'updated' ? d.data().after : ''}`))
   let created = 0
+  const fresh: RecordedChange[] = []
   for (const c of changes) {
+    if (seen.has(`${c.kind}|${c.key}|${c.kind === 'updated' ? (c.after ?? '') : ''}`)) continue
     const ref = db.collection(BUSINESS_CHANGES_COLLECTION).doc(`${day}_${c.kind}_${safeId(c.key)}`)
     try {
       await ref.create({
         supplierId, kind: c.kind, key: c.key, nameHe: c.nameHe, nameEn: c.nameEn ?? '', before: c.before ?? null, after: c.after ?? null, payload: c.payload ?? null,
-        day, status: 'pending', detectedAt: now, decidedAt: null, decidedBy: null,
+        day, status: 'pending', detectedAt: now, decidedAt: null, decidedBy: null, source,
       } satisfies BusinessChange)
       created++
+      fresh.push(c)
     } catch { /* already recorded today */ }
   }
-  return created
+  return { created, fresh }
 }
 
 export const SNAPSHOT_DOC = ['system_config', 'raayonit_directory_snapshot'] as const

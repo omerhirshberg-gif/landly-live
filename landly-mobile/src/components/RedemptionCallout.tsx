@@ -1,6 +1,6 @@
 import { StyleSheet, View } from 'react-native'
-import { needsAdvanceNotice, isolateNumbers } from '@shared/inventory/raayonitRedemption'
-import { REDEMPTION_METHOD_LABEL_KEYS, instructionSteps, type RedemptionMethod } from '@shared/offers/redemption'
+import { needsAdvanceNotice, isolateNumbersNoBreak } from '@shared/inventory/raayonitRedemption'
+import { instructionSteps, redemptionCalloutKey, type HotelChannel, type RedemptionMethod } from '@shared/offers/redemption'
 import AppText from './AppText'
 import ContentText from './ContentText'
 import LineIcon from './LineIcon'
@@ -9,21 +9,21 @@ import { colors } from '../theme'
 
 // What the buyer must do before paying, right in the offer's summary: book through Raayonit, book a time, or order by phone.
 // Plain and neutral: one icon, the method, the key lines of the merchant's own instructions. Web: components/offers/RedemptionCallout.tsx.
-export default function RedemptionCallout({ method, instructions, contentLang }: { method: RedemptionMethod; instructions: string; contentLang?: string | null }) {
+export default function RedemptionCallout({ method, instructions, contentLang, bookingChannel }: { method: RedemptionMethod; instructions: string; contentLang?: string | null; /** A Raayonit hotel's booking channel: titles the callout and shows every step. */ bookingChannel?: HotelChannel }) {
   const { t } = useLang()
   if (!needsAdvanceNotice(method)) return null
   const steps = instructionSteps(instructions)
   // The booking line, plus any line that states a limit (such as "up to 50%").
-  const lines = steps.length > 0 ? [steps[0]!, ...steps.slice(1).filter((s) => /%/.test(s))] : []
+  const lines = bookingChannel ? steps : steps.length > 0 ? [steps[0]!, ...steps.slice(1).filter((s) => /%/.test(s))] : []
   return (
     <View style={styles.box} accessible accessibilityRole="summary">
       <View style={styles.badge}>
-        <LineIcon name={method === 'phone_order' ? 'phone' : 'calendar'} size={18} color={colors.brand} strokeWidth={1.75} />
+        <LineIcon name={bookingChannel === 'direct' ? 'building' : bookingChannel === 'raayonit' || method === 'phone_order' ? 'phoneCall' : 'calendar'} size={18} color={colors.brand} strokeWidth={1.75} />
       </View>
       <View style={styles.copy}>
-        <AppText style={styles.title}>{t(REDEMPTION_METHOD_LABEL_KEYS[method])}</AppText>
+        <AppText style={styles.title}>{t(redemptionCalloutKey(method, bookingChannel))}</AppText>
         {lines.map((line, i) => (
-          <ContentText key={i} contentLang={contentLang ?? null} style={styles.text}>{isolateNumbers(line)}</ContentText>
+          <ContentText key={i} contentLang={contentLang ?? null} style={styles.text}>{isolateNumbersNoBreak(line)}</ContentText>
         ))}
       </View>
     </View>

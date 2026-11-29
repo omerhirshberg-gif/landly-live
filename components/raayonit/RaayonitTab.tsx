@@ -1,7 +1,7 @@
 'use client'
 
 import { memo, useEffect, useMemo, useState } from 'react'
-import { readFilters, writeFilters } from '@/lib/offers/raayonitFilterMemory'
+import { clearFiltersOnUnload, clearModal, isModalTrip, readFilters, readModal, rememberModal, writeFilters } from '@/lib/offers/raayonitFilterMemory'
 import { Search } from 'lucide-react'
 import type { OfferDocument } from '@/lib/firebase/offers'
 import { useLang } from '@/lib/i18n/useLang'
@@ -36,6 +36,7 @@ export default memo(function RaayonitTab({ offers: allOffers, initialCategory, i
     return kept ? { category: kept.category as RaayonitCategoryId, region: kept.region as RaayonitRegionFilter, near: kept.near } : NO_RAAYONIT_FILTERS
   })
   useEffect(() => { writeFilters(filters) }, [filters])
+  useEffect(() => clearFiltersOnUnload(), [])
   const applyFilters = (next: RaayonitFilterValues) => { setScope(null); setLandly(null); setFilters(next) }
   const [query, setQuery] = useState(initialQuery ?? '')
   const q = normalizeQuery(query)
@@ -43,7 +44,11 @@ export default memo(function RaayonitTab({ offers: allOffers, initialCategory, i
   const regions = useMemo(() => availableRegionFilters(offers), [offers])
   const category = keepRaayonitFilter(filters.category, allGroups)
   const region = regions.includes(filters.region) ? filters.region : 'all'
-  const [openId, setOpenId] = useState<string | null>(null)
+  // Back from a business opened inside a "Show all" list reopens that list, search included; a `?category=` / `?q=` entry never does.
+  const [returning, setReturning] = useState(() => (initialIds.length > 0 || initialQuery ? null : readModal()))
+  const [openId, setOpenId] = useState<string | null>(returning?.showAllCategoryId ?? null)
+  // Leaving for another top-level route forgets the list; going to a business page (or a remount on the way back) keeps it.
+  useEffect(() => () => { if (!isModalTrip(window.location.pathname)) clearModal() }, [])
   const near = filters.near
   const { visible, groups } = useMemo(() => {
     const byRegion = near ? nearMe(offers, near) : region === 'all' ? offers : offers.filter((o) => matchesRegionFilter(o, region))
@@ -63,9 +68,19 @@ export default memo(function RaayonitTab({ offers: allOffers, initialCategory, i
   const scopeTile = scope ? CATEGORY_TILES.find((tile) => tile.category === landlyCategoryForIds(scope)) : undefined
   const landlyTile = landly ? CATEGORY_TILES.find((tile) => tile.category === landly) : undefined
   const scopeLabel = landly ? (landlyTile ? t(landlyTile.labelKey) : landly) : scope ? (scopeTile ? t(scopeTile.labelKey) : scope.map((id) => raayonitCategoryName(id, lang)).join(', ')) : null
-  const summary = [scopeLabel, category !== 'all' ? raayonitCategoryName(category, lang) : null, near ? `${t('geo_near_me_btn')} · ${NEAR_ME_RADIUS_KM} ${lang === 'he' ? 'ק״מ' : lang === 'ru' ? 'км' : 'km'}` : region !== 'all' ? t(RAAYONIT_REGION_LABEL_KEYS[region]) : null].filter(Boolean).join(' · ')
+  const typed = query.trim()
+  const summary = [typed ? `“${typed}”` : null, scopeLabel, category !== 'all' ? raayonitCategoryName(category, lang) : null, near ? `${t('geo_near_me_btn')} · ${NEAR_ME_RADIUS_KM} ${lang === 'he' ? 'ק״מ' : lang === 'ru' ? 'км' : 'km'}` : region !== 'all' ? t(RAAYONIT_REGION_LABEL_KEYS[region]) : null].filter(Boolean).join(' · ')
+  const clearAll = () => { applyFilters(NO_RAAYONIT_FILTERS); setQuery('') }
+  const emptyButton = 'min-h-11 rounded-full border border-brand/30 bg-white px-5 text-sm font-bold text-brand transition-colors [@media(hover:hover)]:hover:bg-brandTint focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand'
   const list = visible.length === 0 ? (
-    <p className="py-10 text-center text-sm text-muted">{t('raayonit_no_results')}</p>
+    <div className="flex flex-col items-center gap-4 py-10 text-center">
+      <p className="text-sm text-muted">{typed && count > 0 ? t('raayonit_no_results_filtered').replace('{query}', typed) : t('raayonit_no_results')}</p>
+      <div className="flex flex-wrap items-center justify-center gap-2">
+        {typed && count > 0 && <button type="button" onClick={() => applyFilters(NO_RAAYONIT_FILTERS)} className={emptyButton}>{t('raayonit_search_all_categories')}</button>}
+        {typed && <button type="button" onClick={() => setQuery('')} className={emptyButton}>{t('raayonit_clear_search')}</button>}
+        {!typed && count > 0 && <button type="button" onClick={() => applyFilters(NO_RAAYONIT_FILTERS)} className={emptyButton}>{t('raayonit_filter_clear')}</button>}
+      </div>
+    </div>
   ) : rows ? null : (
     <ul className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5">{visible.map((o) => <li key={o.id}><ChainTile offer={o} /></li>)}</ul>
   )
@@ -82,10 +97,10 @@ export default memo(function RaayonitTab({ offers: allOffers, initialCategory, i
           <RaayonitFilterMenu values={active} onApply={applyFilters} categories={allGroups.map((g) => ({ id: g.id, label: raayonitCategoryName(g.id, lang) }))} regions={regions} />
           {regions.length > 1 && <RaayonitFilterMenu mode="region" values={active} onApply={setFilters} categories={[]} regions={regions} />}
         </div>
-        {count > 0 && (
+        {(count > 0 || typed) && (
           <div className="mt-3 flex min-h-10 items-center gap-3 rounded-xl bg-brandTint px-3">
             <bdi dir="auto" className="min-w-0 flex-1 truncate text-[13px] font-semibold text-brand">{summary}</bdi>
-            <button type="button" onClick={() => applyFilters(NO_RAAYONIT_FILTERS)} className="min-h-10 shrink-0 text-[13px] font-bold text-brand underline">{t('raayonit_filter_clear')}</button>
+            <button type="button" onClick={clearAll} className="min-h-10 shrink-0 text-[13px] font-bold text-brand underline">{t('raayonit_filter_clear_all')}</button>
           </div>
         )}
         <p role="status" className="mt-4 text-sm font-bold text-ink">{t('raayonit_results').split('{count}').map((part, i, all) => <span key={i}>{part}{i < all.length - 1 && <bdi dir="ltr">{visible.length}</bdi>}</span>)}</p>
@@ -95,11 +110,11 @@ export default memo(function RaayonitTab({ offers: allOffers, initialCategory, i
       {rows && visible.length > 0 && (
         <div className="mt-4">
           {rowList.map((row, i) => (
-            <RaayonitCategoryRail divider={i > 0} key={row.id} id={`raayonit-row-${row.id}`} title={rowTitle(row.id)} offers={row.offers} hasMore={row.hasMore} onShowAll={() => setOpenId(row.id)} />
+            <RaayonitCategoryRail divider={i > 0} key={row.id} id={`raayonit-row-${row.id}`} title={rowTitle(row.id)} offers={row.offers} hasMore={row.hasMore} onShowAll={() => { rememberModal({ showAllCategoryId: row.id, showAllSearch: '' }); setReturning(null); setOpenId(row.id) }} />
           ))}
         </div>
       )}
-      {openRow && <RaayonitCategoryDialog title={rowTitle(openRow.id)} offers={openRow.all} onClose={() => setOpenId(null)} />}
+      {openRow && <RaayonitCategoryDialog title={rowTitle(openRow.id)} offers={openRow.all} initialQuery={returning?.showAllCategoryId === openRow.id ? returning.showAllSearch : ''} initialSub={returning?.showAllCategoryId === openRow.id ? returning.showAllSub : 'all'} onLeave={(search, sub) => rememberModal({ showAllCategoryId: openRow.id, showAllSearch: search, showAllSub: sub })} onClose={() => { clearModal(); setReturning(null); setOpenId(null) }} />}
     </div>
   )
 })

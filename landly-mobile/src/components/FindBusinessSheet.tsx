@@ -117,7 +117,7 @@ function BusinessDetail({ offer, onClose }: { offer: OfferDocument; onClose: () 
         )}
       </View>
       {!hasOwn && <AppText style={styles.generic}>{t('voucher_biz_find_generic')}</AppText>}
-      {raayonitCategoryOf(offer) === 'hotels' && <AppText style={styles.hotel}>{t('raayonit_hotel_notice')}</AppText>}
+      {raayonitCategoryOf(offer) === 'hotels' && !offer.bookingChannel && <AppText style={styles.hotel}>{t('raayonit_hotel_notice')}</AppText>}
       <Pressable accessibilityRole="link" onPress={() => openAfterSheet(onClose, () => router.push({ pathname: '/offer/[offerId]', params: { offerId: offer.id } }))} style={styles.link}>
         <AppText style={styles.linkText}>{t('voucher_biz_find_open')}</AppText>
       </Pressable>

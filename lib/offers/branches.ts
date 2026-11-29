@@ -4,7 +4,7 @@ import { relocateBundledImage } from './imageUrl'
 export type BranchText = { name: string; city: string; address: string }
 /** A branch's name, city and street per reader language (Hebrew is the base text); written by the Raayonit sync. */
 export type BranchI18n = Partial<Record<'en' | 'ru' | 'fr' | 'es', BranchText>>
-export interface OfferBranch { name: string; city: string; address: string; phone: string; kosher: boolean; i18n?: BranchI18n }
+export interface OfferBranch { name: string; city: string; address: string; phone: string; kosher: boolean; bookingChannel?: 'raayonit' | 'direct'; i18n?: BranchI18n }
 
 /** The branch's text in the reader's language, falling back to the Hebrew base when no translation exists. */
 export function localizedBranch(branch: OfferBranch, lang: string): BranchText {
@@ -18,7 +18,7 @@ export function branchLine(branch: OfferBranch, lang: string): string {
   return `${t.name}${t.address && !t.name.includes(t.address) ? ` — ${t.address}` : ''}`.replace(/\s+/g, ' ').trim()
 }
 /** One tile of the multi-chain card's brand strip: a brand's own offer, its name and how many branches honour the voucher. */
-export interface BrandIndexEntry { offerId: string; name: string; nameTranslations?: unknown; logoUrl: string; branchCount: number; photo?: boolean }
+export interface BrandIndexEntry { offerId: string; name: string; nameTranslations?: unknown; logoUrl: string; branchCount: number; photo?: boolean; /** A hotel's booking channel, so a tile built from the live index says the same as the hotel's own page. */ bookingChannel?: 'raayonit' | 'direct' | 'mixed' }
 
 export const MAX_OFFER_BRANCHES = 150
 const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '')
@@ -41,7 +41,7 @@ export function parseBranches(raw: unknown): OfferBranch[] {
     const name = str(b?.name)
     if (!name) continue
     const i18n = parseBranchI18n(b?.i18n)
-    out.push({ name, city: str(b?.city), address: str(b?.address), phone: str(b?.phone), kosher: b?.kosher === true, ...(i18n ? { i18n } : {}) })
+    out.push({ name, city: str(b?.city), address: str(b?.address), phone: str(b?.phone), kosher: b?.kosher === true, ...(b?.bookingChannel === 'raayonit' || b?.bookingChannel === 'direct' ? { bookingChannel: b.bookingChannel } : {}), ...(i18n ? { i18n } : {}) })
   }
   return out
 }
@@ -51,6 +51,6 @@ export function parseBrandIndex(raw: unknown): BrandIndexEntry[] {
   return raw.flatMap((r) => {
     const b = r as Record<string, unknown> | null
     const offerId = str(b?.offerId), name = str(b?.name)
-    return offerId && name ? [{ offerId, name, nameTranslations: b?.nameTranslations, logoUrl: relocateBundledImage(str(b?.logoUrl)), branchCount: Number(b?.branchCount) || 0, ...(b?.photo === true ? { photo: true } : {}) }] : []
+    return offerId && name ? [{ offerId, name, nameTranslations: b?.nameTranslations, logoUrl: relocateBundledImage(str(b?.logoUrl)), branchCount: Number(b?.branchCount) || 0, ...(b?.photo === true ? { photo: true } : {}), ...(b?.bookingChannel === 'raayonit' || b?.bookingChannel === 'direct' || b?.bookingChannel === 'mixed' ? { bookingChannel: b.bookingChannel } : {}) }] : []
   })
 }

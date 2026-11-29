@@ -3,6 +3,7 @@ import snapshot from '@/lib/inventory/raayonitCatalog.snapshot.json'
 import { applyCanonical } from '@/lib/inventory/raayonitCanonicalCatalog'
 import { CATEGORY_RULES, inferCategory } from '@/lib/inventory/raayonitCatalog'
 import { branchNotice, categoryFor, cleanBranchName, finalizeCatalog, isJunkText, sanitizeBranches } from '@/lib/inventory/raayonitSanitize'
+import { officialBrandName } from '@/lib/inventory/raayonitBrandNames'
 import type { RaayonitBrand } from '@/lib/inventory/raayonitCatalog'
 
 // The approved placement of all 231 Raayonit businesses (the official directory's sections), one list per GoLandly category.
@@ -24,7 +25,7 @@ const EXPECTED: Record<string, string[]> = {
     'PATRICK\'S', 'PIATTO', 'Reef Cafe',
     'SAI SUSHI BAR', 'SCUBAR', 'SHTROUDL',
     'SINTA', 'THE VIEW', 'Torta Loca', 'TORTUGA',
-    'ZETZ', 'אווז הזהב', 'אווזי חיפה', 'איטלקיה בפשפשים',
+    'ZETZ', 'אווז הזהב', 'אווזי חיפה', 'אווזי תל אביב', 'איטלקיה בפשפשים',
     'איטלקיה בתחנה', 'אצה - סושי בר', 'באשר פרומז\'רי', 'ביאנקיני ים המלח',
     'ביר גרדן כפר סבא', 'גרג', 'דה קרינה - בוטיק שוקולד', 
     'האגדה', 'הבוטקה', 'הטבעונית - J17',
@@ -120,15 +121,27 @@ describe('catalogue finalising', () => {
     expect(out[0]!.restrictions.join(' ')).toContain('טייק')
     expect(out[0]!.methods).toContain('phone_booking')
   })
+  it('keeps Avazi Haifa and Avazi Tel Aviv as two venues with distinct names, sites and branches', () => {
+    const out = finalizeCatalog([
+      brand({ key: 'l-4475', nameHe: 'אווזי חיפה', siteUrl: 'http://avazeyhaifa.rest.co.il/', logoUrl: 'https://x/a.jpg', branches: [b('אווזי חיפה', 'החרושת 26, חיפה')] }),
+      brand({ key: 'l-2829', nameHe: 'אווזי', siteUrl: 'http://www.rol.co.il/sites/avazi-hatikva1/', logoUrl: 'https://x/b.jpg', branches: [b('אווזי', 'אלוף 54, תל אביב')] }),
+    ])
+    expect(out.map((x) => x.nameHe).sort()).toEqual(['אווזי חיפה', 'אווזי תל אביב'])
+    expect(out.find((x) => x.key === 'l-4475')!.siteUrl).toContain('avazeyhaifa')
+    expect(out.find((x) => x.key === 'l-2829')!.siteUrl).toContain('rol.co.il')
+    expect(out.find((x) => x.key === 'l-4475')!.branches).toHaveLength(1)
+    expect(officialBrandName('אווזי תל אביב', 'en')).toBe('Avazi Tel Aviv')
+    expect(officialBrandName('אווזי חיפה', 'en')).toBe('Avazi Haifa')
+  })
   it('drops a brand whose every branch was suspended', () => {
     expect(finalizeCatalog([brand({ key: 'q', nameHe: 'ספא ק', branches: [b('האתר לא מכבד תווים - ספא ק')] })])).toEqual([])
   })
-  it('puts every one of the 232 bundled brands in its exact category', () => {
+  it('puts every one of the 233 bundled brands in its exact category', () => {
     const out = finalizeCatalog(applyCanonical((snapshot as { brands: RaayonitBrand[] }).brands))
-    expect(out).toHaveLength(232)
+    expect(out).toHaveLength(233)
     const expected = new Map(Object.entries(EXPECTED).flatMap(([category, names]) => names.map((n) => [n, category] as const)))
-    expect(expected.size).toBe(232)
-    expect(Object.values(EXPECTED).flat()).toHaveLength(232)
+    expect(expected.size).toBe(233)
+    expect(Object.values(EXPECTED).flat()).toHaveLength(233)
     const actual = new Map(out.map((x) => [x.nameHe, x.category] as const))
     expect([...actual.keys()].sort()).toEqual([...expected.keys()].sort())
     expect(Object.fromEntries([...actual].filter(([n, c]) => expected.get(n) !== c))).toEqual({})

@@ -84,21 +84,53 @@ function shownTitle(offer: OfferDocument, locale: string | undefined): string {
   return lang ? localizeText(offer.title, offer.translations, lang, 'title').text : offer.title
 }
 
-// Title (as written and in the reader's language), merchant (in every
+/**
+ * Text as search compares it: lowercase, accents and Hebrew niqqud gone ("Café" = "cafe"), geresh / gershayim / quotes dropped ("ג'ויה" = "גויה"),
+ * hyphens and other punctuation read as spaces, final Hebrew letters unified, runs of spaces collapsed. Pure; shared with the Expo app.
+ */
+export function foldSearchText(text: string): string {
+  return text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f\u0591-\u05c7]/g, '')
+    .toLowerCase()
+    .replace(/['’‘`´ʼ"״׳“”]/g, '')
+    .replace(/[ךםןףץ]/g, (c) => 'כמנפצ'['ךםןףץ'.indexOf(c)]!)
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim()
+}
+
+/**
+ * Whether every word of the query is somewhere in the text (any order), or the query without its spaces is inside the text without its spaces
+ * ("קפהקפה" finds "קפה קפה"). A query that repeats a word ("cafe cafe") is a name, not a bag of words, so it must appear as written.
+ * Both sides are folded first, so the query may be raw or already lowercased.
+ */
+export function foldedIncludes(haystack: string, query: string): boolean {
+  const q = foldSearchText(query)
+  if (!q) return true
+  const h = foldSearchText(haystack)
+  const words = q.split(' ')
+  if (new Set(words).size === words.length ? words.every((word) => h.includes(word)) : h.includes(q)) return true
+  return h.replace(/ /g, '').includes(q.replace(/ /g, ''))
+}
+
+/** Every name an offer is known by: the title as written, the brand, and the merchant in each language it is stored in. */
+function searchableNames(offer: OfferDocument): string[] {
+  const names = [offer.title, offer.brandName ?? '', ...businessNameVariants(offer)]
+  return names.filter(Boolean)
+}
+
+// Title (as written and in the reader's language), brand and merchant (in every
 // language it's stored in, so "Miznonki" finds "מזנונקי"), and the
 // category in both its stored English name and the reader's language, so
 // "חוף" finds Beach and Sea offers and "massage" finds a perk written in
-// Hebrew. `normalizedQuery` is already trimmed and lower-cased; `t` and
-// `locale` are optional for callers without them (the stored text still matches).
+// English. Accents, quotes and punctuation do not matter, and word order is free.
 export function offerMatchesSearch(offer: OfferDocument, normalizedQuery: string, t?: Translate, locale?: string): boolean {
   if (!normalizedQuery) return true
   const labelKey = t ? LABEL_KEY_BY_CATEGORY.get(offer.category) : undefined
   return (
-    offer.title.toLowerCase().includes(normalizedQuery) ||
-    (!!locale && shownTitle(offer, locale).toLowerCase().includes(normalizedQuery)) ||
-    businessNameVariants(offer).some((name) => name.toLowerCase().includes(normalizedQuery)) ||
-    offer.category.toLowerCase().includes(normalizedQuery) ||
-    (!!labelKey && !!t && t(labelKey).toLowerCase().includes(normalizedQuery))
+    foldedIncludes([...searchableNames(offer), locale ? shownTitle(offer, locale) : ''].join(' | '), normalizedQuery) ||
+    foldedIncludes(offer.category, normalizedQuery) ||
+    (!!labelKey && !!t && foldedIncludes(t(labelKey), normalizedQuery))
   )
 }
 

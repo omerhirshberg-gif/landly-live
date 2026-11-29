@@ -2752,7 +2752,7 @@
      "phone": "073-3977070"
     }
    ],
-   "logoFile": "259.png",
+   "logoFile": "259.jpg",
    "logoKind": "logo",
    "logoSource": "raayonit"
   },
@@ -3014,7 +3014,10 @@
    "section": "מסעדות שף",
    "kosher": false,
    "branchCount": 1,
-   "suspendedSkipped": 0
+   "suspendedSkipped": 0,
+   "logoFile": "l-10338.jpg",
+   "logoKind": "logo",
+   "logoSource": "user_provided"
   },
   {
    "key": "l-3096",
@@ -3711,7 +3714,10 @@
    "section": "בתי קפה ומסעדות",
    "kosher": true,
    "branchCount": 1,
-   "suspendedSkipped": 0
+   "suspendedSkipped": 0,
+   "logoFile": "l-8956.jpg",
+   "logoKind": "logo",
+   "logoSource": "user_provided"
   },
   {
    "key": "l-8964",
@@ -4524,7 +4530,10 @@
    "section": "בתי קפה ומסעדות",
    "kosher": false,
    "branchCount": 1,
-   "suspendedSkipped": 0
+   "suspendedSkipped": 0,
+   "logoFile": "l-8974.jpg",
+   "logoKind": "logo",
+   "logoSource": "user_provided"
   },
   {
    "key": "l-7902",

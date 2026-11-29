@@ -14,6 +14,7 @@ import { RAAYONIT_LOGO_PATH } from '@/lib/payments/issuer'
 import { raayonitCategoryOf } from '@/lib/offers/raayonitCategories'
 import categoryByKey from '@/lib/offers/raayonitCategoryByKey.json'
 import { createSharedPool } from './poolAdmin'
+import { translationCacheFromOffers } from './raayonitPromote'
 import { finalizeCatalog } from './raayonitSanitize'
 import { POOL_COLLECTION } from './types'
 import { firstPhone, normalizeWebsiteUrl } from '@/lib/offers/contact'
@@ -46,10 +47,13 @@ const GENERAL_NAME: Record<'en' | 'ru' | 'fr' | 'es', string> = { en: 'Super Tav
 const OTHER_LANGS = ['en', 'ru', 'fr', 'es'] as const
 type Overrides = Record<string, Record<string, string>>
 /** Adds the redemption steps and the fine print, written in each language, to a card's title overrides. */
-function withText(base: Overrides, plan: ReturnType<typeof inferRedemption> | null, brand: { restrictions: string[] } | null | undefined, inLang: ((lang: (typeof OTHER_LANGS)[number], text: string) => string) | null): Overrides {
+function withText(base: Overrides, plan: ReturnType<typeof inferRedemption> | null, brand: { restrictions: string[] } | null | undefined, inLang: ((lang: (typeof OTHER_LANGS)[number], text: string) => string | undefined) | null): Overrides {
   const out: Overrides = {}
   for (const lang of OTHER_LANGS) {
-    out[lang] = { ...(base[lang] ?? {}), ...(plan ? { redemptionInstructions: plan.instructions[lang] } : {}), ...(inLang && brand && brand.restrictions.length ? { redemptionTerms: brand.restrictions.map((r) => `- ${inLang(lang, r)}`).join('\n') } : {}) }
+    // The fine print is written in a language only when every line has a real translation: a half-translated block would mix Hebrew into an English page.
+    const lines = inLang && brand ? brand.restrictions.map((r) => inLang(lang, r)) : []
+    const terms: Record<string, string> = lines.length > 0 && lines.every(Boolean) ? { redemptionTerms: lines.map((l) => `- ${l}`).join('\n') } : {}
+    out[lang] = { ...(base[lang] ?? {}), ...(plan ? { redemptionInstructions: plan.instructions[lang] } : {}), ...terms }
   }
   return out
 }
@@ -102,21 +106,32 @@ export type TranslateBatch = (texts: string[], lang: (typeof OTHER_LANGS)[number
 /** The issuer's name is sent in Latin letters: Cloud Translation reads the Hebrew "רעיונית" as the adjective "fictional". */
 export const protectBrandWords = (text: string): string => text.replace(/רעיונית/g, 'Raayonit')
 
-/** Translates each distinct string once per language, in batches. A string that comes back empty keeps its Hebrew. */
-async function translateAll(strings: Iterable<string>, translateBatch: TranslateBatch): Promise<Record<(typeof OTHER_LANGS)[number], Map<string, string>>> {
+/**
+ * Gives each distinct string its translation per language: from `cache` (lines an earlier run already translated, keyed `${lang}|${protected Hebrew}`),
+ * else from the translator in batches. A string with neither stays out of the map, so the caller never presents Hebrew as a translation.
+ */
+export async function translateAll(strings: Iterable<string>, translateBatch: TranslateBatch | null, cache: Readonly<Record<string, string>> = {}): Promise<Record<(typeof OTHER_LANGS)[number], Map<string, string>>> {
   const unique = [...new Set([...strings].map((x) => x.trim()).filter(Boolean))]
   const out = Object.fromEntries(OTHER_LANGS.map((l) => [l, new Map<string, string>()])) as Record<(typeof OTHER_LANGS)[number], Map<string, string>>
+  const HEBREW = /[\u0590-\u05FF]/
   for (const lang of OTHER_LANGS) {
-    for (let i = 0; i < unique.length; i += 100) {
-      const slice = unique.slice(i, i + 100)
+    const todo: string[] = []
+    for (const text of unique) {
+      const hit = cache[`${lang}|${protectBrandWords(text)}`]
+      if (hit && !HEBREW.test(hit)) out[lang].set(text, hit)
+      else todo.push(text)
+    }
+    if (!translateBatch) continue
+    for (let i = 0; i < todo.length; i += 100) {
+      const slice = todo.slice(i, i + 100)
       const done = await translateBatch(slice.map(protectBrandWords), lang)
-      slice.forEach((text, j) => out[lang].set(text, done[j]?.trim() || text))
+      slice.forEach((text, j) => { const t = done[j]?.trim(); if (t && !HEBREW.test(t)) out[lang].set(text, t) })
     }
   }
   return out
 }
 
-export interface SyncResult { stocksCreated: number; created: number; updated: number; brands: number; pools: number; retired: number; merged: number; purged?: number; archived?: number }
+export interface SyncResult { untranslatedTerms?: number; stocksCreated: number; created: number; updated: number; brands: number; pools: number; retired: number; merged: number; purged?: number; archived?: number }
 
 /**
  * Permanently removes retired Raayonit cards (the pre-unification one-per-stock "150 ₪" cards, suspended and vanished brands, every `retired:` card),
@@ -182,7 +197,10 @@ export async function syncRaayonitCatalog(db: Firestore, input: { brands: Snapsh
 
   // 2. What exists already. Cards from before variants (one per stock and brand) are merged into one per brand.
   const faceOf = new Map(pools.map((p) => [p.id, p.faceValueAgorot]))
-  const found = (await db.collection('offers').where('fulfillmentType', '==', 'raayonit_pool').get()).docs
+  const foundSnap = (await db.collection('offers').where('fulfillmentType', '==', 'raayonit_pool').get()).docs
+  // Fine print an earlier run already translated is kept, so a run without a translator never wipes it.
+  const termsCache = translationCacheFromOffers(foundSnap.map((d) => d.data()), protectBrandWords)
+  const found = foundSnap
     .map((d) => ({ id: d.id, sourceKey: typeof d.data().sourceKey === 'string' ? (d.data().sourceKey as string) : '', faceValueAgorot: faceOf.get(d.data().poolId) ?? Math.round((Number(d.data().originalPrice) || 0) * 100) }))
     .filter((c) => c.sourceKey.startsWith('raayonit:'))
   const plan = partial ? { survivors: new Map([...planRaayonitMigration(found).survivors]), retire: [], rekey: [] } : planRaayonitMigration(found)
@@ -191,7 +209,7 @@ export async function syncRaayonitCatalog(db: Firestore, input: { brands: Snapsh
     const slice = [...plan.rekey.map((r) => ({ ...r, retire: false as const, supersededBy: '' })), ...plan.retire.map((r) => ({ ...r, retire: true as const, sourceKey: '' }))].slice(i, i + CHUNK)
     for (const item of slice) {
       const ref = db.collection('offers').doc(item.id)
-      if (item.retire) batch.update(ref, { published: false, sourceKey: `retired:${item.id}`, supersededBy: item.supersededBy, retiredAt: Timestamp.now() })
+      if (item.retire) batch.update(ref, { published: false, raayonitSyncPending: false, pendingSince: FieldValue.delete(), sourceKey: `retired:${item.id}`, supersededBy: item.supersededBy, retiredAt: Timestamp.now() })
       else batch.update(ref, { sourceKey: item.sourceKey })
     }
     await batch.commit()
@@ -206,8 +224,10 @@ export async function syncRaayonitCatalog(db: Firestore, input: { brands: Snapsh
   const unnamed = partial ? [] : brands.filter((b) => officialBrandName(b.nameHe, 'en') === null).map((b) => b.nameHe)
   if (unnamed.length) throw new Error(`Raayonit brands missing from lib/inventory/raayonitBrandNames.ts: ${unnamed.join(' | ')}`)
   const nameIn = (lang: (typeof OTHER_LANGS)[number], nameHe: string) => (nameHe === GENERAL_BRAND_HE ? GENERAL_NAME[lang] : officialBrandName(nameHe, lang) ?? nameHe)
-  const tr = input.translateBatch ? await translateAll(strings, input.translateBatch) : null
-  const inLang = (lang: (typeof OTHER_LANGS)[number], text: string) => (text ? tr?.[lang].get(text.trim()) ?? text : '')
+  const tr = await translateAll(strings, input.translateBatch ?? null, termsCache)
+  const inLang = (lang: (typeof OTHER_LANGS)[number], text: string) => (text ? tr[lang].get(text.trim()) : undefined)
+  const untranslatedTerms = OTHER_LANGS.reduce((n, lang) => n + new Set(strings.map((x) => x.trim()).filter((x) => x && !tr[lang].has(x))).size, 0)
+  if (untranslatedTerms > 0) console.warn(`Raayonit sync: ${untranslatedTerms} fine-print line(s) have no translation and stay out of the non-Hebrew pages (run with translation enabled).`)
   // The one branch's address as the card's place snapshot: "street, city" in Hebrew; the other languages from the place-name dictionary.
   const singleVenuePlace = (brand: SnapshotBrand, b: SnapshotBrand['branches'][number]) => {
     const line = (l: 'he' | (typeof OTHER_LANGS)[number]) => {
@@ -256,7 +276,7 @@ export async function syncRaayonitCatalog(db: Firestore, input: { brands: Snapsh
       const reactivate = !!id && !existing.has(sourceKey)
       const decision = partial && brand ? partial.decide(brand) : null
       const ref = id ? db.collection('offers').doc(id) : db.collection('offers').doc()
-      const overrides = withText(titleOverrides({ general, names: brand ? Object.fromEntries(OTHER_LANGS.map((l) => [l, nameIn(l, brand.nameHe)])) : {}, fallback: brand?.nameEn || brandName }), plan, brand, tr ? inLang : null)
+      const overrides = withText(titleOverrides({ general, names: brand ? Object.fromEntries(OTHER_LANGS.map((l) => [l, nameIn(l, brand.nameHe)])) : {}, fallback: brand?.nameEn || brandName }), plan, brand, inLang)
       const text = offerTextSource({ title, description: '' }, { redemptionTerms }, { redemptionInstructions: instructions })
       const content = {
         ...scopeFields,
@@ -265,7 +285,7 @@ export async function syncRaayonitCatalog(db: Firestore, input: { brands: Snapsh
         chainsCount: new Set(chains).size,
         kosherBranchCount,
         // The clean branch list (city and street for each), for the branch strip and the location filter.
-        branches: general ? [] : brand.branches.slice(0, MAX_OFFER_BRANCHES).map((b) => ({ name: b.name, city: b.city ?? '', address: b.address, phone: b.phone, kosher: b.kosher === true, i18n: Object.fromEntries(OTHER_LANGS.map((l) => [l, { name: localizePlace(b.name, l, brand.nameHe), city: localizePlace(b.city ?? '', l), address: localizePlace(b.address, l) }])) })),
+        branches: general ? [] : brand.branches.slice(0, MAX_OFFER_BRANCHES).map((b) => ({ name: b.name, city: b.city ?? '', address: b.address, phone: b.phone, kosher: b.kosher === true, ...(b.bookingChannel ? { bookingChannel: b.bookingChannel } : {}), i18n: Object.fromEntries(OTHER_LANGS.map((l) => [l, { name: localizePlace(b.name, l, brand.nameHe), city: localizePlace(b.city ?? '', l), address: localizePlace(b.address, l) }])) })),
         isNationwide: true,
         fulfillmentType: 'raayonit_pool',
         businessName: brandName,
@@ -289,6 +309,8 @@ export async function syncRaayonitCatalog(db: Firestore, input: { brands: Snapsh
         redemptionTerms,
         redemptionMethod: plan ? plan.method : DEFAULT_REDEMPTION_METHOD,
         redemptionModes: [...modes],
+        // Hotels: how the guest books. 'mixed' lists each branch's own channel in the branch strip.
+        ...(brand?.bookingChannel ? { bookingChannel: brand.bookingChannel } : {}),
         redemptionInstructions: instructions,
         sourceKey,
         ...(brand ? { raayonitCategory: raayonitCategoryOf({ sourceKey, brandName: brand.nameHe }, categoryByKey as Record<string, string>) } : {}),
@@ -305,7 +327,7 @@ export async function syncRaayonitCatalog(db: Firestore, input: { brands: Snapsh
   const gone = partial ? [] : [...existing].filter(([key]) => !wanted.has(key))
   for (let i = 0; i < gone.length; i += CHUNK) {
     const batch = db.batch()
-    for (const [, id] of gone.slice(i, i + CHUNK)) batch.update(db.collection('offers').doc(id), { published: false, sourceKey: `retired:${id}`, retiredAt: Timestamp.now(), retiredReason: 'not in the Raayonit catalogue' })
+    for (const [, id] of gone.slice(i, i + CHUNK)) batch.update(db.collection('offers').doc(id), { published: false, raayonitSyncPending: false, pendingSince: FieldValue.delete(), sourceKey: `retired:${id}`, retiredAt: Timestamp.now(), retiredReason: 'not in the Raayonit catalogue' })
     await batch.commit()
   }
 
@@ -355,7 +377,7 @@ export async function syncRaayonitCatalog(db: Firestore, input: { brands: Snapsh
     }
   }
   if (input.after) input.after(translate)
-  return { stocksCreated, created, updated, brands: brands.length, pools: pools.length, retired: plan.retire.length + gone.length, merged: plan.rekey.length, ...(purge ?? {}) }
+  return { untranslatedTerms, stocksCreated, created, updated, brands: brands.length, pools: pools.length, retired: plan.retire.length + gone.length, merged: plan.rekey.length, ...(purge ?? {}) }
 }
 
 export { logoFileName }

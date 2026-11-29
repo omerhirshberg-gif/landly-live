@@ -31,6 +31,18 @@ const DEFAULT_STEP_KEYS: Record<RedemptionMethod, TranslationKey[]> = {
   phone_order: ['redeem_step_phone_order_call', 'redeem_step_phone_order_only'],
 }
 
+/** How a Raayonit hotel or B&B takes bookings (set by the sync from the venue's own "הערות" box): through Raayonit, directly, or per branch. */
+export type HotelChannel = 'raayonit' | 'direct' | 'mixed'
+export const normalizeBookingChannel = (value: unknown): HotelChannel | undefined => (value === 'raayonit' || value === 'direct' || value === 'mixed' ? value : undefined)
+export const HOTEL_CHANNEL_LABEL_KEYS: Record<HotelChannel, TranslationKey> = {
+  raayonit: 'redeem_channel_hotel_raayonit',
+  direct: 'redeem_channel_hotel_direct',
+  mixed: 'redeem_channel_hotel_mixed',
+}
+/** The title of the "before you pay" callout: the hotel's channel when it has one, else the method's own label. */
+export const redemptionCalloutKey = (method: RedemptionMethod, bookingChannel?: HotelChannel): TranslationKey =>
+  bookingChannel ? HOTEL_CHANNEL_LABEL_KEYS[bookingChannel] : REDEMPTION_METHOD_LABEL_KEYS[method]
+
 export function isRedemptionMethod(value: unknown): value is RedemptionMethod {
   return typeof value === 'string' && (REDEMPTION_METHODS as readonly string[]).includes(value)
 }
@@ -117,7 +129,8 @@ export const REDEMPTION_CHANNEL_LABEL_KEYS: Record<RedemptionChannel, Translatio
  * The tag a card and an offer page show for how a perk is redeemed. Booking and phone methods keep their own wording; a plain
  * "in store" or "online" method reads as the channel, which also covers "online and in store".
  */
-export function redemptionTagKey(offer: { redemptionModes?: unknown; redemptionMethod?: unknown }): TranslationKey {
+export function redemptionTagKey(offer: { redemptionModes?: unknown; redemptionMethod?: unknown; bookingChannel?: HotelChannel }): TranslationKey {
+  if (offer.bookingChannel) return HOTEL_CHANNEL_LABEL_KEYS[offer.bookingChannel]
   const method = normalizeRedemptionMethod(offer.redemptionMethod)
   if (method !== 'in_store' && method !== 'online') return REDEMPTION_METHOD_LABEL_KEYS[method]
   return REDEMPTION_CHANNEL_LABEL_KEYS[redemptionChannel(offer)]

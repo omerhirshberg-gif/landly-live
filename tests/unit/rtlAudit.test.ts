@@ -141,7 +141,8 @@ describe('native Hebrew RTL: sheets, rails and alignment', () => {
     const src = read(`${APP}lib/openAfterSheet.ts`)
     expect(src).toMatch(/dismiss\(\)\s*\n\s*setTimeout\(open/)
     expect(read(`${APP}components/ChainTile.tsx`)).toContain('openAfterSheet(dismiss')
-    expect(read(`${APP}components/RaayonitCategorySheet.tsx`)).toContain('dismiss={onClose}')
+    // The sheet's dismiss closes it like its own close button, after leaving the "Show all" ticket that Back uses to reopen it.
+    expect(read(`${APP}components/RaayonitCategorySheet.tsx`)).toMatch(/const leave = \(\) => \{[^}]*setOpen\(false\) \}[\s\S]*dismiss=\{leave\}/)
     expect(read(`${APP}components/BrandStrip.tsx`)).toContain('openAfterSheet(onClose')
     expect(read(`${APP}components/FindBusinessSheet.tsx`)).toContain('openAfterSheet(onClose')
   })

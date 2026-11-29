@@ -5,6 +5,8 @@
 import { decodeEntities } from './raayonitCatalog'
 import { RAAYONIT_BASE, RAAYONIT_VOUCHER_NUM } from './raayonitCatalog'
 import { aliasOf } from './raayonitSanitize'
+import { channelPhoneMismatch } from './raayonitHotelChannel'
+import type { RaayonitBrand } from './raayonitCatalog'
 import { brandOfRow, isSuspended } from './raayonitListing'
 import { RAAYONIT_CATEGORY_IDS, RAAYONIT_CATEGORY_NAMES, SECTION_CATEGORY_ID, type RaayonitCategoryId } from '@/lib/offers/raayonitCategories'
 
@@ -110,10 +112,13 @@ export interface PrintClassification {
 /** Sections a business is kept out of although the print page lists it there, by identity. */
 const NOT_IN_SECTION: Record<string, readonly RaayonitCategoryId[]> = { 'alias:4chef': ['all-tastes'] }
 
+const PRINTED_AS: Readonly<Record<string, string>> = { 'אווזי תל אביב': 'אווזי' }
+
 /** Matches every print row to our brands by name and collects the categories each brand is listed under. */
 export function classifyPrint(list: PrintList, brands: readonly PrintBrand[]): PrintClassification {
   const byIdentity = new Map<string, string>()
-  for (const b of brands) for (const id of identities(b.nameHe, b.nameEn)) if (!byIdentity.has(id)) byIdentity.set(id, b.key)
+  // A brand renamed on import (Avazi, which Raayonit prints as plain "אווזי") is still matched by the name the page uses.
+  for (const b of brands) for (const id of [...identities(b.nameHe, b.nameEn), ...(PRINTED_AS[b.nameHe] ? identities(PRINTED_AS[b.nameHe]!) : [])]) if (!byIdentity.has(id)) byIdentity.set(id, b.key)
   const byKey = new Map<string, RaayonitCategoryId[]>()
   const unmatched: PrintRow[] = []
   for (const row of list.rows) {
@@ -162,4 +167,20 @@ export function buildCategoryTables(list: PrintList, brands: readonly PrintBrand
     if (sections && sections.length > 1) membership[brand.key] = [primary, ...sections.filter((id) => id !== primary)]
   }
   return { byKey, membership }
+}
+
+/**
+ * Cross-check for the hotel booking channel: the channel comes from each venue's own "הערות" box, and the print page's phone column is a second opinion.
+ * A venue read as "direct" whose print row carries Raayonit's line (03-9223392) is reported, never rewritten. Pure.
+ */
+export function hotelChannelWarnings(list: PrintList, brands: readonly (PrintBrand & Pick<RaayonitBrand, 'bookingChannel'>)[]): string[] {
+  const byIdentity = new Map<string, string>()
+  for (const b of brands) for (const id of identities(b.nameHe, b.nameEn)) if (!byIdentity.has(id)) byIdentity.set(id, b.key)
+  const phones = new Map<string, string[]>()
+  for (const row of list.rows) {
+    if (row.category !== 'hotels') continue
+    const key = rowIdentities(row).map((i) => byIdentity.get(i)).find(Boolean)
+    if (key) phones.set(key, [...(phones.get(key) ?? []), row.phone])
+  }
+  return brands.flatMap((b) => channelPhoneMismatch(b, phones.get(b.key) ?? []) ?? [])
 }

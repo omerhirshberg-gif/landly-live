@@ -7,7 +7,7 @@ import type { OfferDocument } from '@shared/firebase/offers'
 import { useRaayonitDisplay } from '@shared/flags/raayonitDisplayStore'
 import { isolateLtr } from '@shared/home/superShowcase'
 import { useLocalizedContent } from '@shared/i18n/useLocalizedContent'
-import { isolateNumbers } from '@shared/inventory/raayonitRedemption'
+import { isolateNumbersNoBreak } from '@shared/inventory/raayonitRedemption'
 import { isFlagship } from '@shared/offers/discoverTab'
 import { raayonitCategoryName, raayonitCategoryOf } from '@shared/offers/raayonitCategories'
 import { locationNoticeKind } from '@shared/offers/locationVisibility'
@@ -15,10 +15,9 @@ import { RAAYONIT_HUB } from '@shared/offers/offerRoutes'
 import { distinctDescription, offerTextSources } from '@shared/offers/offerText'
 import { roundedCount } from '@shared/offers/raayonitPreview'
 import { raayonitStartPrice } from '@shared/offers/raayonitStartPrice'
-import { redemptionSteps } from '@shared/offers/redemption'
+import { redemptionCalloutKey, redemptionSteps } from '@shared/offers/redemption'
 import { useChainBrands } from '@shared/offers/useChainBrands'
 import { useOffers } from '@shared/offers/useOffers'
-import Accordion from './Accordion'
 import AppText from './AppText'
 import BranchStrip from './BranchStrip'
 import BrandStrip from './BrandStrip'
@@ -79,7 +78,58 @@ export default function ChainOfferView({ offer }: { offer: OfferDocument }) {
   const hasList = hasBranches || noticeKind === 'chains' || noticeKind === 'stores' || (offer.perkScope === 'multi_chain' && chainBrands.length > 0)
   const steps = redemptionSteps(offer.redemptionMethod, instructions.text, t, true)
   const numbered = instructions.text.trim() !== '' && steps.length > 1
-  const column = width >= 720 ? { maxWidth: 720, width: '100%' as const, alignSelf: 'center' as const } : null
+  // Tablets and foldables (>= 600pt) lay the redeem card out in two columns; the column is wider there so each half reads comfortably.
+  const wide = width >= 600
+  const column = width >= 720 ? { maxWidth: wide && width >= 900 ? 920 : 720, width: '100%' as const, alignSelf: 'center' as const } : null
+
+  // "How to redeem" and "Redemption terms" as one editorial card. Without a store list it spans the page; wide screens split it into two columns
+  // (steps first, terms second, mirrored by the row direction in Hebrew), with a hairline between them.
+  const split = wide && !hasList && !!terms.text
+  const stepsBlock = (
+    <View style={[styles.redeemCol, split && styles.flex1]}>
+      <AppText accessibilityRole="header" style={styles.h2}>{t('offer_how_title')}</AppText>
+      {offer.bookingChannel && (
+        <View style={styles.channel}>
+          <LineIcon name={offer.bookingChannel === 'direct' ? 'building' : offer.bookingChannel === 'raayonit' ? 'phoneCall' : 'calendar'} size={14} color={colors.brand} strokeWidth={1.75} />
+          <AppText style={styles.channelText}>{t(redemptionCalloutKey(offer.redemptionMethod, offer.bookingChannel))}</AppText>
+        </View>
+      )}
+      <View style={{ gap: 10 }}>
+        {steps.map((step, i) => (
+          <View key={i} style={styles.step} accessible accessibilityLabel={numbered ? `${i + 1}. ${step}` : step}>
+            {numbered && <View style={styles.stepNumber}><AppText ltr style={styles.stepNumberText}>{i + 1}</AppText></View>}
+            <ContentText contentLang={instructions.text.trim() ? instructions.lang : null} style={styles.stepText}>{isolateNumbersNoBreak(step)}</ContentText>
+          </View>
+        ))}
+      </View>
+    </View>
+  )
+  const termsBlock = terms.text ? (
+    <View style={[styles.redeemCol, split && styles.flex1]}>
+      <AppText accessibilityRole="header" style={styles.h2}>{t('voucher_redemption_terms_label')}</AppText>
+      <ContentText contentLang={terms.lang} style={styles.body}>{isolateNumbersNoBreak(terms.text)}</ContentText>
+    </View>
+  ) : null
+  const redeem = (
+    <View style={[styles.card, styles.redeemCard, split && styles.redeemSplit, hasList && wide && styles.pairCell]}>
+      {stepsBlock}
+      {termsBlock && <View style={split ? styles.vRule : styles.hRule} />}
+      {termsBlock}
+    </View>
+  )
+
+  const listCard = hasList ? (
+    <View style={[styles.card, wide && styles.pairCell]}>
+      <AppText accessibilityRole="header" style={styles.h2}>{t(noticeKind === 'chains' ? 'perk_chains_title' : 'perk_stores_title')}</AppText>
+      {offer.perkScope === 'multi_chain' && chainBrands.length > 0 ? (
+        <View style={{ gap: 14 }}><BrandStrip entries={chainBrands} /><RedemptionGuide offer={offer} /></View>
+      ) : hasBranches ? (
+        <BranchStrip branches={offer.branches!} brand={offer.brandName || offer.businessName || null} showChannel={offer.bookingChannel === 'mixed'} />
+      ) : (
+        <ParticipatingChains offer={offer} />
+      )}
+    </View>
+  ) : null
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
@@ -90,7 +140,7 @@ export default function ChainOfferView({ offer }: { offer: OfferDocument }) {
             <View style={styles.logoBox}>
               {logo && <BrandMedia source={logo} cover={offer.logoKind === 'photo'} recyclingKey={offer.id} inset={16} />}
             </View>
-            <OfferTags categoryName={raayonitCategoryName(raayonitCategoryOf(offer), lang)} category={offer.category} method={offer.redemptionMethod} modes={offer.redemptionModes} />
+            <OfferTags categoryName={raayonitCategoryName(raayonitCategoryOf(offer), lang)} category={offer.category} method={offer.redemptionMethod} modes={offer.redemptionModes} bookingChannel={offer.bookingChannel} />
             <AppText autoDir accessibilityRole="header" style={styles.title}>{name.text}</AppText>
             <View style={styles.badge}>
               <LineIcon name="ticket" size={14} color={colors.brand} strokeWidth={1.75} />
@@ -106,18 +156,7 @@ export default function ChainOfferView({ offer }: { offer: OfferDocument }) {
 
           <RaayonitChainNotes offer={offer} />
 
-          {hasList && (
-            <View style={styles.card}>
-              <AppText accessibilityRole="header" style={styles.h2}>{t(noticeKind === 'chains' ? 'perk_chains_title' : 'perk_stores_title')}</AppText>
-              {offer.perkScope === 'multi_chain' && chainBrands.length > 0 ? (
-                <View style={{ gap: 14 }}><BrandStrip entries={chainBrands} /><RedemptionGuide offer={offer} /></View>
-              ) : hasBranches ? (
-                <BranchStrip branches={offer.branches!} brand={offer.brandName || offer.businessName || null} />
-              ) : (
-                <ParticipatingChains offer={offer} />
-              )}
-            </View>
-          )}
+          {hasList && wide ? <View style={styles.pair}>{listCard}{redeem}</View> : hasList ? listCard : null}
 
           {!!descriptionText && (
             <View style={styles.card}>
@@ -126,21 +165,7 @@ export default function ChainOfferView({ offer }: { offer: OfferDocument }) {
             </View>
           )}
 
-          <View style={styles.folds}>
-            <Accordion title={t('offer_how_title')} defaultOpen>
-              {steps.map((step, i) => (
-                <View key={i} style={styles.step} accessible accessibilityLabel={numbered ? `${i + 1}. ${step}` : step}>
-                  {numbered && <View style={styles.stepNumber}><AppText ltr style={styles.stepNumberText}>{i + 1}</AppText></View>}
-                  <ContentText contentLang={instructions.text.trim() ? instructions.lang : null} style={styles.stepText}>{isolateNumbers(step)}</ContentText>
-                </View>
-              ))}
-            </Accordion>
-            {!!terms.text && (
-              <Accordion title={t('offer_fine_print_title')} defaultOpen>
-                <ContentText contentLang={terms.lang} style={styles.body}>{terms.text}</ContentText>
-              </Accordion>
-            )}
-          </View>
+          {!(hasList && wide) && redeem}
 
           <Pressable accessibilityRole="link" onPress={openHub} style={({ pressed }) => [styles.seeAll, pressed && styles.pressed]}>
             <AppText style={styles.seeAllText}>{seeAll}</AppText>
@@ -174,10 +199,21 @@ const styles = StyleSheet.create({
   card: { gap: 12, padding: 16, borderRadius: 24, borderCurve: 'continuous', borderWidth: 1, borderColor: '#E2E8F0', backgroundColor: '#FFFFFF' },
   h2: { fontSize: 18, lineHeight: 24, fontWeight: '800', letterSpacing: -0.3, color: colors.heading },
   body: { fontSize: 15, lineHeight: 22, color: colors.textStrong },
-  folds: { gap: 0 },
+  // The redeem card: one editorial surface. Alone it spans the column and, from 600pt, splits steps | terms with a hairline (row direction mirrors in Hebrew);
+  // beside a store list on wide screens the two cards share a row and stretch to the same height.
+  redeemCard: { gap: 16 },
+  redeemSplit: { flexDirection: 'row', alignItems: 'stretch', gap: 24 },
+  redeemCol: { gap: 12 },
+  flex1: { flex: 1 },
+  hRule: { height: StyleSheet.hairlineWidth, backgroundColor: '#E2E8F0' },
+  vRule: { width: StyleSheet.hairlineWidth, backgroundColor: '#E2E8F0' },
+  pair: { flexDirection: 'row', alignItems: 'stretch', gap: 16 },
+  pairCell: { flex: 1 },
   step: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingVertical: 4 },
   stepNumber: { width: 24, height: 24, borderRadius: 12, backgroundColor: colors.brandTint, alignItems: 'center', justifyContent: 'center' },
   stepNumberText: { fontSize: 13, fontWeight: '800', color: colors.brand },
+  channel: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 },
+  channelText: { fontSize: 13, lineHeight: 18, fontWeight: '700', color: colors.brand },
   stepText: { flex: 1, fontSize: 15, lineHeight: 22, color: colors.textStrong },
   seeAll: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 4, ...webOnly({ cursor: 'pointer' }) },
   seeAllText: { fontSize: 14, fontWeight: '700', color: colors.brand },

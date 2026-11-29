@@ -4,7 +4,7 @@ import { normalizeWebsiteUrl, parsePhones } from './contact'
 import { parseBranches, parseBrandIndex, type BrandIndexEntry, type OfferBranch } from './branches'
 import { normalizeRedemptionTerms, normalizeValidityDays } from '../payments/voucherTerms'
 import { normalizeImageUrl, relocateBundledImage } from '../offers/imageUrl'
-import { normalizeRedemptionInstructions, normalizeRedemptionMethod, normalizeRedemptionModes, type RedemptionMethod, type RedemptionMode } from '../offers/redemption'
+import { normalizeBookingChannel, normalizeRedemptionInstructions, normalizeRedemptionMethod, normalizeRedemptionModes, type HotelChannel, type RedemptionMethod, type RedemptionMode } from '../offers/redemption'
 import { parseOfferTranslations, type OfferTranslations } from '../offers/offerText'
 import { parseCoordinates, parseLocalizedName, parsePlaceSnapshot, type Coordinates, type LocalizedName, type ParticipatingPlace, type PlaceSnapshot } from '../geo'
 import { parseFulfillmentType, type FulfillmentType } from '../inventory/types'
@@ -43,6 +43,7 @@ export interface OfferDocument {
   redemptionTerms: string // the merchant's conditions for using the voucher; '' = none stated
   redemptionModes?: RedemptionMode[] // online, in store or both (Raayonit sync); absent reads from the method
   redemptionMethod: RedemptionMethod // in store, online or by phone; 'in_store' for offers from before methods existed
+  bookingChannel?: HotelChannel // a Raayonit hotel: booked through Raayonit, directly, or per branch
   redemptionInstructions: string // the merchant's own steps, one per line; '' = the method's default steps
   // The text fields in the other languages (lib/i18n/contentTranslation.ts); null before the first translation.
   translations?: OfferTranslations | null
@@ -104,6 +105,7 @@ export function toOfferDocument(id: string, data: Record<string, unknown>): Offe
     redemptionTerms: normalizeRedemptionTerms(data.redemptionTerms),
     redemptionMethod: normalizeRedemptionMethod(data.redemptionMethod),
     ...(normalizeRedemptionModes(data.redemptionModes).length ? { redemptionModes: normalizeRedemptionModes(data.redemptionModes) } : {}),
+    ...(normalizeBookingChannel(data.bookingChannel) ? { bookingChannel: normalizeBookingChannel(data.bookingChannel) } : {}),
     redemptionInstructions: normalizeRedemptionInstructions(data.redemptionInstructions),
     translations: parseOfferTranslations(data.translations),
     geo: parseCoordinates(data.geo),

@@ -1,7 +1,7 @@
 import { normalizeImageUrl, relocateBundledImage } from './imageUrl'
 import { parseOfferTranslations, type OfferTranslations } from './offerText'
 import { parseBusinessTranslations, type BusinessTranslations } from '../business/businessText'
-import { normalizeRedemptionMethod, normalizeRedemptionModes, type RedemptionMethod, type RedemptionMode } from './redemption'
+import { normalizeBookingChannel, normalizeRedemptionMethod, normalizeRedemptionModes, type HotelChannel, type RedemptionMethod, type RedemptionMode } from './redemption'
 import { localizeText } from '../i18n/contentTranslation'
 import { parseLocalizedName, parsePlaceSnapshot, type LocalizedName, type ParticipatingPlace, type PlaceSnapshot } from '../geo'
 import { parseFulfillmentType, type FulfillmentType } from '../inventory/types'
@@ -36,6 +36,7 @@ export interface PublicOffer {
   claimedCount?: number
   redemptionMethod?: RedemptionMethod
   redemptionModes?: RedemptionMode[]
+  bookingChannel?: HotelChannel
   city?: LocalizedName
   address?: PlaceSnapshot | null
   // Where the perk is valid, so a guest card says "Valid at 3 stores" / "all stores" like a member's (lib/offers/locationVisibility.ts).
@@ -88,6 +89,7 @@ export function toPublicOffer(id: string, data: Record<string, unknown> | undefi
     claimedCount: Number(data.claimedCount) || 0,
     redemptionMethod: normalizeRedemptionMethod(data.redemptionMethod),
     ...(normalizeRedemptionModes(data.redemptionModes).length ? { redemptionModes: normalizeRedemptionModes(data.redemptionModes) } : {}),
+    ...(normalizeBookingChannel(data.bookingChannel) ? { bookingChannel: normalizeBookingChannel(data.bookingChannel) } : {}),
     city: parseLocalizedName(data.city),
     address: parsePlaceSnapshot(data.address),
     fulfillmentType: parseFulfillmentType(data.fulfillmentType),

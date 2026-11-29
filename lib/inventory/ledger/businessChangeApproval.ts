@@ -1,5 +1,5 @@
 import 'server-only'
-import { Timestamp, type Firestore } from 'firebase-admin/firestore'
+import { FieldValue, Timestamp, type Firestore } from 'firebase-admin/firestore'
 import { PaymentError } from '@/lib/payments/paymentValidation'
 import { syncRaayonitCatalog, type SnapshotBrand, type TranslateBatch } from '../raayonitCatalogSync'
 import { BUSINESS_CHANGES_COLLECTION } from './types'
@@ -40,7 +40,7 @@ export async function approveBusinessChange(db: Firestore, changeId: string, act
   } else if (change.kind === 'removed' && typeof change.payload?.offerId === 'string') {
     const offerId = change.payload.offerId as string
     await db.collection('offers').doc(offerId).update({
-      published: false, raayonitSyncPending: false, archivedReason: ARCHIVED_REASON, archivedAt: now, archivedSourceKey: change.payload.sourceKey ?? '',
+      published: false, raayonitSyncPending: false, pendingSince: FieldValue.delete(), archivedReason: ARCHIVED_REASON, archivedAt: now, archivedSourceKey: change.payload.sourceKey ?? '',
       sourceKey: `retired:${offerId}`, retiredAt: now, retiredReason: 'not in the Raayonit catalogue',
     })
     applied = 'archived'

@@ -82,7 +82,9 @@ export interface CatalogDiff {
 
 // Brands the sync adds by hand (the canonical extras: Raayonit's pages never list them under a key of their own) are never "removed".
 const EXEMPT = new Set(CANONICAL_EXTRA_BRANDS.map((b) => brandSourceKey(b.key)))
-const isActiveCard = (c: ExistingCard) => /^raayonit:[^:]+$/.test(c.sourceKey) && c.sourceKey !== brandSourceKey('general')
+/** Already archived (or retired) cards are history: they are never diffed as "removed" again. */
+export const isArchivedCard = (c: Pick<ExistingCard, 'archivedReason' | 'published' | 'sourceKey'>): boolean => !c.published && (c.archivedReason === 'removed_from_raayonit_catalog' || c.sourceKey.startsWith('retired:'))
+const isActiveCard = (c: ExistingCard) => /^raayonit:[^:]+$/.test(c.sourceKey) && c.sourceKey !== brandSourceKey('general') && !isArchivedCard(c)
 
 export function diffCatalog(entries: readonly LiveEntry[], existing: readonly ExistingCard[]): CatalogDiff {
   const active = existing.filter(isActiveCard)
@@ -111,7 +113,9 @@ export function diffCatalog(entries: readonly LiveEntry[], existing: readonly Ex
     if (back && !taken.has(back.id)) { taken.add(back.id); out.reactivated.push({ entry, card: back }); continue }
     out.added.push(entry)
   }
-  out.removed = active.filter((c) => !matched.has(c.id) && !EXEMPT.has(c.sourceKey) && !c.restored)
+  // Only a card that is live on the site can be removed from it. A staged partner awaiting review, a rejected one, a draft or a card an admin
+  // already took down is not on the site, so the directory dropping that business is not a removal (and never lists it again after a rejection).
+  out.removed = active.filter((c) => !matched.has(c.id) && !EXEMPT.has(c.sourceKey) && !c.restored && c.published)
   out.relisted = active.filter((c) => c.restored && matched.has(c.id))
   return out
 }

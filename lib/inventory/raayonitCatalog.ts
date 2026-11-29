@@ -10,7 +10,9 @@ export const indexUrl = () => `${RAAYONIT_BASE}inPage.asp?catID=3&MainCatNum=8&T
 
 export type CatalogMethod = 'in_store' | 'online' | 'phone_booking'
 
-export interface RaayonitBranch { name: string; address: string; phone: string; kosher?: boolean; city?: string }
+/** How a hotel or B&B takes bookings: through Raayonit's reservation line (its detail pane has the "הערות" box), or directly with the venue. */
+export type BookingChannel = 'raayonit' | 'direct'
+export interface RaayonitBranch { name: string; address: string; phone: string; kosher?: boolean; city?: string; bookingChannel?: BookingChannel }
 
 export interface RaayonitBrand {
   /** Stable id: Raayonit's NetworkNum, or a slug of the name for a sheet row. */
@@ -25,6 +27,8 @@ export interface RaayonitBrand {
   /** How it is honoured: always in store; "online" and "phone" when the fine print says so. */
   methods: CatalogMethod[]
   branches: RaayonitBranch[]
+  /** Hotels only: the one channel every branch uses, or 'mixed' when its branches differ. Set by `applyHotelChannel`. */
+  bookingChannel?: BookingChannel | 'mixed'
 }
 
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' }
@@ -68,7 +72,7 @@ const CATEGORY_TABLE: ReadonlyArray<readonly [string, readonly string[]]> = [
     'PATRICK\'S', 'PIATTO', 'Reef Cafe',
     'SAI SUSHI BAR', 'SCUBAR', 'SHTROUDL',
     'SINTA', 'THE VIEW', 'Torta Loca', 'TORTUGA',
-    'ZETZ', 'אווז הזהב', 'אווזי חיפה', 'איטלקיה בפשפשים',
+    'ZETZ', 'אווז הזהב', 'אווזי', 'אווזי חיפה', 'איטלקיה בפשפשים',
     'איטלקיה בתחנה', 'אצה - סושי בר', 'באשר פרומז\'רי', 'ביאנקיני ים המלח',
     'ביר גרדן כפר סבא', 'גרג', 'דה קרינה - בוטיק שוקולד', 
     'האגדה', 'הבוטקה', 'הטבעונית - J17',

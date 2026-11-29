@@ -163,6 +163,9 @@ Only the business's own website (`official_website`, or the website its Google B
 | מלון סטאי תל אביב | `l-10319` | https://thesetaihotels.com/wp-content/uploads/2022/11/Logo-group-en3.svg | official_website |
 | מלון סטאי כנרת | `l-5062` | https://thesetaihotels.com/wp-content/uploads/2022/11/Logo-group-en3.svg | official_website |
 | VERT | `l-vert` | user_provided:vert.webp | user_provided |
+| capri | `l-10338` | user_provided:capri.jpg (logo supplied by the owner of the site) | user_provided |
+| Reef Cafe | `l-8956` | user_provided:https://media.easy.co.il/images/StaticLogo/10040256_1.jpg (logo supplied by the owner of the site; easy.co.il business listing) | user_provided |
+| ZETZ | `l-8974` | user_provided:https://media.easy.co.il/images/PICS/9013641.jpg (logo supplied by the owner of the site; easy.co.il business listing) | user_provided |
 | CAFÉ NAPO | `l-9012` | https://static.wixstatic.com/media/217572_2a604253fe044adf8f929c5804179234~mv2.png (cafenapo.co.il) | official_website |
 | קפה בגולף | `l-7906` | https://static.wixstatic.com/media/8cd186_cf997b82062a4e42937320e5fc27caa1~mv2.jpg (cafebagolf.co.il) | official_website |
 | Eye Glow | `l-8951` | https://www.eyeglow.co.il/wp-content/uploads/2026/04/69e4da6f66188661e6334a92.jpeg | official_website |

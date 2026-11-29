@@ -126,7 +126,7 @@ function BusinessDetail({ offer, titleId }: { offer: OfferDocument; titleId?: st
         <HowToRedeem method={offer.redemptionMethod} instructions={instructions.text} instructionsLang={instructions.lang} terms={terms.text} termsLang={terms.lang} codeOnly={isChain(offer)} variant="card" />
       </div>
       {!hasOwn && <p className="mt-3 text-[13px] leading-relaxed text-slate-600">{t('voucher_biz_find_generic')}</p>}
-      {raayonitCategoryOf(offer) === 'hotels' && <p className="mt-3 rounded-2xl bg-amber-50 p-3 text-[13px] leading-relaxed text-amber-900">{t('raayonit_hotel_notice')}</p>}
+      {raayonitCategoryOf(offer) === 'hotels' && !offer.bookingChannel && <p className="mt-3 rounded-2xl bg-amber-50 p-3 text-[13px] leading-relaxed text-amber-900">{t('raayonit_hotel_notice')}</p>}
       <Link href={webOfferPath(offer.id)} className="mt-4 inline-flex min-h-11 items-center text-sm font-semibold text-brand focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">{t('voucher_biz_find_open')}</Link>
     </div>
   )

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { clearModalTicket, rememberModalTicket } from '../lib/raayonitModalMemory'
 import {Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native'
 import type { OfferDocument } from '@shared/firebase/offers'
 import { isolateLtr } from '@shared/home/superShowcase'
@@ -15,13 +16,15 @@ import { colors } from '../theme'
 
 // A category's full list (web: components/raayonit/RaayonitCategoryDialog.tsx), opened by its row's "Show all": a bottom sheet with the category
 // name and count, a close button and the venues in a two-column grid (wider windows get more columns).
-export default function RaayonitCategorySheet({ title, offers, onClose: onExited }: { title: string; offers: OfferDocument[]; onClose: () => void }) {
+export default function RaayonitCategorySheet({ title, offers, onClose: onExited, id, initialQuery = '', initialSub = 'all' }: { title: string; offers: OfferDocument[]; onClose: () => void; /** The row this list belongs to: with `initialQuery` and `initialSub`, what a tapped business leaves behind so coming back reopens the list as it was. */ id?: string; initialQuery?: string; initialSub?: string }) {
   const { t, lang, isRtl } = useLang()
   // The owner unmounts this sheet; it asks first so the exit (a swipe, the scrim, the close button) plays before it goes.
   const [open, setOpen] = useState(true)
-  const onClose = () => setOpen(false)
-  const [query, setQuery] = useState('')
-  const [category, setCategory] = useState<RaayonitCategoryId | 'all'>('all')
+  // Closing the list for good (X, scrim, swipe) forgets it; tapping a business leaves a ticket (id + search) before the sheet goes, so Back reopens it.
+  const onClose = () => { clearModalTicket(); setOpen(false) }
+  const [query, setQuery] = useState(initialQuery)
+  const leave = () => { if (id) rememberModalTicket(id, query, category); setOpen(false) }
+  const [category, setCategory] = useState<RaayonitCategoryId | 'all'>(() => (initialSub !== 'all' && offers.some((o) => raayonitCategoriesOf(o).includes(initialSub as RaayonitCategoryId)) ? (initialSub as RaayonitCategoryId) : 'all'))
   // A list spanning several categories (the details screen's every business) can be narrowed by category; one category's own list has nothing to narrow.
   const categories = useMemo(() => [...new Set(offers.map((o) => raayonitCategoryOf(o)))], [offers])
   const q = normalizeQuery(query)
@@ -52,7 +55,7 @@ export default function RaayonitCategorySheet({ title, offers, onClose: onExited
       )}
       {shown.length === 0 && <AppText accessibilityLiveRegion="polite" style={styles.empty}>{t('raayonit_no_results')}</AppText>}
       <SheetScrollView style={styles.gridScroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false} contentContainerStyle={styles.grid}>
-        {shown.map((o) => <View key={o.id} style={{ width: `${100 / cols - 2}%` }}><ChainTile offer={o} dismiss={onClose} /></View>)}
+        {shown.map((o) => <View key={o.id} style={{ width: `${100 / cols - 2}%` }}><ChainTile offer={o} dismiss={leave} /></View>)}
       </SheetScrollView>
     </SwipeSheet>
   )
