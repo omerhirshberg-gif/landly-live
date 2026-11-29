@@ -136,7 +136,7 @@ export default function VoucherScreen() {
                   )}
                   {!destination && !place && (locationNoticeKind(voucher) === 'stores' || locationNoticeKind(voucher) === 'chains') && (
                     <View style={styles.stores}>
-                      {brands.length > 0 ? <BrandStrip entries={brands} /> : <ParticipatingChains offer={voucher} guide={false} />}
+                      {brands.length > 0 ? <BrandStrip entries={brands} voucherId={voucher.id} /> : <ParticipatingChains offer={voucher} guide={false} />}
                     </View>
                   )}
                   {!!place && (
@@ -209,7 +209,7 @@ export default function VoucherScreen() {
               ))
             })()}
             {/* The steps above are the general terms; the business's own page has the exact ones. Only while the pass can still be used. */}
-            {voucher.status === 'active' && !expired && <BusinessPageNotice offerId={voucher.offerId} multiChain={voucher.perkScope === 'multi_chain'} />}
+            {voucher.status === 'active' && !expired && <BusinessPageNotice offerId={voucher.offerId} voucherId={voucher.id} multiChain={voucher.perkScope === 'multi_chain'} />}
             {!!terms.text && (
               <>
                 <AppText style={styles.termsLabel} accessibilityRole="header">{t('voucher_redemption_terms_label')}</AppText>

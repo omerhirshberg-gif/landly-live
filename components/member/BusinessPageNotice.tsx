@@ -1,22 +1,32 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { ArrowUpLeft, ArrowUpRight, Store } from 'lucide-react'
 import FindBusinessDialog from '@/components/member/FindBusinessDialog'
 import { useLang } from '@/lib/i18n/useLang'
 import { isChain } from '@/lib/offers/discoverTab'
+import { clearFindBusiness, clearFindBusinessOnUnload, readFindBusiness, rememberFindBusiness } from '@/lib/offers/findBusinessMemory'
 import { webOfferPath } from '@/lib/offers/offerRoutes'
 import { useOffers } from '@/lib/offers/useOffers'
 
 // Under a pass's general "How to redeem" steps: those are the site's general terms, and each business has its own exact details on its
 // page, so the buyer is sent there before going. The button opens a popup on the pass itself: a multi-chain pass searches the businesses that
 // honour it and shows the picked one's own steps and terms; a single-business pass opens straight on its business. Native: landly-mobile/src/components/BusinessPageNotice.tsx.
-export default function BusinessPageNotice({ offerId, multiChain, className = '' }: { offerId: string; multiChain: boolean; className?: string }) {
+export default function BusinessPageNotice({ offerId, voucherId, multiChain, className = '' }: { offerId: string; /** The pass itself: the popup's pill and search are remembered per pass. */ voucherId: string; multiChain: boolean; className?: string }) {
   const { t } = useLang()
   const router = useRouter()
   const { offers } = useOffers()
   const [open, setOpen] = useState(false)
+  const [restored, setRestored] = useState<{ categoryId: string; query: string } | null>(null)
+  // Back from a business page reopens the popup the member left, with its pill and search; a refresh or unload drops that.
+  useEffect(() => {
+    if (!multiChain) return
+    const ticket = readFindBusiness(voucherId)
+    if (ticket) { setRestored({ categoryId: ticket.categoryId, query: ticket.query }); setOpen(true) }
+    return clearFindBusinessOnUnload()
+  }, [voucherId, multiChain])
+  const close = () => { clearFindBusiness(); setRestored(null); setOpen(false) }
   const chains = useMemo(() => (offers ?? []).filter(isChain), [offers])
   const own = useMemo(() => (offers ?? []).find((o) => o.id === offerId), [offers, offerId])
   // A single-business pass whose live offer can't be read falls back to its page.
@@ -37,7 +47,7 @@ export default function BusinessPageNotice({ offerId, multiChain, className = ''
         <ArrowUpRight aria-hidden="true" className="h-4 w-4 rtl:hidden" strokeWidth={2} />
         <ArrowUpLeft aria-hidden="true" className="hidden h-4 w-4 rtl:block" strokeWidth={2} />
       </button>
-      {open && <FindBusinessDialog chains={chains} only={multiChain ? undefined : own} onClose={() => setOpen(false)} />}
+      {open && (!restored || offers != null) && <FindBusinessDialog chains={chains} only={multiChain ? undefined : own} onClose={close} initialCategory={restored?.categoryId} initialQuery={restored?.query} onLeave={(categoryId, query) => rememberFindBusiness({ voucherId, categoryId, query })} />}
     </div>
   )
 }

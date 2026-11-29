@@ -1,4 +1,6 @@
-// API usage telemetry: one document per UTC month, apiUsageStats/{YYYY-MM},
+// API usage telemetry: one document per UTC month, apiUsageStats/{YYYY-MM}, split into USAGE_SHARDS write shards
+// (apiUsageStats/{YYYY-MM}_{0..9}) so a burst of OTPs or WhatsApp replies never queues on a single document; a reader adds
+// the shards to the month's own (legacy, unsharded) document,
 // in the deployment's own Firebase project (DEV or PROD, checked by
 // lib/firebase/envGuard.ts), so the two environments' counters never mix. The
 // servers add to it with FieldValue.increment (lib/usage/recordUsage.ts) and
@@ -96,6 +98,43 @@ export interface UsageMonthDoc {
 }
 
 const MONTH_KEY = /^\d{4}-(?:0[1-9]|1[0-2])$/
+const SHARD_KEY = /^(\d{4}-(?:0[1-9]|1[0-2]))_([0-9])$/
+
+/** Write shards per month: counters are spread over this many documents and summed on read. */
+export const USAGE_SHARDS = 10
+
+export const usageShardId = (month: string, shard: number): string => `${month}_${shard}`
+
+/** The month a usage document belongs to: its own id for a month document, the prefix for a shard, null for anything else (the quota document). */
+export function usageMonthOfDocId(id: string): string | null {
+  if (MONTH_KEY.test(id)) return id
+  return SHARD_KEY.exec(id)?.[1] ?? null
+}
+
+/**
+ * One month's stored data from its (legacy) month document and its shards: every number is added, anything else (projectId,
+ * month, updatedAt) is taken from the first document that has it. Pure, so the report and the tests share it.
+ */
+export function mergeUsageData(docs: readonly unknown[]): Record<string, unknown> | undefined {
+  const out: Record<string, unknown> = {}
+  const add = (target: Record<string, unknown>, source: Record<string, unknown>) => {
+    for (const [key, value] of Object.entries(source)) {
+      if (typeof value === 'number') target[key] = (typeof target[key] === 'number' ? (target[key] as number) : 0) + value
+      else if (value && typeof value === 'object' && !Array.isArray(value) && typeof (value as { toDate?: unknown }).toDate !== 'function') {
+        const child = (target[key] && typeof target[key] === 'object' ? target[key] : {}) as Record<string, unknown>
+        target[key] = child
+        add(child, value as Record<string, unknown>)
+      } else if (target[key] === undefined) target[key] = value
+    }
+  }
+  let any = false
+  for (const doc of docs) {
+    if (!doc || typeof doc !== 'object') continue
+    any = true
+    add(out, doc as Record<string, unknown>)
+  }
+  return any ? out : undefined
+}
 
 export function isMonthKey(value: unknown): value is string {
   return typeof value === 'string' && MONTH_KEY.test(value)

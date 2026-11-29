@@ -1,4 +1,4 @@
-import { COUNTERS_SINCE, DEFAULT_SMS_QUOTA, DEFAULT_WHATSAPP_QUOTA, isMonthKey } from './usageTypes'
+import { COUNTERS_SINCE, DEFAULT_SMS_QUOTA, DEFAULT_WHATSAPP_QUOTA, mergeUsageData, usageMonthOfDocId } from './usageTypes'
 
 // The 019 package quota, pure maths shared by the server (the report) and
 // the browser (an optimistic update after a top-up). Lifetime sent is the sum
@@ -78,12 +78,21 @@ function numberAt(raw: unknown, path: readonly string[]): number {
   return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : 0
 }
 
-/** Lifetime sent per channel: every month document from COUNTERS_SINCE on; anything else (the quota document, notes) is skipped. */
+/**
+ * Lifetime sent per channel: every month from COUNTERS_SINCE on, each month being its own (legacy) document plus its write shards
+ * (usageTypes.ts); anything else (the quota document, notes) is skipped.
+ */
 export function sumLifetime(docs: { id: string; data: unknown }[]): Record<QuotaChannel, number> {
   const total = { sms: 0, whatsapp: 0 }
+  const byMonth = new Map<string, unknown[]>()
   for (const doc of docs) {
-    if (!isMonthKey(doc.id) || doc.id < COUNTERS_SINCE) continue
-    for (const channel of QUOTA_CHANNELS) total[channel] += numberAt(doc.data, SENT_PATH[channel])
+    const month = usageMonthOfDocId(doc.id)
+    if (!month || month < COUNTERS_SINCE) continue
+    byMonth.set(month, [...(byMonth.get(month) ?? []), doc.data])
+  }
+  for (const parts of byMonth.values()) {
+    const merged = mergeUsageData(parts)
+    for (const channel of QUOTA_CHANNELS) total[channel] += numberAt(merged, SENT_PATH[channel])
   }
   return total
 }

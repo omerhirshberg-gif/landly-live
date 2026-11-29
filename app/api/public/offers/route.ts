@@ -6,7 +6,8 @@ import { getCachedPublicOffers } from '@/lib/firebase/offersCache.server'
 // world-readable (firestore.rules), so this reveals nothing new; it just moves
 // the read behind the CDN: s-maxage=60 with a five-minute stale-while-revalidate.
 // An admin change drops the server copy at once (revalidatePublicOffers); the
-// CDN copy follows within the minute. Fails soft: clients fall back to Firestore.
+// CDN copy follows within the minute. Fails soft: the server serves its last good list if a recompute fails, and a client keeps its
+// own last good copy (lib/offers/offersStore.ts). `offers` is not readable from the client SDK (firestore.rules), so there is no Firestore fallback.
 const CACHE_CONTROL = 'public, s-maxage=60, stale-while-revalidate=300'
 
 export function OPTIONS(request: Request) {

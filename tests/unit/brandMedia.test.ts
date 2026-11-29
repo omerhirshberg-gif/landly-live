@@ -19,6 +19,17 @@ describe('full-bleed brand media', () => {
     expect(native).toContain("contentFit=\"cover\"")
   })
 
+  it('has a flat mode for small tiles: one crisp logo, no blurred backdrop layer (web and native)', () => {
+    const web = read('components/ui/BrandMedia.tsx')
+    const flatWeb = web.slice(web.indexOf('if (flat)'), web.indexOf('return (\n    <>'))
+    expect(flatWeb).toContain('object-contain')
+    expect(flatWeb).not.toMatch(/blur|scale-\[/)
+    const native = read('landly-mobile/src/components/BrandMedia.tsx')
+    const flatNative = native.slice(native.indexOf('if (flat)'), native.indexOf('return (\n    <View style={StyleSheet.absoluteFill}>'))
+    expect(flatNative).toContain('contentFit="contain"')
+    expect(flatNative).not.toContain('blurRadius')
+  })
+
   it.each([
     'components/raayonit/ChainTile.tsx',
     'components/home/BrandLogoWall.tsx',

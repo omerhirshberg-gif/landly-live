@@ -1,6 +1,7 @@
 import 'server-only'
 import { cache } from 'react'
 import { getAdminDb } from './admin'
+import { readOfferDocsPaged } from './offerPages.server'
 import { isOfferLive, toPublicOffer, type PublicOffer } from '@/lib/offers/publicOffer'
 
 // Server reads of offers for search engines (sitemap, JSON-LD, the perk
@@ -18,11 +19,11 @@ export const getPublicOffer = cache(async (offerId: string): Promise<PublicOffer
   }
 })
 
-/** Every live offer (not expired), newest first. */
+/** Every live offer (published, not expired), newest first. Read in bounded pages, the same way as the member catalogue (offerPages.server.ts). */
 export async function getLivePublicOffers(): Promise<PublicOffer[]> {
   try {
-    const snap = await getAdminDb().collection('offers').get()
-    return snap.docs
+    const { docs } = await readOfferDocsPaged(getAdminDb())
+    return docs
       .map((d) => toPublicOffer(d.id, d.data()))
       .filter((offer): offer is PublicOffer => !!offer && isOfferLive(offer))
       .sort((a, b) => (b.createdAt?.getTime() ?? 0) - (a.createdAt?.getTime() ?? 0))

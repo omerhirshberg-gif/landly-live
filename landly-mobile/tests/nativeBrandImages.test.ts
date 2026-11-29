@@ -35,10 +35,28 @@ describe('native Raayonit image resolution', () => {
     }
     expect(read('landly-mobile/src/lib/raayonitBrandImages.ts')).toContain('export function brandImageSource')
   })
-  it('keeps the website logo wall tiles eager so a mobile browser never leaves them blank', () => {
+  it('keeps the website logo wall tiles flat, eager and self-healing so a mobile browser never leaves them grey', () => {
     const wall = read('components/home/BrandLogoWall.tsx')
-    const tiles = wall.match(/<BrandMedia [^>]*\/>/g) ?? []
-    expect(tiles).toHaveLength(2)
-    for (const t of tiles) expect(t).toContain(' eager')
+    // One shared tile (rail and scroller): a single flat, eager logo, falling back to the Raayonit mark when it fails.
+    const tiles = wall.match(/<BrandMedia [\s\S]*?\/>/g) ?? []
+    expect(tiles).toHaveLength(1)
+    for (const t of tiles) for (const attr of [' eager', ' flat', 'onError=', 'RAAYONIT_LOGO_PATH']) expect(t, attr).toContain(attr)
+    expect(wall.match(/<LogoTile /g)).toHaveLength(2)
+    expect(wall).not.toContain('bg-[#EEF2F7]')
+    expect(wall).toContain('IntersectionObserver')
+  })
+  it('keeps the native logo wall tiles flat white with the Raayonit mark as the fallback', () => {
+    const wall = read('landly-mobile/src/components/BrandLogoWall.tsx')
+    expect(wall).toMatch(/<BrandMedia [\s\S]*?\bflat\b[\s\S]*?onError=/)
+    expect(wall).toContain('raayonit-logo.png')
+    expect(wall).toContain("backgroundColor: '#FFFFFF'")
+    expect(wall).toContain("borderColor: '#E2E8F0'")
+  })
+  it('keeps the drifting rail isolated, contained and paused off-screen, with no permanent will-change', () => {
+    const css = read('app/globals.css')
+    const rail = css.match(/\.logo-rail\{[^}]*\}/)?.[0] ?? ''
+    for (const rule of ['isolation:isolate', 'contain:paint', 'translateZ(0)']) expect(rail, rule).toContain(rule)
+    expect(css.match(/\.logo-rail-track\{[^}]*\}/)?.[0]).not.toContain('will-change')
+    expect(css).toContain('.logo-rail.is-offscreen .logo-rail-track{animation-play-state:paused}')
   })
 })

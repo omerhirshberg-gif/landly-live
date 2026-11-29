@@ -9,6 +9,7 @@ import RailArrows from '@/components/offers/RailArrows'
 
 let lang: 'en' | 'he' = 'en'
 vi.mock('@/lib/i18n/useLang', () => ({ useLang: () => ({ lang, isRtl: lang === 'he', t: (key: string) => (translations[lang] as Record<string, string>)[key] ?? key }) }))
+vi.mock('@/lib/offers/useOffers', () => ({ useOffers: () => ({ offers: null, failed: false, refresh: async () => {} }) }))
 vi.mock('@/lib/useBodyScrollLock', () => ({ useBodyScrollLock: () => undefined }))
 
 const entries = Array.from({ length: 231 }, (_, i) => ({ offerId: `o${i}`, name: `Brand ${i}`, logoUrl: '', branchCount: i % 3 }))
@@ -76,7 +77,7 @@ describe('BrandStrip', () => {
   it('opens a searchable grid of every brand (modal source)', () => {
     const src = readFileSync('components/offers/BrandStrip.tsx', 'utf8')
     expect(src).toContain('data-all-brands-grid')
-    expect(src).toContain('grid grid-cols-2 gap-3')
+    expect(src).toContain('grid-cols-2 gap-3 overflow-y-auto')
     expect(src).toContain('backdrop')
     expect(src).not.toContain('slice(0, 40)}\n          </ul>\n        )}\n      </div>\n    </div>')
   })

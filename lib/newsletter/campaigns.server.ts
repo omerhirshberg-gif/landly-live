@@ -18,6 +18,8 @@ import { emailHash, type AudienceFilter, type NewsletterRecipient } from './audi
 
 export const CAMPAIGNS_COLLECTION = 'newsletterCampaigns'
 export const SENDS_COLLECTION = 'newsletter_sends'
+/** The send log is swept by the TTL policy on expiresAt (firebase.indexes.json) a year after the send. */
+export const SEND_LOG_TTL_DAYS = 365
 /** A campaign still "sending" after this long is treated as dead, so it can't block the next one forever. */
 export const SENDING_STALE_MS = 15 * 60 * 1000
 
@@ -137,7 +139,7 @@ export async function runCampaign(params: {
         if (outcome.sent) {
           // resend.emailsSent is counted by getResend() (lib/email/brandedEmail.ts).
           const batch = db.batch()
-          for (const r of chunk) batch.set(db.collection(SENDS_COLLECTION).doc(`${campaignId}_${emailHash(r.email)}`), { campaignId, sentAt: FieldValue.serverTimestamp() })
+          for (const r of chunk) batch.set(db.collection(SENDS_COLLECTION).doc(`${campaignId}_${emailHash(r.email)}`), { campaignId, sentAt: FieldValue.serverTimestamp(), expiresAt: Timestamp.fromMillis(Date.now() + SEND_LOG_TTL_DAYS * 86_400_000) })
           await batch.commit().catch((err) => console.warn('[newsletter] send log not written', err instanceof Error ? err.message : err))
         }
         await campaign.update({ sentCount: sent, failedCount: failed }).catch(() => undefined)

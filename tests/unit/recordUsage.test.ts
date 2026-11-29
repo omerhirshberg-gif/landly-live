@@ -62,12 +62,23 @@ describe('usageWrite', () => {
 })
 
 describe('recordUsage', () => {
-  it('writes after the response, merging into apiUsageStats/{YYYY-MM}', async () => {
+  it('spreads events over every shard, so no single document takes a burst', async () => {
+    const seen = new Set<string>()
+    for (let i = 0; i < 400; i++) {
+      mocks.doc.mockClear()
+      recordUsage('gateway019.smsOtpSent', 1, NOW)
+      await tasks.pop()!()
+      seen.add(mocks.doc.mock.calls[0]![1] as string)
+    }
+    expect(seen.size).toBe(10)
+  })
+
+  it('writes after the response, merging into one write shard apiUsageStats/{YYYY-MM}_{0..9}', async () => {
     recordUsage('google.places.autocompleteRequests', 1, NOW)
     expect(mocks.set).not.toHaveBeenCalled()
     expect(tasks).toHaveLength(1)
     await tasks[0]!()
-    expect(mocks.doc).toHaveBeenCalledWith('apiUsageStats', '2026-10')
+    expect(mocks.doc).toHaveBeenCalledWith('apiUsageStats', expect.stringMatching(/^2026-10_[0-9]$/))
     const [write, options] = mocks.set.mock.calls[0]!
     expect(options).toEqual({ merge: true })
     expect(isIncrement(write.google.places.autocompleteRequests, 1)).toBe(true)

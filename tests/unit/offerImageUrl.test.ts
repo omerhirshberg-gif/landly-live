@@ -55,7 +55,12 @@ describe('relocateBundledImage', () => {
     expect(relocateBundledImage('http://localhost:3000/images/raayonit-brands/l-9012.png')).toBe('/images/raayonit-brands/l-9012.png')
     expect(relocateBundledImage('http://127.0.0.1:3001/images/raayonit/super-tav-multi-chain.jpg?v=2')).toBe('/images/raayonit/super-tav-multi-chain.jpg?v=2')
   })
+  it('also relocates production and Preview origins (golandly.com redirects to www, a protected Preview refuses other deployments)', () => {
+    expect(relocateBundledImage('https://golandly.com/images/raayonit-brands/4.png')).toBe('/images/raayonit-brands/4.png')
+    expect(relocateBundledImage('https://www.golandly.com/images/raayonit-brands/l-2731.jpg?v=1')).toBe('/images/raayonit-brands/l-2731.jpg?v=1')
+    expect(relocateBundledImage('https://landly-live-git-integrations-v22-landly-app.vercel.app/images/raayonit/super-tav-multi-chain.jpg')).toBe('/images/raayonit/super-tav-multi-chain.jpg')
+  })
   it('leaves every other link alone', () => {
-    for (const u of ['https://golandly.com/images/raayonit-brands/4.png', 'http://localhost:3000/other/x.png', 'https://cdn.example.com/a.jpg', '']) expect(relocateBundledImage(u)).toBe(u)
+    for (const u of ['https://golandly.com/other/4.png', 'https://evil-golandly.com/images/raayonit-brands/4.png', 'https://golandly.com.evil.io/images/raayonit-brands/4.png', 'http://localhost:3000/other/x.png', 'https://cdn.example.com/a.jpg', '']) expect(relocateBundledImage(u)).toBe(u)
   })
 })

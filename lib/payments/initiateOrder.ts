@@ -17,6 +17,9 @@ import { mergeOrderInternal, orderInternalRef } from './orderInternal'
 import { ensureSandboxDemoStock } from './sandboxDemoStock'
 import { resolveLedgerProduct, type LedgerProduct } from '../inventory/ledger/prepareSale'
 
+/** How long an archived (superseded) sandbox order is kept before the TTL policy removes it. */
+export const SUPERSEDED_ORDER_TTL_DAYS = 180
+
 // Never paid and never issued a voucher: the only orders a sandbox may replace.
 function isUnpaid(order: DocumentData, uid: string, offerId: string): boolean {
   return (order.status === 'pending' || order.status === 'failed')
@@ -99,8 +102,13 @@ export async function initiateOrder(
   try {
   const internalRef = orderInternalRef(db, orderRef.id)
   return await db.runTransaction(async (tx) => {
-    const [orderSnap, voucherSnap, offerSnap, customerBusinessSnap, internalSnap, legacyVoucherSnap] = await Promise.all([
-      tx.get(orderRef), tx.get(voucherRef), tx.get(offerRef), tx.get(db.collection('businesses').doc(uid)), tx.get(internalRef),
+    // The offer is NOT read through the transaction: that would lock it against every settlement of the same offer
+    // (claimOfferForOrder writes it), so a busy offer's checkouts and payments would queue on one document. The copy read above is
+    // enough to price and freeze this order; claimOfferForOrder re-reads the offer inside the settlement transaction, which is the
+    // authoritative check of stock, expiry and consistency before any code is issued.
+    const offerSnap = { exists: offerPreview !== undefined, data: () => offerPreview }
+    const [orderSnap, voucherSnap, customerBusinessSnap, internalSnap, legacyVoucherSnap] = await Promise.all([
+      tx.get(orderRef), tx.get(voucherRef), tx.get(db.collection('businesses').doc(uid)), tx.get(internalRef),
       variantPoolId ? tx.get(db.collection('vouchers').doc(orderIdFor(uid, offerId))) : Promise.resolve(null),
     ])
     if (customerBusinessSnap.exists) throw new PaymentError('Business accounts cannot purchase customer offers.', 403)
@@ -219,6 +227,8 @@ export async function initiateOrder(
     if (superseded) {
       tx.create(db.collection('supersededOrders').doc(`${orderRef.id}_${now.toMillis()}`), {
         ...superseded, orderId: orderRef.id, status: 'superseded', previousStatus: superseded.status, supersededAt: now,
+        // Archived sandbox orders are swept by the TTL policy on expiresAt (firebase.indexes.json).
+        expiresAt: Timestamp.fromMillis(now.toMillis() + SUPERSEDED_ORDER_TTL_DAYS * 86_400_000),
       })
       // The order id is reused, so the replacement overwrites rather than merges.
       tx.set(orderRef, newOrder)

@@ -14,6 +14,7 @@ import { raayonitCategoryOf } from '@/lib/offers/raayonitCategories'
 import categoryByKey from '@/lib/offers/raayonitCategoryByKey.json'
 import { translations } from '@/lib/i18n/translations'
 import { PRODUCTS_COLLECTION } from '@/lib/inventory/ledger/types'
+import { readOfferDocsPaged } from './offerPages.server'
 
 // The live offers for GET /api/public/offers: read once with the Admin SDK
 // (getAdminDb(), so DEV and PROD each read their own project), kept in the
@@ -21,7 +22,7 @@ import { PRODUCTS_COLLECTION } from '@/lib/inventory/ledger/types'
 // offer (revalidatePublicOffers). Checkout never reads this: initiateOrder and
 // claimOfferForOrder re-read the offer inside their transactions.
 export const PUBLIC_OFFERS_TAG = 'public-offers'
-export const PUBLIC_OFFERS_LIMIT = 500
+// Read in pages by document id up to a ceiling (lib/firebase/offerPages.server.ts), never one unordered limit().
 export const PUBLIC_OFFERS_REVALIDATE_SECONDS = 60
 
 const CATEGORY_BY_KEY = categoryByKey as Record<string, string>
@@ -29,8 +30,7 @@ const NEUTRAL_LABELS = Object.fromEntries(Object.entries(translations).map(([lan
 
 async function readLiveOffers(): Promise<OfferWire[]> {
   const db = getAdminDb()
-  const snap = await db.collection('offers').limit(PUBLIC_OFFERS_LIMIT).get()
-  const docs = snap.docs.filter((d) => d.data().published !== false)
+  const { docs } = await readOfferDocsPaged(db)
   // Voucher stock per pool, and which businesses still exist and may trade: an offer is public only while both hold.
   const poolIds = [...new Set(docs.flatMap((d) => [d.data().poolId, ...parseVariants(d.data().variants).map((v) => v.poolId)]).filter((p): p is string => typeof p === 'string' && !!p))]
   const businessIds = [...new Set(docs.map((d) => d.data().businessId).filter((b): b is string => typeof b === 'string' && !!b))]
@@ -70,15 +70,51 @@ async function readLiveOffers(): Promise<OfferWire[]> {
     .map(({ id, data }) => offerToWire(toOfferDocument(id, data)))
 }
 
-export const getCachedPublicOffers = unstable_cache(readLiveOffers, ['public-offers-v2'], {
+// One recompute at a time per instance: when the cache entry goes stale, concurrent requests share this read instead of each
+// repeating the list, the batched gets and the stock counts. If the read fails, the last good catalogue is served (stale-if-error)
+// rather than a 503 to every client; with no earlier copy the error surfaces and the route answers 503 as before.
+let inflight: Promise<OfferWire[]> | null = null
+let lastGood: OfferWire[] | null = null
+
+export function resetPublicOffersMemory() {
+  inflight = null
+  lastGood = null
+}
+
+export function recomputePublicOffers(read: () => Promise<OfferWire[]> = readLiveOffers): Promise<OfferWire[]> {
+  if (inflight) return inflight
+  const run = (async () => {
+    try {
+      const fresh = await read()
+      lastGood = fresh
+      return fresh
+    } catch (error) {
+      if (lastGood) {
+        console.error('[offers] recompute failed; serving the last good catalogue', error instanceof Error ? error.message : 'unknown error')
+        return lastGood
+      }
+      throw error
+    } finally {
+      inflight = null
+    }
+  })()
+  inflight = run
+  return run
+}
+
+export const getCachedPublicOffers = unstable_cache(() => recomputePublicOffers(), ['public-offers-v2'], {
   revalidate: PUBLIC_OFFERS_REVALIDATE_SECONDS,
   tags: [PUBLIC_OFFERS_TAG],
 })
 
-/** Call after any admin write that changes what an offer shows. Never throws: a write has already succeeded. */
+/**
+ * Call after any admin write that changes what an offer shows. Never throws: a write has already succeeded.
+ * Stale-while-revalidate ("max"): the next request is served the previous list while one recompute runs behind it, so a burst
+ * right after an edit never blocks every request on a fresh read. (The older { expire: 0 } made each of them a miss.)
+ */
 export function revalidatePublicOffers() {
   try {
-    revalidateTag(PUBLIC_OFFERS_TAG, { expire: 0 })
+    revalidateTag(PUBLIC_OFFERS_TAG, 'max')
   } catch {
     // Outside a Next request (scripts, tests) there is no cache to drop.
   }

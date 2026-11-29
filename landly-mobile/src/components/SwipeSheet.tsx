@@ -43,6 +43,12 @@ const SLOP = 8
 const DISMISS_FRACTION = 0.3
 const DISMISS_VELOCITY = 850
 
+// A plain JS function for scheduleOnRN: passing `Keyboard.dismiss` itself makes Worklets try to copy the Keyboard object (a KeyboardImpl),
+// which throws "Cannot copy value of type `KeyboardImpl`" -- a fatal that closed the app the moment a sheet was touched.
+function dismissKeyboard() {
+  Keyboard.dismiss()
+}
+
 interface SheetContextValue {
   scrollY: SharedValue<number>
   panRef: React.MutableRefObject<GestureType | undefined>
@@ -141,7 +147,7 @@ export default function SwipeSheet({
       })
       .onStart(() => {
         dragging.set(true)
-        scheduleOnRN(Keyboard.dismiss)
+        scheduleOnRN(dismissKeyboard)
       })
       .onUpdate((e) => {
         const y = e.translationY

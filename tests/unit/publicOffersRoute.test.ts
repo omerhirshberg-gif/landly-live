@@ -14,7 +14,7 @@ vi.mock('server-only', () => ({}))
 vi.mock('next/cache', () => ({ unstable_cache: (fn: () => unknown) => fn, revalidateTag: mocks.revalidateTag, revalidatePath: vi.fn() }))
 vi.mock('@/lib/firebase/admin', () => ({
   getAdminDb: () => ({
-    collection: (name: string) => ({ doc: (id: string) => ({ id, name, get: async () => ({ data: () => (name === 'system_config' ? { raayonitDisplay: mocks.display, raayonitComingSoon: mocks.comingSoon } : undefined) }) }), limit: (n: number) => { mocks.limit(n); return { get: async () => ({ docs: mocks.docs }) } } }),
+    collection: (name: string) => ({ doc: (id: string) => ({ id, name, get: async () => ({ data: () => (name === 'system_config' ? { raayonitDisplay: mocks.display, raayonitComingSoon: mocks.comingSoon } : undefined) }) }), orderBy: () => ({ limit: (n: number) => { mocks.limit(n); const page = { startAfter: () => page, get: async () => ({ size: mocks.docs.length, docs: mocks.docs }) }; return page } }) }),
     // Pools hold stock and businesses exist, unless a test says otherwise.
     getAll: async (...refs: { id: string; name: string }[]) => refs.map((r) => ({ id: r.id, exists: r.name === 'inventoryProducts' ? false : !mocks.missing.includes(r.id), data: () => (r.name === 'couponPools' ? { remainingCount: mocks.stock[r.id] ?? 5 } : {}) })),
   }),
@@ -38,7 +38,7 @@ beforeEach(() => {
 })
 
 describe('GET /api/public/offers', () => {
-  it('reads at most 500 offers with the Admin SDK and returns them cacheable for the CDN', async () => {
+  it('reads the offers in pages of 500 with the Admin SDK and returns them cacheable for the CDN', async () => {
     mocks.docs = [doc('a', { createdAt: stamp(1000) }), doc('b')]
     const { GET } = await import('@/app/api/public/offers/route')
     const res = await GET(get())
@@ -140,10 +140,10 @@ describe('GET /api/public/offers', () => {
 })
 
 describe('on-demand revalidation', () => {
-  it('every admin write that refreshes the guest home also drops the cached offers, immediately', async () => {
+  it('every admin write that refreshes the guest home also marks the cached offers stale (served while one recompute runs)', async () => {
     const { revalidateGuestHome } = await import('@/lib/admin/revalidateHome')
     revalidateGuestHome()
-    expect(mocks.revalidateTag).toHaveBeenCalledWith('public-offers', { expire: 0 })
+    expect(mocks.revalidateTag).toHaveBeenCalledWith('public-offers', 'max')
   })
 
   it('never throws when there is no Next cache to drop', async () => {

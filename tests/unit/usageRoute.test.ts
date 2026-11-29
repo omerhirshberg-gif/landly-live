@@ -12,19 +12,27 @@ const mocks = vi.hoisted(() => ({
   docIds: [] as string[],
   monthIds: ['2026-10', '2026-09', 'notes'],
   listData: {} as Record<string, unknown>,
+  shards: {} as Record<string, Record<string, unknown>>,
 }))
 vi.mock('@/lib/admin/adminAuth', () => ({ requireAdminAuth: () => mocks.authError }))
 vi.mock('@/lib/firebase/admin', () => ({
   getAdminProjectId: () => mocks.projectId,
   getAdminDb: () => ({
+    // The month is its legacy document plus its write shards, read together (lib/usage/loadUsageReport.server.ts). Only the month's own document holds data here.
+    getAll: async (...refs: { path: string }[]) => {
+      if (mocks.fail) throw new Error('UNAVAILABLE')
+      return refs.map((ref) => {
+        mocks.docIds.push(ref.path)
+        const shard = mocks.shards[ref.path]
+        const own = !/_\d$/.test(ref.path)
+        const data = own ? mocks.data : shard
+        return { exists: data !== undefined, data: () => data }
+      })
+    },
     collection: (name: string) => ({
       doc: (id: string) => ({
+        path: `${name}/${id}`,
         set: async () => undefined,
-        get: async () => {
-          if (mocks.fail) throw new Error('UNAVAILABLE')
-          mocks.docIds.push(`${name}/${id}`)
-          return { exists: mocks.data !== undefined, data: () => mocks.data }
-        },
       }),
       select: () => ({ get: async () => ({ docs: mocks.monthIds.map((id) => ({ id, data: () => mocks.listData[id] })) }) }),
     }),
@@ -48,6 +56,7 @@ beforeEach(() => {
   mocks.fail = false
   mocks.docIds = []
   mocks.listData = {}
+  mocks.shards = {}
   mocks.monthIds = ['2026-10', '2026-09', 'notes']
   vi.spyOn(console, 'error').mockImplementation(() => {})
 })
@@ -67,17 +76,45 @@ describe('GET /api/admin/usage', () => {
     const r = await report()
     const month = new Date().toISOString().slice(0, 7)
     expect(r.month).toBe(month)
-    expect(mocks.docIds).toEqual([`apiUsageStats/${month}`])
+    expect(mocks.docIds).toEqual([`apiUsageStats/${month}`, ...Array.from({ length: 10 }, (_, i) => `apiUsageStats/${month}_${i}`)])
     expect(r).toMatchObject({ projectId: 'landly-be752', environment: 'prod' })
   })
 
   it('prices the month asked for', async () => {
     const r = await report('?month=2026-10')
-    expect(mocks.docIds).toEqual(['apiUsageStats/2026-10'])
+    expect(mocks.docIds[0]).toBe('apiUsageStats/2026-10')
+    expect(mocks.docIds).toHaveLength(11)
     expect(r.totals.otpSent).toBe(30)
     expect(r.totals.netIls).toBeCloseTo(20 * 0.02 + 10 * 0.075, 6)
     expect(r.groups.map((g) => g.vendor)).toEqual(['google', 'gateway019', 'meta', 'resend'])
     expect(reportLines(r).find((l) => l.skuId === 'translation')!.used).toBe(1200)
+  })
+
+  it('adds the write shards to the month\'s own (legacy) document', async () => {
+    mocks.shards = {
+      'apiUsageStats/2026-10_3': { projectId: 'landly-be752', gateway019: { smsOtpSent: 5 }, daily: { '12': { gateway019: { smsOtpSent: 5 } } } },
+      'apiUsageStats/2026-10_7': { projectId: 'landly-be752', gateway019: { smsOtpSent: 2, whatsappOtpSent: 1 } },
+    }
+    const r = await report('?month=2026-10')
+    // 20 SMS + 10 WhatsApp from the legacy document, + 7 SMS + 1 WhatsApp from the shards.
+    expect(r.totals.otpSent).toBe(38)
+  })
+
+  it('counts shard documents of a month in the lifetime quota and the month list, not as months of their own', async () => {
+    mocks.monthIds = ['2026-10', '2026-10_2', '2026-10_9', '2026-09_0', 'quota019']
+    mocks.listData = {
+      '2026-10': { projectId: 'landly-be752', gateway019: { smsOtpSent: 100 } },
+      '2026-10_2': { projectId: 'landly-be752', gateway019: { smsOtpSent: 11, whatsappOtpSent: 4 } },
+      '2026-10_9': { projectId: 'landly-be752', gateway019: { smsOtpSent: 9 } },
+      '2026-09_0': { projectId: 'landly-be752', gateway019: { smsOtpSent: 999 } },
+    }
+    const r = await report('?month=2026-10')
+    expect(r.months).toEqual(expect.arrayContaining(['2026-10', '2026-09']))
+    expect(r.months.filter((m) => m.includes('_'))).toEqual([])
+    expect(r.months.filter((m) => m === '2026-10')).toHaveLength(1)
+    // 2026-09 is before the counters began (COUNTERS_SINCE), so only October counts: 100 + 11 + 9.
+    expect(r.quota.sms.sent).toBe(120)
+    expect(r.quota.whatsapp.sent).toBe(4)
   })
 
   it('labels a DEV deployment’s own counters as DEV', async () => {

@@ -455,7 +455,8 @@ function UsersTable({ rows, country }: { rows: AdminUserRow[]; country: (code: s
         {
           id: 'lastSignIn',
           header: t('users.col.lastSignIn'),
-          className: 'hidden xl:table-cell',
+          // Secondary: from 2xl up, so the table fits a 1440px screen beside the sidebar without scrolling sideways.
+          className: 'hidden 2xl:table-cell',
           sortValue: (user) => time(user.lastSignInAt),
           cell: (user) => (
             <bdi dir="ltr" className="tabular-nums text-adm-text-2">

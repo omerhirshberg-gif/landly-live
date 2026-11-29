@@ -60,9 +60,10 @@
     "typecheck": "tsc --noEmit",
     "lint": "expo lint",
     "update:testflight": "LANDLY_UPDATE_PROFILE=testflight npx eas-cli@latest update --branch testflight --environment preview --platform all",
-    "ota:testflight": "EXPO_PUBLIC_API_BASE_URL=https://dev.golandly.com EXPO_PUBLIC_FIREBASE_PROJECT_ID=landly-dev npm run update:testflight -- --message \"OTA-$(date +%Y-%m-%d-%H%M)\"",
+    "check:bundle": "node scripts/check-bundle.js",
+    "ota:testflight": "node scripts/ota-guard.js testflight && node scripts/check-bundle.js && EXPO_PUBLIC_API_BASE_URL=https://dev.golandly.com EXPO_PUBLIC_FIREBASE_PROJECT_ID=landly-dev npm run update:testflight -- --message \"OTA-$(date +%Y-%m-%d-%H%M)\"",
     "update:production": "LANDLY_UPDATE_PROFILE=production npx eas-cli@latest update --branch production --environment production --platform all",
-    "ota:production": "EXPO_PUBLIC_API_BASE_URL=https://www.golandly.com EXPO_PUBLIC_FIREBASE_PROJECT_ID=landly-be752 npm run update:production -- --message \"OTA-$(date +%Y-%m-%d-%H%M)\""
+    "ota:production": "node scripts/ota-guard.js production && node scripts/check-bundle.js && EXPO_PUBLIC_API_BASE_URL=https://www.golandly.com EXPO_PUBLIC_FIREBASE_PROJECT_ID=landly-be752 npm run update:production -- --message \"OTA-$(date +%Y-%m-%d-%H%M)\""
   },
   "private": true
 }

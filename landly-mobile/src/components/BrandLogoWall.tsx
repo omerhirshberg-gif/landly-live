@@ -1,5 +1,5 @@
-import { memo, useMemo } from 'react'
-import { ScrollView, StyleSheet, View } from 'react-native'
+import { memo, useMemo, useState } from 'react'
+import { ScrollView, StyleSheet, View, type ImageSourcePropType } from 'react-native'
 import { useRouter } from 'expo-router'
 import type { OfferDocument } from '@shared/firebase/offers'
 import { RAAYONIT_HUB } from '@shared/offers/offerRoutes'
@@ -15,6 +15,19 @@ import { openOffer } from '../lib/openOffer'
 import { brandImageSource } from '../lib/raayonitBrandImages'
 import { useLayout } from '../lib/useLayout'
 import { colors } from '../theme'
+
+const MARK = require('../../assets/images/raayonit-logo.png') as ImageSourcePropType
+
+// One flat white tile: the chain's logo alone (no blurred backdrop), or the Raayonit mark if that logo can't load, never an empty grey box.
+function LogoTile({ offer, name }: { offer: OfferDocument; name: string }) {
+  const [failed, setFailed] = useState(false)
+  const source = failed ? MARK : brandImageSource(offer.imageUrl) ?? MARK
+  return (
+    <ScalePressable accessibilityRole="button" accessibilityLabel={name} onPress={() => openOffer(offer)} style={styles.tile}>
+      <BrandMedia source={source} flat recyclingKey={offer.id} inset={10} onError={() => setFailed(true)} />
+    </ScalePressable>
+  )
+}
 
 // Home's "Where your card works" (web: components/home/BrandLogoWall.tsx): a strip of real chain logos on white tiles, as a gift-card shop shows
 // where its card is accepted. A tile opens that chain's offer screen; the header's link opens the hub. Nothing renders without logos.
@@ -34,12 +47,7 @@ export default memo(function BrandLogoWall({ offers }: { offers: OfferDocument[]
       <View style={{ marginLeft: -paddingLeft, marginRight: -paddingRight }}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} showsVerticalScrollIndicator={false} contentContainerStyle={[styles.row, { paddingLeft, paddingRight }]}>
           {tiles.map((o) => {
-            const name = localizedBusinessName(o, lang).text
-            return (
-              <ScalePressable key={o.id} accessibilityRole="button" accessibilityLabel={name} onPress={() => openOffer(o)} style={styles.tile}>
-                <BrandMedia source={brandImageSource(o.imageUrl)} cover={o.logoKind === 'photo'} recyclingKey={o.id} inset={8} />
-              </ScalePressable>
-            )
+            return <LogoTile key={o.id} offer={o} name={localizedBusinessName(o, lang).text} />
           })}
         </ScrollView>
       </View>
@@ -49,5 +57,5 @@ export default memo(function BrandLogoWall({ offers }: { offers: OfferDocument[]
 
 const styles = StyleSheet.create({
   row: { gap: 10, paddingVertical: 4 },
-  tile: { width: 104, height: 72, borderRadius: 16, borderCurve: 'continuous', borderWidth: 1, borderColor: colors.border, backgroundColor: '#EEF2F7', overflow: 'hidden' },
+  tile: { width: 104, height: 72, borderRadius: 16, borderCurve: 'continuous', borderWidth: 1, borderColor: '#E2E8F0', backgroundColor: '#FFFFFF', overflow: 'hidden' },
 })

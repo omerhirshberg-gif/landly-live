@@ -36,6 +36,28 @@ export async function raiseAlert(db: Firestore, id: string, alert: Omit<Inventor
   }
 }
 
+const IN_LIMIT = 30
+const PARALLEL_QUERIES = 4
+
+/** The events of each voucher, read with `in` queries of up to 30 ids, a few at a time: ceil(n / 30) queries rather than n. */
+export async function eventsGroupedByVoucher(db: Firestore, voucherIds: readonly string[]): Promise<Map<string, { type: string; amountAgorot: number }[]>> {
+  const grouped = new Map<string, { type: string; amountAgorot: number }[]>()
+  const chunks: string[][] = []
+  for (let i = 0; i < voucherIds.length; i += IN_LIMIT) chunks.push(voucherIds.slice(i, i + IN_LIMIT))
+  for (let i = 0; i < chunks.length; i += PARALLEL_QUERIES) {
+    const snaps = await Promise.all(chunks.slice(i, i + PARALLEL_QUERIES).map((ids) => db.collection(EVENTS_COLLECTION).where('voucherId', 'in', ids).get()))
+    for (const snap of snaps) {
+      for (const doc of snap.docs) {
+        const data = doc.data() as { voucherId: string; type: string; amountAgorot: number }
+        const list = grouped.get(data.voucherId) ?? []
+        list.push({ type: data.type, amountAgorot: data.amountAgorot })
+        grouped.set(data.voucherId, list)
+      }
+    }
+  }
+  return grouped
+}
+
 /** The balance the ledger says a voucher should have: face value minus redemptions, plus signed adjustments. Pure. */
 export function expectedBalance(faceValueAgorot: number, events: readonly { type: string; amountAgorot: number }[]): number {
   return events.reduce((bal, e) => (e.type === 'REDEMPTION' || e.type === 'REDEEMED' ? bal - e.amountAgorot : e.type === 'ADJUSTMENT' ? bal + e.amountAgorot : bal), faceValueAgorot)
@@ -59,20 +81,23 @@ export async function runInventoryAlerts(db: Firestore, now: Timestamp = Timesta
 
   // Low stock per face-value product.
   const products = await db.collection(PRODUCTS_COLLECTION).where('active', '==', true).get()
-  for (const p of products.docs) {
+  const stocked = products.docs.filter((p) => p.data().issueMode !== 'dynamic')
+  const lefts = new Map<string, number>()
+  for (let i = 0; i < stocked.length; i += 10) await Promise.all(stocked.slice(i, i + 10).map(async (p) => lefts.set(p.id, await countInStock(db, p.id))))
+  for (const p of stocked) {
     const data = p.data()
-    if (data.issueMode === 'dynamic') continue
     const threshold = Number.isInteger(data.lowStockThreshold) ? data.lowStockThreshold : 10
-    const left = await countInStock(db, p.id)
+    const left = lefts.get(p.id) ?? 0
     if (left <= threshold) bump('low_stock', await raiseAlert(db, `low_stock_${p.id}`, { kind: 'low_stock', severity: left === 0 ? 'critical' : 'warning', title: `Low stock: ${left} left`, detail: { productId: p.id, left, threshold, faceValueAgorot: data.faceValueAgorot } }, now))
   }
 
   // Balance changes that no event explains: sold codes whose balance differs from face value minus their events.
   const live = await db.collection(VOUCHERS_COLLECTION).where('status', 'in', ['DELIVERED', 'PARTIALLY_REDEEMED']).limit(500).get()
+  // One `in` query per 30 vouchers (Firestore's limit), a few at a time, instead of one query per voucher.
+  const eventsByVoucher = await eventsGroupedByVoucher(db, live.docs.map((v) => v.id))
   for (const v of live.docs) {
     const data = v.data()
-    const events = await db.collection(EVENTS_COLLECTION).where('voucherId', '==', v.id).get()
-    const expected = expectedBalance(data.faceValueAgorot, events.docs.map((e) => e.data() as { type: string; amountAgorot: number }))
+    const expected = expectedBalance(data.faceValueAgorot, eventsByVoucher.get(v.id) ?? [])
     if (expected !== data.balanceAgorot) bump('balance_discrepancy', await raiseAlert(db, `balance_${v.id}`, { kind: 'balance_discrepancy', severity: 'critical', title: 'Balance does not match the ledger', detail: { voucherId: v.id, expected, actual: data.balanceAgorot } }, now))
   }
   return { raised, counts }

@@ -19,6 +19,7 @@ import { parseFulfillmentType } from '../inventory/types'
 import { parseFrozenTerms } from '../merchants/terms'
 import { savingsAgorotOf } from '../member/savingsMath'
 import { mergeOrderInternal, orderInternalRef } from './orderInternal'
+import { claimShardFor, claimShardRef } from '../offers/claimShards'
 import { formatOrderNumber, ORDER_COUNTER_PATH, ORDER_SEQUENCE_START, ORDER_SHARD_COLLECTION, orderShardFor, shardedOrderNumber } from './orderNumber'
 
 function transactionKey(event: TranzilaNotification): string {
@@ -206,7 +207,11 @@ export async function claimOfferForOrder(db: Firestore, event: TranzilaNotificat
       for (const e of issuedPlan.events) tx.create(e.ref, e.data)
     }
     tx.set(shardRef, { count: issued + 1 })
-    tx.update(offerRef, { claimedCount: FieldValue.increment(1) })
+    // A limited offer keeps its strict count on its own document (the stock check above reads it in this transaction). An unlimited one
+    // has no check to make, so its count goes to one of ten shard documents instead (lib/offers/claimShards.ts): sales of the same
+    // popular offer no longer queue on one document. A blind increment, no read.
+    if (offer.totalQuantity === null) tx.set(claimShardRef(db, order.offerId, claimShardFor(order.offerId, event.orderId)), { count: FieldValue.increment(1) }, { merge: true })
+    else tx.update(offerRef, { claimedCount: FieldValue.increment(1) })
     // No business voucherStats write here: that doc is shared by every perk a
     // merchant sells, so the active count is counted on read instead
     // (app/api/business/vouchers?count=1).

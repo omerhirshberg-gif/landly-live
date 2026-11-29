@@ -11,6 +11,7 @@ import { parseOfferRedemption } from '@/lib/offers/redemption'
 import { getAdminDb } from '@/lib/firebase/admin'
 import { belongsToBusiness, parsePerkScopeFields } from '@/lib/offers/perkScope'
 import { parseFulfillmentType } from '@/lib/inventory/types'
+import { CLAIM_SHARDS, claimShardRef, readShardedClaims } from '@/lib/offers/claimShards'
 import { poolPriceProblem, readSharedPoolTerms } from '@/lib/inventory/poolAdmin'
 import { businessTranslationsForSave } from '@/lib/translate/translateBusinessOnSave'
 import { deleteBannerByUrl } from '@/lib/storage/banners'
@@ -96,7 +97,11 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ of
   if (!snap.exists) {
     return NextResponse.json({ error: 'Offer not found.' }, { status: 404 })
   }
-  const claimedCount = Number(snap.data()?.claimedCount) || 0
+  // An unlimited offer counts its claims in shards (lib/offers/claimShards.ts). Giving it a limit folds them into claimedCount, which a
+  // limited offer's stock check reads, so the limit starts from what was really sold.
+  const introducingLimit = snap.data()?.totalQuantity == null && offer.totalQuantity !== null
+  const shardedClaims = introducingLimit ? (await readShardedClaims(getAdminDb(), [offerId])).get(offerId) ?? 0 : 0
+  const claimedCount = (Number(snap.data()?.claimedCount) || 0) + shardedClaims
   if (offer.totalQuantity !== null && offer.totalQuantity < claimedCount) {
     return badRequest(`offer.totalQuantity can't be less than the ${claimedCount} claim(s) this offer already has.`)
   }
@@ -143,6 +148,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ of
     imageUrl,
     expiryDate: offer.expiryDate ? Timestamp.fromDate(endOfIsraelDay(offer.expiryDate)) : null,
     totalQuantity: raayonit ? null : offer.totalQuantity,
+    ...(introducingLimit && !raayonit ? { claimedCount } : {}),
     ...(poolId ? { poolId } : {}),
     isBestseller: !!offer.isBestseller,
     // A Raayonit perk is always multi-branch; only a local-business offer takes the switch.
@@ -161,6 +167,10 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ of
     redemptionInstructions: redemption.redemptionInstructions,
     translations: translated.translations,
   })
+  if (introducingLimit && !raayonit && shardedClaims > 0) {
+    // The shards now live in claimedCount; clearing them keeps a later switch back to unlimited from counting them twice.
+    await Promise.all(Array.from({ length: CLAIM_SHARDS }, (_, shard) => claimShardRef(getAdminDb(), offerId, shard).delete()))
+  }
   revalidateGuestHome()
   // A replaced upload is never shown again (orders and vouchers don't copy images).
   const previousImageUrl = snap.data()?.imageUrl

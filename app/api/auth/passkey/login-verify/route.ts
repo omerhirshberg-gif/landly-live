@@ -13,7 +13,7 @@ import { isPasskeyRateLimited } from '@/lib/auth/passkeyRateLimit'
 // accounts, no disabled or unverified ones. `unknown_credential` lets the
 // browser drop a passkey this server no longer has (signalUnknownCredential).
 export async function POST(request: Request) {
-  if (isPasskeyRateLimited('verify', request)) return NextResponse.json({ error: 'rate_limited' }, { status: 429 })
+  if (await isPasskeyRateLimited('verify', request)) return NextResponse.json({ error: 'rate_limited' }, { status: 429 })
   const config = webAuthnConfig()
   if (!config) return NextResponse.json({ error: 'passkeys_unavailable' }, { status: 503 })
 

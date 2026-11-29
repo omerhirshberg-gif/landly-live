@@ -2,6 +2,7 @@ import { checkUidRateLimit } from '@/lib/auth/uidRateLimit'
 import { NextResponse } from 'next/server'
 import { Timestamp } from 'firebase-admin/firestore'
 import { getOfferStatus } from '@/lib/admin/offerStatus'
+import { claimedCountsOf } from '@/lib/offers/claimShards'
 import { getAdminDb } from '@/lib/firebase/admin'
 import { requireBusinessUid, RequestAuthError } from '@/lib/firebase/verifyRequestUser'
 import { parsePageParams, pageResponse } from '@/lib/business/pagination'
@@ -32,12 +33,13 @@ export async function GET(request: Request) {
   if (page.cursor) query = query.startAfter(page.cursor.value, page.cursor.id)
   const snap = await query.get()
   const hasMore = snap.docs.length > page.limit
+  const claimed = await claimedCountsOf(getAdminDb(), snap.docs.slice(0, page.limit).map((doc) => ({ id: doc.id, totalQuantity: typeof doc.data().totalQuantity === 'number' ? doc.data().totalQuantity : null, claimedCount: doc.data().claimedCount })))
   const offers = snap.docs
     .map((doc) => {
       const data = doc.data()
       const expiryDate = data.expiryDate instanceof Timestamp ? data.expiryDate.toDate() : null
       const totalQuantity = typeof data.totalQuantity === 'number' ? data.totalQuantity : null
-      const claimedCount = Number(data.claimedCount) || 0
+      const claimedCount = claimed.get(doc.id) ?? (Number(data.claimedCount) || 0)
       return {
         id: doc.id,
         title: data.title ?? '',

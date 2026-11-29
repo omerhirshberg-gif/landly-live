@@ -12,6 +12,7 @@ export default function BrandMedia({
   source,
   cover = false,
   inset = 10,
+  flat = false,
   recyclingKey,
   onError,
 }: {
@@ -20,11 +21,20 @@ export default function BrandMedia({
   cover?: boolean
   /** Air around a whole logo, in points. */
   inset?: number
+  /** A small logo tile: one crisp logo on the frame's own white ground, no blurred backdrop (one bitmap per tile, not two). */
+  flat?: boolean
   recyclingKey?: string | null
   onError?: () => void
 }) {
   if (cover) {
     return <Image source={source} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="memory-disk" recyclingKey={recyclingKey} onError={onError} accessible={false} accessibilityIgnoresInvertColors />
+  }
+  if (flat) {
+    return (
+      <View style={[StyleSheet.absoluteFill, { padding: inset }]}>
+        <Image source={source} style={styles.logoImage} contentFit="contain" cachePolicy="memory-disk" recyclingKey={recyclingKey} transition={0} onError={onError} accessible={false} accessibilityIgnoresInvertColors />
+      </View>
+    )
   }
   return (
     <View style={StyleSheet.absoluteFill}>
