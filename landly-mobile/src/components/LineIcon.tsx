@@ -5,6 +5,7 @@ import ArrowRight from 'lucide-react-native/icons/arrow-right'
 import ArrowUpRight from 'lucide-react-native/icons/arrow-up-right'
 import Award from 'lucide-react-native/icons/award'
 import Banknote from 'lucide-react-native/icons/banknote'
+import Building2 from 'lucide-react-native/icons/building'
 import Calendar from 'lucide-react-native/icons/calendar'
 import Check from 'lucide-react-native/icons/check'
 import ChevronDown from 'lucide-react-native/icons/chevron-down'
@@ -23,6 +24,7 @@ import Locate from 'lucide-react-native/icons/locate'
 import Lock from 'lucide-react-native/icons/lock'
 import EyeOff from 'lucide-react-native/icons/eye-off'
 import Phone from 'lucide-react-native/icons/phone'
+import PhoneCall from 'lucide-react-native/icons/phone-call'
 import LogOut from 'lucide-react-native/icons/log-out'
 import Mail from 'lucide-react-native/icons/mail'
 import MapIcon from 'lucide-react-native/icons/map'
@@ -73,6 +75,8 @@ const ICONS = {
   map: MapIcon,
   phone: Smartphone,
   call: Phone,
+  phoneCall: PhoneCall,
+  building: Building2,
   monitor: Monitor,
   signOut: LogOut,
   check: Check,

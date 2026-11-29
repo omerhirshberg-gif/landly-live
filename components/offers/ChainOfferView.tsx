@@ -82,7 +82,7 @@ export default function ChainOfferView({ offer, hint }: { offer: OfferDocument; 
                 <BrandMedia src={logoSrc} alt={name.text} cover={photo} inset="p-4" eager />
               </div>
               <div className="min-w-0 flex-1">
-                <OfferTags categoryName={raayonitCategoryName(raayonitCategoryOf(offer), lang)} category={offer.category} method={offer.redemptionMethod} modes={offer.redemptionModes} className="mb-2" />
+                <OfferTags categoryName={raayonitCategoryName(raayonitCategoryOf(offer), lang)} category={offer.category} method={offer.redemptionMethod} modes={offer.redemptionModes} bookingChannel={offer.bookingChannel} className="mb-2" />
                 <h1 className="break-words text-2xl font-black leading-tight tracking-tight text-ink sm:text-3xl"><bdi lang={name.lang ?? undefined} dir="auto">{name.text}</bdi></h1>
                 <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-brandTint px-3 py-1 text-[13px] font-semibold text-brand"><Ticket aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={1.75} />{t('businesses_accepts')}</p>
                 <p className="mt-3 max-w-xl text-sm leading-5 text-body">{note}</p>
@@ -95,38 +95,39 @@ export default function ChainOfferView({ offer, hint }: { offer: OfferDocument; 
             </div>
           </header>
 
-          <div className="mt-6 space-y-6 lg:mt-8 lg:grid lg:grid-cols-12 lg:items-start lg:gap-8 lg:space-y-0">
-            <div className="space-y-6 lg:col-span-7">
+          <div className="mt-6 space-y-6 lg:mt-8 lg:grid lg:grid-cols-12 lg:items-stretch lg:gap-8 lg:space-y-0">
+            <div className={`space-y-6 lg:flex lg:flex-col lg:space-y-0 lg:gap-6 ${hasList ? 'lg:col-span-7' : 'lg:col-span-12'}`}>
               {hasList && (
-                <section aria-labelledby="chain-branches-title" className="rounded-3xl border border-slate-200/80 bg-white p-4 sm:p-6">
+                <section aria-labelledby="chain-branches-title" className={`rounded-3xl border border-slate-200/80 bg-white p-4 sm:p-6 ${descriptionText ? '' : 'lg:flex-1'}`}>
                   <h2 id="chain-branches-title" className="mb-4 text-lg font-extrabold tracking-tight text-ink">{t(noticeKind === 'chains' ? 'perk_chains_title' : 'perk_stores_title')}</h2>
                   {offer.perkScope === 'multi_chain' && chainBrands.length > 0 ? (
                     <div className="space-y-4"><BrandStrip entries={chainBrands} /><RedemptionGuide offer={offer} /></div>
                   ) : hasBranches ? (
-                    <BranchStrip branches={offer.branches!} brand={offer.brandName || offer.businessName || null} />
+                    <BranchStrip branches={offer.branches!} brand={offer.brandName || offer.businessName || null} showChannel={offer.bookingChannel === 'mixed'} />
                   ) : (
                     <ParticipatingChains offer={offer} />
                   )}
                 </section>
               )}
               {!!descriptionText && (
-                <section className="rounded-3xl border border-slate-200/80 bg-white p-4 sm:p-6">
+                <section className="rounded-3xl border border-slate-200/80 bg-white p-4 sm:p-6 lg:flex-1">
                   <h2 className="mb-3 text-lg font-extrabold tracking-tight text-ink">{t('offer_about_title')}</h2>
                   <p className="whitespace-pre-line text-copy leading-relaxed text-body" lang={description.lang ?? undefined} dir="auto">{descriptionText}</p>
                 </section>
               )}
-              <Link href={RAAYONIT_HUB} className="group flex min-h-11 items-center gap-1 text-sm font-bold text-brand focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
-                <span>{seeAll}</span>
-                <ChevronRight aria-hidden="true" className="h-4 w-4 rtl:-scale-x-100" strokeWidth={2} />
-              </Link>
             </div>
 
-            <aside className="space-y-6 lg:col-span-5">
+            {/* With a store list the redeem card sits beside it at the same height; without one it spans the page, steps | terms. */}
+            <aside className={`space-y-6 ${hasList ? 'lg:col-span-5' : 'lg:col-span-12'}`}>
               <RaayonitChainNotes offer={offer} />
-              <HowToRedeem method={offer.redemptionMethod} instructions={instructions.text} instructionsLang={instructions.lang} terms={terms.text} termsLang={terms.lang} codeOnly />
+              <HowToRedeem method={offer.redemptionMethod} bookingChannel={offer.bookingChannel} instructions={instructions.text} instructionsLang={instructions.lang} terms={terms.text} termsLang={terms.lang} codeOnly variant={hasList ? 'card' : 'split'} fill={hasList} />
               <IssuerNote show={display} className="lg:hidden" />
             </aside>
           </div>
+          <Link href={RAAYONIT_HUB} className="group mt-6 flex min-h-11 items-center gap-1 text-sm font-bold text-brand focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
+            <span>{seeAll}</span>
+            <ChevronRight aria-hidden="true" className="h-4 w-4 rtl:-scale-x-100" strokeWidth={2} />
+          </Link>
         </div>
 
         {/* Phones and tablets: the action sticks to the foot of the screen (floating buttons rise above it). */}

@@ -1,4 +1,6 @@
-import { memo, useMemo, useState } from 'react'
+import { memo, useCallback, useMemo, useState } from 'react'
+import { useFocusEffect } from 'expo-router'
+import { peekModalTicket, rememberModalTicket } from '../lib/raayonitModalMemory'
 import { Pressable, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native'
 import type { OfferDocument } from '@shared/firebase/offers'
 import { chainsByCategory, keepRaayonitFilter } from '@shared/offers/discoverTab'
@@ -39,6 +41,14 @@ export default memo(function RaayonitTab({ offers: allOffers, initialCategory, i
   const category = keepRaayonitFilter(filters.category, allGroups)
   const region = regions.includes(filters.region) ? filters.region : 'all'
   const [openId, setOpenId] = useState<string | null>(null)
+  // Back from a business opened inside a "Show all" sheet reopens that sheet, search included. A `?category=` / `?q=` entry never restores one.
+  const [restored, setRestored] = useState<{ id: string; search: string; sub: string } | null>(null)
+  const fresh = initialIds.length > 0 || !!initialQuery
+  useFocusEffect(useCallback(() => {
+    if (fresh) return
+    const ticket = peekModalTicket()
+    if (ticket) { setRestored({ id: ticket.showAllCategoryId, search: ticket.showAllSearch, sub: ticket.showAllSub }); setOpenId(ticket.showAllCategoryId) }
+  }, [fresh]))
   const near = filters.near
   const { visible, groups } = useMemo(() => {
     const byRegion = near ? nearMe(offers, near) : region === 'all' ? offers : offers.filter((o) => matchesRegionFilter(o, region))
@@ -58,7 +68,9 @@ export default memo(function RaayonitTab({ offers: allOffers, initialCategory, i
   const scopeTile = scope ? CATEGORY_TILES.find((tile) => tile.category === landlyCategoryForIds(scope)) : undefined
   const landlyTile = landly ? CATEGORY_TILES.find((tile) => tile.category === landly) : undefined
   const scopeLabel = landly ? (landlyTile ? t(landlyTile.labelKey) : landly) : scope ? (scopeTile ? t(scopeTile.labelKey) : scope.map((id) => raayonitCategoryName(id, lang)).join(', ')) : null
-  const summary = [scopeLabel, category !== 'all' ? raayonitCategoryName(category, lang) : null, near ? `${t('geo_near_me_btn')} · ${NEAR_ME_RADIUS_KM} ${lang === 'he' ? 'ק״מ' : lang === 'ru' ? 'км' : 'km'}` : region !== 'all' ? t(RAAYONIT_REGION_LABEL_KEYS[region]) : null].filter(Boolean).join(' · ')
+  const typed = query.trim()
+  const clearAll = () => { applyFilters(NO_RAAYONIT_FILTERS); setQuery('') }
+  const summary = [typed ? `“${typed}”` : null, scopeLabel, category !== 'all' ? raayonitCategoryName(category, lang) : null, near ? `${t('geo_near_me_btn')} · ${NEAR_ME_RADIUS_KM} ${lang === 'he' ? 'ק״מ' : lang === 'ru' ? 'км' : 'km'}` : region !== 'all' ? t(RAAYONIT_REGION_LABEL_KEYS[region]) : null].filter(Boolean).join(' · ')
   const { width } = useWindowDimensions()
   const cellPct = width >= 1280 ? '18.6%' : width >= 900 ? '23.8%' : '48%'
   return (
@@ -85,26 +97,40 @@ export default memo(function RaayonitTab({ offers: allOffers, initialCategory, i
           </View>
         )}
       </View>
-      {count > 0 && (
+      {(count > 0 || typed) && (
         <View style={styles.summary}>
           <AppText autoDir numberOfLines={1} style={styles.summaryText}>{summary}</AppText>
-          <Pressable accessibilityRole="button" onPress={() => applyFilters(NO_RAAYONIT_FILTERS)} hitSlop={8} style={styles.clear}>
-            <AppText style={styles.clearText}>{t('raayonit_filter_clear')}</AppText>
+          <Pressable accessibilityRole="button" onPress={clearAll} hitSlop={8} style={styles.clear}>
+            <AppText style={styles.clearText}>{t('raayonit_filter_clear_all')}</AppText>
           </Pressable>
         </View>
       )}
       <AppText accessibilityLiveRegion="polite" style={styles.results}>{t('raayonit_results').replace('{count}', isolateLtr(String(visible.length)))}</AppText>
       {visible.length === 0 ? (
-        <AppText style={styles.empty}>{t('raayonit_no_results')}</AppText>
+        <View style={styles.emptyBox}>
+          <AppText style={styles.empty}>{typed && count > 0 ? t('raayonit_no_results_filtered').replace('{query}', typed) : t('raayonit_no_results')}</AppText>
+          <View style={styles.emptyActions}>
+            {typed && count > 0 && <EmptyAction label={t('raayonit_search_all_categories')} onPress={() => applyFilters(NO_RAAYONIT_FILTERS)} />}
+            {typed ? <EmptyAction label={t('raayonit_clear_search')} onPress={() => setQuery('')} /> : count > 0 ? <EmptyAction label={t('raayonit_filter_clear')} onPress={() => applyFilters(NO_RAAYONIT_FILTERS)} /> : null}
+          </View>
+        </View>
       ) : rows ? (
-        rowList.map((row, i) => <RaayonitCategoryRail key={row.id} divider={i > 0} title={rowTitle(row.id)} offers={row.offers} hasMore={row.hasMore} onShowAll={() => setOpenId(row.id)} />)
+        rowList.map((row, i) => <RaayonitCategoryRail key={row.id} divider={i > 0} title={rowTitle(row.id)} offers={row.offers} hasMore={row.hasMore} onShowAll={() => { rememberModalTicket(row.id, ''); setRestored(null); setOpenId(row.id) }} />)
       ) : (
         <View style={styles.grid}>{visible.map((o) => <View key={o.id} style={{ width: cellPct }}><ChainTile offer={o} /></View>)}</View>
       )}
-      {openRow && <RaayonitCategorySheet title={rowTitle(openRow.id)} offers={openRow.all} onClose={() => setOpenId(null)} />}
+      {openRow && <RaayonitCategorySheet id={openRow.id} initialQuery={restored?.id === openRow.id ? restored.search : ''} initialSub={restored?.id === openRow.id ? restored.sub : 'all'} title={rowTitle(openRow.id)} offers={openRow.all} onClose={() => { setRestored(null); setOpenId(null) }} />}
     </View>
   )
 })
+
+function EmptyAction({ label, onPress }: { label: string; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.emptyAction, pressed && { opacity: 0.75 }]}>
+      <AppText style={styles.emptyActionText}>{label}</AppText>
+    </Pressable>
+  )
+}
 
 const styles = StyleSheet.create({
   title: { marginTop: 28, fontSize: 22, fontWeight: '800', letterSpacing: -0.5, color: colors.heading },
@@ -119,6 +145,10 @@ const styles = StyleSheet.create({
   clear: { minHeight: 40, justifyContent: 'center', ...webOnly({ cursor: 'pointer' }) },
   clearText: { fontSize: 13, fontWeight: '700', color: colors.brand, textDecorationLine: 'underline' },
   results: { marginTop: 16, fontSize: 14, fontWeight: '700', color: colors.heading },
-  empty: { fontSize: 14, color: colors.textMuted, textAlign: 'center', paddingVertical: 28 },
+  emptyBox: { alignItems: 'center', gap: 14, paddingVertical: 28 },
+  empty: { fontSize: 14, color: colors.textMuted, textAlign: 'center' },
+  emptyActions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 },
+  emptyAction: { minHeight: 44, paddingHorizontal: 18, borderRadius: 22, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#C7D2FE', backgroundColor: colors.white, ...webOnly({ cursor: 'pointer' }) },
+  emptyActionText: { fontSize: 14, fontWeight: '700', color: colors.brand },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 12 },
 })

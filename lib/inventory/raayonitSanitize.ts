@@ -4,6 +4,7 @@
 import type { RaayonitBranch, RaayonitBrand } from './raayonitCatalog'
 import { inferMethods, knownCategory } from './raayonitCatalog'
 import { isClosedText } from './raayonitClosure'
+import { applyHotelChannel } from './raayonitHotelChannel'
 
 /** Notices and table furniture that mark a row as not a working branch. */
 const JUNK = /לפירוט לחץ|שם האתר|^\s*(כתובת|טלפון|כשרות|מיקום)\s*$/
@@ -58,10 +59,15 @@ const ALIASES: [string, RegExp][] = [
   ['cafe-cafe', /^קפה ?קפה$|^Caf[eé] ?Caf[eé]$/i], ['pizza-agvania', /פיצה עגבני/], ['pizza-story', /פיצה סטורי/], ['biscotti', /BISCOTTI|ביסקוטי/i],
   ['pretzels', /Pretzels/i], ['japan', /JAPAN JAPAN|ג'אפן ג'אפן|ג'פאן/i], ['mexicana', /MEXICANA|מקסיקנה/i], ['frangelico', /frangelico|פרנג'ליקו/i],
   ['siciliano', /סיציליאנו/], ['max-brenner', /MAX BRENNER|מקס ברנר/i], ['sharespa', /ShareSpa/i], ['tilia', /טיליה|Tilia/i], ['mila', /MILA SPA|מילה ספא/i],
-  ['joya', /^joya|^ג'ויה/i], ['la-borse', /לה בורסה|La Bourse|LA-BORSA/i], ['hasushia', /^הסושיה/], ['avazi', /^אווזי/], ['mandarin', /^MANDARIN|^מנדרין/i],
+  ['joya', /^joya|^ג'ויה/i], ['la-borse', /לה בורסה|La Bourse|LA-BORSA/i], ['hasushia', /^הסושיה/], ['mandarin', /^MANDARIN|^מנדרין/i],
   ['4chef', /^4Chef/i], ['holmes', /HoLMES|הולמס/i], ['greg', /^גרג(?:\s|$)|Greg Cafe/i], ['bleecker', /BLEECKER|בליקר/i], ['roasters', /קפה רוסטרס|Cafe Roasters/i],
   ['leonardo', /^לאונרדו$|Leonardo Hotels/], ['brown', /^BROWN$|^בראון$|Brown Hotels/], ['just-music', /ג'אסט מיוזיק/],
 ]
+// Two businesses share a name stem but are separate venues with their own sites and branches: Avazi Haifa, and Avazi in Tel Aviv, which Raayonit
+// lists as plain "אווזי". They are never merged, and the plain one is renamed after its city so two cards are never both called "Avazi".
+const DISTINCT_NAMES: ReadonlyMap<string, string> = new Map([['אווזי', 'אווזי תל אביב']])
+const distinctName = <T extends { nameHe: string }>(b: T): T => (DISTINCT_NAMES.has(b.nameHe.trim()) ? { ...b, nameHe: DISTINCT_NAMES.get(b.nameHe.trim())! } : b)
+
 export const aliasOf = (b: Pick<RaayonitBrand, 'nameHe' | 'nameEn'>): string | null => ALIASES.find(([, re]) => re.test(b.nameHe) || (b.nameEn && re.test(b.nameEn)))?.[0] ?? null
 
 /**
@@ -83,7 +89,7 @@ export function finalizeCatalog<T extends RaayonitBrand>(brands: readonly T[]): 
     if (list.some((b) => b.branches.length > 0) && branches.length === 0) continue
     const restrictions = [...new Set([...list.flatMap((b) => b.restrictions), ...notices])].filter((r) => !isJunkText(r))
     const merged = { ...lead, branches, restrictions, methods: [...new Set([...lead.methods, ...inferMethods(restrictions)])] } as T
-    out.push({ ...merged, category: categoryFor(merged) })
+    out.push(applyHotelChannel(distinctName({ ...merged, category: categoryFor(merged) })))
   }
   return out
 }

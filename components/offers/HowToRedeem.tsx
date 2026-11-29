@@ -1,14 +1,16 @@
 'use client'
 
 import { useId, useState, type ReactNode } from 'react'
-import { ChevronDown } from 'lucide-react'
+import { Building2, ChevronDown } from 'lucide-react'
 import { useLang } from '@/lib/i18n/useLang'
-import { isolateNumbers } from '@/lib/inventory/raayonitRedemption'
-import { REDEMPTION_METHOD_LABEL_KEYS, redemptionSteps, type RedemptionMethod } from '@/lib/offers/redemption'
+import IsolatedNumbers from '@/components/offers/IsolatedNumbers'
+import { redemptionCalloutKey, redemptionSteps, type HotelChannel, type RedemptionMethod } from '@/lib/offers/redemption'
 import { REDEMPTION_METHOD_ICONS } from '@/components/discover/RedemptionBadge'
 
 interface HowToRedeemProps {
   method: RedemptionMethod
+  /** A Raayonit hotel's booking channel: the pill says how to book instead of the method. */
+  bookingChannel?: HotelChannel
   instructions: string
   /** The language `instructions` is written in (translated or not), for lang on the merchant's steps. */
   instructionsLang?: string | null
@@ -21,20 +23,24 @@ interface HowToRedeemProps {
    * 'card': its own bordered card. 'section': a full-size section inside
    * another card. 'inline': compact, inside a wallet pass. 'accordion': the
    * offer page's folds, the steps and the fine print both open (each can be folded by its header).
+   * 'split': a full-width editorial card; from md the steps and the terms sit side by side (start | end, mirrored in RTL) with a hairline between.
+   * 'card' stretches to its row's height (`fill`) when it sits beside another card.
    */
-  variant?: 'card' | 'section' | 'inline' | 'accordion'
+  variant?: 'card' | 'section' | 'inline' | 'accordion' | 'split'
   /** A Raayonit voucher: a code with no QR code, so the standard steps that mention one are swapped. */
   codeOnly?: boolean
+  /** Card only: take the full height of the grid row it shares with a neighbour. */
+  fill?: boolean
 }
 
 // "How to redeem" ("אופן המימוש"): the method, then numbered steps -- the
 // merchant's own instructions, or the method's standard steps -- then any
 // conditions. Shared by the offer page and the web wallet; the Expo wallet
 // (landly-mobile VoucherPass) shows the same content.
-export default function HowToRedeem({ method, instructions, instructionsLang, terms = '', termsLang, variant = 'card', codeOnly = false }: HowToRedeemProps) {
+export default function HowToRedeem({ method, bookingChannel, instructions, instructionsLang, terms = '', termsLang, variant = 'card', codeOnly = false, fill = false }: HowToRedeemProps) {
   const { t } = useLang()
   const headingId = useId()
-  const MethodIcon = REDEMPTION_METHOD_ICONS[method]
+  const MethodIcon = bookingChannel === 'direct' ? Building2 : REDEMPTION_METHOD_ICONS[method]
   const steps = redemptionSteps(method, instructions, t, codeOnly)
   // Numbers only where order matters: the merchant's own multi-line instructions.
   // The standard copy reads as plain lines, with no "1, 2" badges.
@@ -45,7 +51,7 @@ export default function HowToRedeem({ method, instructions, instructionsLang, te
   const methodPill = (
     <span className="inline-flex items-center gap-1.5 rounded-full bg-brandTint px-3 py-1 text-xs font-semibold text-brand">
       <MethodIcon aria-hidden="true" className="h-3 w-3" strokeWidth={2} />
-      {t(REDEMPTION_METHOD_LABEL_KEYS[method])}
+      {t(redemptionCalloutKey(method, bookingChannel))}
     </span>
   )
   const stepList = (
@@ -61,7 +67,7 @@ export default function HowToRedeem({ method, instructions, instructionsLang, te
             </span>
           )}
           <span className="text-sm leading-[1.75] text-body" lang={stepLang} dir="auto">
-            {isolateNumbers(step)}
+            <IsolatedNumbers text={step} />
           </span>
         </li>
       ))}
@@ -85,10 +91,32 @@ export default function HowToRedeem({ method, instructions, instructionsLang, te
     )
   }
 
+  if (variant === 'split') {
+    return (
+      <section aria-labelledby={headingId} className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-[0_8px_30px_rgb(0,0,0,0.04)] sm:p-6 lg:p-8">
+        <div className={terms ? 'md:grid md:grid-cols-2' : ''}>
+          <div className={terms ? 'md:pe-8 lg:pe-12' : 'max-w-2xl'}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 id={headingId} className="text-lg font-extrabold tracking-tight text-ink">{t('redeem_how_title')}</h2>
+              {methodPill}
+            </div>
+            <div className="mt-4">{stepList}</div>
+          </div>
+          {terms && (
+            <div className="mt-6 border-t border-slate-200/80 pt-6 md:mt-0 md:border-s md:border-t-0 md:pt-0 md:ps-8 lg:ps-12">
+              <h3 className="text-lg font-extrabold tracking-tight text-ink">{t('voucher_redemption_terms_label')}</h3>
+              <div className="mt-4">{termsText}</div>
+            </div>
+          )}
+        </div>
+      </section>
+    )
+  }
+
   return (
     <section
       aria-labelledby={headingId}
-      className={variant === 'card' ? 'rounded-2xl border border-line bg-white p-5 shadow-sm sm:p-6' : ''}
+      className={variant === 'card' ? `rounded-2xl border border-line bg-white p-5 shadow-sm sm:p-6${fill ? ' lg:h-full' : ''}` : ''}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id={headingId} className={`font-bold text-ink ${variant === 'inline' ? 'text-sm' : 'text-base'}`}>

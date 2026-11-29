@@ -4,6 +4,7 @@
 import { decodeEntities, inferCategory, inferMethods, type RaayonitBrand, type RaayonitBranch } from './raayonitCatalog'
 import { isClosedText, isNamedClosure } from './raayonitClosure'
 import { aliasOf } from './raayonitSanitize'
+import { channelOfNotes, HOTEL_CATEGORY } from './raayonitHotelChannel'
 
 export interface ListingSection { id: string; title: string; description: string }
 export interface ListingRow {
@@ -140,15 +141,19 @@ export function groupListing(rows: ListingRow[], sections: ListingSection[], inf
     const section = sectionById.get(sectionId)
     const restrictions: string[] = []
     const add = (line: string) => { if (line && !restrictions.includes(line)) restrictions.push(line) }
-    if (section?.description) add(section.description)
+    const isHotel = SECTION_CATEGORY[sectionId] === HOTEL_CATEGORY
+    // The hotels section's blurb is about the whole page ("some hotels are booked only through Raayonit"), not about this venue: it never becomes a term.
+    if (section?.description && !isHotel) add(section.description)
     for (const r of list) {
       const notice = r.title.match(/\s-\s(התו תקף[^|]*)$/)?.[1]
       if (notice) add(notice.replace(/\s+/g, ' ').replace('אווי', 'אוויי').trim())
       for (const note of infos.get(r.sid)?.notes ?? []) add(note)
     }
     const image = list.map((r) => infos.get(r.sid)?.image ?? '').find(Boolean) ?? ''
-    const branches: RaayonitBranch[] = list.map((r) => ({ name: cleanTitle(r.title), address: r.address, phone: r.phone, kosher: r.kosher || undefined, city: cityOf(r.address) || undefined }))
+    // A hotel row's own "הערות" box decides its booking channel (read only when its pane was fetched).
     const category = SECTION_CATEGORY[sectionId] ?? inferCategory(brand.nameHe, restrictions)
+    const channelOf = (r: ListingRow) => (isHotel && infos.has(r.sid) ? channelOfNotes(infos.get(r.sid)!.notes) : undefined)
+    const branches: RaayonitBranch[] = list.map((r) => ({ name: cleanTitle(r.title), address: r.address, phone: r.phone, kosher: r.kosher || undefined, city: cityOf(r.address) || undefined, bookingChannel: channelOf(r) }))
     brands.push({
       key: brand.key, nameHe: brand.nameHe, nameEn: brand.nameEn, category, logoUrl: image,
       siteUrl: list.map((r) => r.website).find(Boolean) ?? '', restrictions, methods: inferMethods(restrictions), branches,

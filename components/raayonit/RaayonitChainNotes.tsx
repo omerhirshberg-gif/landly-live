@@ -10,7 +10,7 @@ import { hasNoBranchTable, isChain } from '@/lib/offers/discoverTab'
 export default function RaayonitChainNotes({ offer, className = '' }: { offer: OfferDocument; className?: string }) {
   const { t } = useLang()
   if (!isChain(offer)) return null
-  const notes = [offer.raayonitCategory === 'hotels' ? t('raayonit_hotel_notice') : '', hasNoBranchTable(offer) ? t('raayonit_branches_vary') : ''].filter(Boolean)
+  const notes = [offer.raayonitCategory === 'hotels' && !offer.bookingChannel ? t('raayonit_hotel_notice') : '', hasNoBranchTable(offer) ? t('raayonit_branches_vary') : ''].filter(Boolean)
   if (notes.length === 0) return null
   return (
     <div className={`space-y-2.5 ${className}`}>

@@ -7,10 +7,13 @@ import { getAdminDb } from '@/lib/firebase/admin'
 import { BATCH_COMMIT_CHUNK } from '@/lib/admin/offersBatch'
 import { hasOrdersOrVouchers, isSuperseded, publishFields, restoreFields } from '@/lib/inventory/raayonitCardActions'
 import { ARCHIVED_REASON, tabOf } from '@/lib/inventory/raayonitCardTabs'
+import { changedRowOf, sortChanged } from '@/lib/inventory/raayonitChangedList'
+import { BUSINESS_CHANGES_COLLECTION } from '@/lib/inventory/ledger/types'
 import { raayonitCategoriesOf } from '@/lib/offers/raayonitCategories'
 import categoryByKey from '@/lib/offers/raayonitCategoryByKey.json'
 
 // The generated Raayonit cards and what an admin can do to them. A card is live while offers.published !== false.
+//   GET ?view=changes   the last 300 recorded business changes (added, removed, updated; nightly or manual) for the Changed businesses tab
 //   GET   every card with its tab fields, its Raayonit categories (primary first), (live, pending review, archived by the sync, hidden) and, for an archived card, whether it can be deleted.
 //   POST  { published, ids | all }          publish (an archived card is restored through the same code) or remove from the site
 //         { action: 'restore', ids }         bring archived partners back
@@ -22,6 +25,10 @@ export async function GET(request: Request) {
   const authError = requireAdminAuth(request)
   if (authError) return authError
   const db = getAdminDb()
+  if (new URL(request.url).searchParams.get('view') === 'changes') {
+    const log = await db.collection(BUSINESS_CHANGES_COLLECTION).orderBy('detectedAt', 'desc').limit(300).get()
+    return NextResponse.json({ changes: sortChanged(log.docs.filter((d) => d.data().supplierId === 'raayonit').map((d) => changedRowOf(d.id, d.data(), iso(d.data().detectedAt)))) })
+  }
   const snap = await db.collection('offers').where('fulfillmentType', '==', 'raayonit_pool').get()
   const offers = await Promise.all(snap.docs.map(async (d) => {
     const o = d.data()

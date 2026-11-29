@@ -3,21 +3,48 @@
 // their site; only ordinary shops, restaurants and cafes are "show the code at the till". Pure, shared by the sync and tests.
 import type { RedemptionMethod } from '../offers/redemption'
 import type { RaayonitBrand } from './raayonitCatalog'
+import { channelOfNotes, isSectionBlurb, mentionsHalfCap } from './raayonitHotelChannel'
 
 export const REDEMPTION_LANGS = ['he', 'en', 'ru', 'fr', 'es'] as const
 export type RedemptionLang = (typeof REDEMPTION_LANGS)[number]
-export type RedemptionKind = 'hotel' | 'spa' | 'tour' | 'phone_order' | 'online' | 'cinema' | 'standard'
+export type RedemptionKind = 'hotel_raayonit' | 'hotel_direct' | 'hotel_mixed' | 'spa' | 'tour' | 'phone_order' | 'online' | 'cinema' | 'standard'
 export type RedemptionPlan = { kind: RedemptionKind; method: RedemptionMethod; instructions: Record<RedemptionLang, string> }
 
 export const RAAYONIT_CALL_CENTRE = '03-9223392'
 
+// Only for a venue whose own notes state it: up to half the deal is redeemable, the rest is paid at the venue.
+export const HOTEL_CAP: Record<RedemptionLang, string> = {
+  he: 'ניתן לממש עד 50% ממחיר העסקה, היתרה תשולם באחד מאמצעי התשלום המקובלים בבית העסק.',
+  en: 'Up to 50% of the deal price can be redeemed; the balance is paid at the venue by its usual payment methods.',
+  ru: 'Можно погасить до 50% стоимости; остаток оплачивается в заведении привычным способом.',
+  fr: "Le bon couvre jusqu'à 50 % du prix de l'offre ; le solde se règle sur place par les moyens de paiement habituels.",
+  es: 'El cupón cubre hasta el 50% del precio; el resto se paga en el establecimiento con los medios habituales.',
+}
+
 const TEXT: Record<Exclude<RedemptionKind, 'standard'>, Record<RedemptionLang, string[]>> = {
-  hotel: {
-    he: ['יש לתאם הזמנה מראש מול מוקד ההזמנות של רעיונית בטלפון 03-9223392 (שלוחה 4) או מול בית המלון, בהתאם לתנאים.', 'יש למסור את קוד התו בעת ההזמנה.', 'בחלק מהמלונות ניתן לממש עד 50% מערך העסקה.'],
-    en: ["Book in advance through Raayonit's booking line on 03-9223392 (ext. 4), or with the hotel, as the terms say.", 'Give your voucher code when you book.', 'At some hotels the voucher covers up to 50% of the deal.'],
-    ru: ['Забронируйте заранее через линию бронирования Raayonit 03-9223392 (доб. 4) или в отеле, согласно условиям.', 'Назовите код купона при бронировании.', 'В некоторых отелях купоном можно оплатить до 50% стоимости.'],
-    fr: ["Réservez à l'avance via la ligne de réservation Raayonit au 03-9223392 (poste 4) ou auprès de l'hôtel, selon les conditions.", 'Communiquez le code de votre bon lors de la réservation.', "Dans certains hôtels, le bon couvre jusqu'à 50 % de la valeur."],
-    es: ['Reserva con antelación a través de la línea de reservas de Raayonit 03-9223392 (ext. 4) o con el hotel, según las condiciones.', 'Indica el código de tu cupón al reservar.', 'En algunos hoteles el cupón cubre hasta el 50% del valor.'],
+  // Booked through Raayonit's reservation line (the venue's "הערות" box). The 50% line is added only where the venue states it (see HOTEL_CAP).
+  hotel_raayonit: {
+    he: ['יש להזמין דרך מוקד ההזמנות של רעיונית בטלפון 03-9223392 שלוחה 4. ההזמנה כפופה לאישור.', 'יש למסור את קוד התו בעת ההזמנה.'],
+    en: ["Book through Raayonit's reservation line on 03-9223392, extension 4. Bookings are subject to confirmation.", 'Give your voucher code when you book.'],
+    ru: ['Бронируйте через линию бронирования Raayonit: 03-9223392, доб. 4. Бронь подлежит подтверждению.', 'Назовите код купона при бронировании.'],
+    fr: ['Réservez via la ligne de réservation Raayonit : 03-9223392, poste 4. Les réservations sont soumises à confirmation.', 'Communiquez le code de votre bon lors de la réservation.'],
+    es: ['Reserva a través de la línea de reservas de Raayonit: 03-9223392, ext. 4. Las reservas están sujetas a confirmación.', 'Indica el código de tu cupón al reservar.'],
+  },
+  // No "הערות" box: the guest books with the venue itself.
+  hotel_direct: {
+    he: ['יש לפנות ישירות לבית העסק בטלפון המופיע בפרטי הסניף ולהזמין.', 'יש לציין שהתשלום באמצעות קוד תו דיגיטלי ולמסור את הקוד.'],
+    en: ["Call the venue on its own number, listed in the branch details, and book directly.", 'Say you are paying with a digital voucher and give the code.'],
+    ru: ['Позвоните в заведение по его номеру из данных филиала и забронируйте напрямую.', 'Сообщите, что платите цифровым купоном, и назовите код.'],
+    fr: ["Appelez l'établissement au numéro indiqué dans les détails de l'adresse et réservez directement.", 'Précisez que vous payez avec un bon numérique et communiquez le code.'],
+    es: ['Llama al establecimiento al número que figura en los datos de la sucursal y reserva directamente.', 'Indica que pagas con un cupón digital y di el código.'],
+  },
+  // One brand whose properties differ: each branch in the list says which way to book.
+  hotel_mixed: {
+    he: ['אופן ההזמנה משתנה בין הנכסים: ליד כל סניף מצוין אם ההזמנה דרך מוקד רעיונית (03-9223392 שלוחה 4) או ישירות מול בית העסק.', 'יש למסור את קוד התו בעת ההזמנה.'],
+    en: ['How to book depends on the property: each branch says whether to book through Raayonit (03-9223392, extension 4) or directly with the venue.', 'Give your voucher code when you book.'],
+    ru: ['Способ бронирования зависит от объекта: у каждого филиала указано, бронировать через Raayonit (03-9223392, доб. 4) или напрямую.', 'Назовите код купона при бронировании.'],
+    fr: ["Le mode de réservation dépend de l'établissement : chaque adresse indique s'il faut réserver via Raayonit (03-9223392, poste 4) ou directement.", 'Communiquez le code de votre bon lors de la réservation.'],
+    es: ['La forma de reservar depende del alojamiento: cada sucursal indica si se reserva con Raayonit (03-9223392, ext. 4) o directamente.', 'Indica el código de tu cupón al reservar.'],
   },
   spa: {
     he: ['יש לתאם תור וטיפול מראש בטלפון הספא המופיע בפרטי הסניף.', 'יש לציין בעת התיאום ובהגעה כי התשלום מתבצע באמצעות קוד תו על דיגיטלי.'],
@@ -85,14 +112,26 @@ export function inferRedemptionModes(brand: Pick<RaayonitBrand, 'nameHe' | 'name
   return online ? ['online', 'in_store'] : ['in_store']
 }
 
-export function inferRedemption(brand: Pick<RaayonitBrand, 'nameHe' | 'nameEn' | 'category' | 'restrictions' | 'methods'> & Partial<Pick<RaayonitBrand, 'branches'>>): RedemptionPlan {
+type HotelBrand = Pick<RaayonitBrand, 'restrictions'> & Partial<Pick<RaayonitBrand, 'bookingChannel'>>
+/** The booking channel of a hotel brand: the one the sync set, else read from the venue's own notes (the section blurb never counts). */
+export const hotelChannelOf = (brand: HotelBrand): 'raayonit' | 'direct' | 'mixed' => brand.bookingChannel ?? channelOfNotes(brand.restrictions.filter((r) => !isSectionBlurb(r)))
+
+function pickHotel(brand: HotelBrand, pick: (kind: Exclude<RedemptionKind, 'standard'>, method: RedemptionMethod) => RedemptionPlan): RedemptionPlan {
+  const channel = hotelChannelOf(brand)
+  if (channel === 'direct') return pick('hotel_direct', 'phone_booking')
+  const plan = pick(channel === 'mixed' ? 'hotel_mixed' : 'hotel_raayonit', 'advance_booking')
+  if (channel === 'mixed' || !mentionsHalfCap(brand.restrictions)) return plan
+  return { ...plan, instructions: Object.fromEntries(REDEMPTION_LANGS.map((l) => [l, `${plan.instructions[l]}\n${HOTEL_CAP[l]}`])) as Record<RedemptionLang, string> }
+}
+
+export function inferRedemption(brand: Pick<RaayonitBrand, 'nameHe' | 'nameEn' | 'category' | 'restrictions' | 'methods'> & Partial<Pick<RaayonitBrand, 'branches' | 'bookingChannel'>>): RedemptionPlan {
   const hay = `${brand.nameHe} ${brand.nameEn}`
   const fine = brand.restrictions.join(' ')
   const pick = (kind: Exclude<RedemptionKind, 'standard'>, method: RedemptionMethod): RedemptionPlan => ({ kind, method, instructions: Object.fromEntries(REDEMPTION_LANGS.map((l) => [l, TEXT[kind][l].join('\n')])) as Record<RedemptionLang, string> })
   if (CINEMA.test(hay)) return pick('cinema', 'in_store')
   if (PHONE_ORDER_BRANDS.test(hay) || /טייק-?אווי ומשלוחים טלפונית בלבד/.test(fine)) return pick('phone_order', 'phone_order')
   if (ONLINE_BRANDS.test(hay) || (brand.branches && isOnlineOnlyBrand({ branches: brand.branches })) || /חנות אינטרנטית|רכישת אונליין|ברכישת אונליין/.test(fine)) return pick('online', 'online')
-  if (brand.category === 'Israel and Global Tourism') return pick('hotel', 'advance_booking')
+  if (brand.category === 'Israel and Global Tourism') return pickHotel(brand, pick)
   if (brand.category === 'Pampering Bundles' && /ספא|spa\b|טיליה|MILA|BEN AMI|ניגון הנפש|המרחב|ARMANNI|CLARINS|אלוויט|מנטרה|IZEN|Rain Drop|Touch|Flamingo|לאונרדו|Leo/i.test(hay)) return pick('spa', 'phone_booking')
   if (brand.category === 'Attractions and Tours') return pick('tour', 'phone_booking')
   const instructions = Object.fromEntries(
@@ -104,7 +143,30 @@ export function inferRedemption(brand: Pick<RaayonitBrand, 'nameHe' | 'nameEn' |
 /** True when the buyer must act before paying: book through Raayonit, book a time, or order by phone. Drives the callout above Buy. */
 export const needsAdvanceNotice = (method: RedemptionMethod): boolean => method === 'advance_booking' || method === 'phone_booking' || method === 'phone_order'
 
+const NUMBER = /\d{2,3}-\d{6,7}|\d+(?:\.\d+)?\s?%/g
+
 /** Wraps phone numbers and percentages in left-to-right isolates, so "03-9223392" and "50%" keep their order inside a Hebrew line. */
 export function isolateNumbers(text: string): string {
-  return text.replace(/\d{2,3}-\d{6,7}|\d+(?:\.\d+)?\s?%/g, (m) => `⁦${m}⁩`)
+  return text.replace(NUMBER, (m) => `\u2066${m}\u2069`)
+}
+
+/**
+ * isolateNumbers plus a word joiner after each hyphen, so a phone number never breaks across two lines ("03-" / "9223392"). The joiner is invisible and
+ * for the native apps, where a Text node cannot be set to no-wrap; the website wraps each number in `<bdi dir="ltr">` instead (splitNumbers).
+ */
+export function isolateNumbersNoBreak(text: string): string {
+  return text.replace(NUMBER, (m) => `\u2066${m.replace(/-/g, '-\u2060')}\u2069`)
+}
+
+/** The text cut into runs: the phone numbers and percentages (`number: true`) and the words around them. */
+export function splitNumbers(text: string): { text: string; number: boolean }[] {
+  const out: { text: string; number: boolean }[] = []
+  let at = 0
+  for (const m of text.matchAll(NUMBER)) {
+    if (m.index! > at) out.push({ text: text.slice(at, m.index), number: false })
+    out.push({ text: m[0], number: true })
+    at = m.index! + m[0].length
+  }
+  if (at < text.length) out.push({ text: text.slice(at), number: false })
+  return out
 }

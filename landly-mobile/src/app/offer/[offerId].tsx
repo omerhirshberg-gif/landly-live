@@ -13,7 +13,7 @@ import { useAuth } from '@shared/firebase/useAuth'
 import { useWishlist } from '@shared/firebase/useWishlist'
 import { formatLongDate, formatPrice } from '@shared/format'
 import { redemptionSteps } from '@shared/offers/redemption'
-import { isolateNumbers } from '@shared/inventory/raayonitRedemption'
+import { isolateNumbersNoBreak } from '@shared/inventory/raayonitRedemption'
 import { useLocalizedContent } from '@shared/i18n/useLocalizedContent'
 import { navigationLinks } from '@shared/maps/navigation'
 import { distinctDescription, offerTextSources } from '@shared/offers/offerText'
@@ -364,7 +364,7 @@ export default function OfferScreen() {
                   </View>
                 )}
 
-                <RedemptionCallout method={offer.redemptionMethod} instructions={instructions.text} contentLang={instructions.lang} />
+                <RedemptionCallout method={offer.redemptionMethod} bookingChannel={offer.bookingChannel} instructions={instructions.text} contentLang={instructions.lang} />
 
                 {machine && <TranslationNotice showingOriginal={showingOriginal} onToggle={toggleOriginal} />}
 
@@ -401,7 +401,7 @@ export default function OfferScreen() {
                       {offer.perkScope === 'multi_chain' && chainBrands.length > 0 ? (
                         <View style={{ gap: 14 }}><BrandStrip entries={chainBrands} /><RedemptionGuide offer={offer} /></View>
                       ) : !!offer.branches?.length ? (
-                        <BranchStrip branches={offer.branches} brand={offer.brandName || offer.businessName || null} />
+                        <BranchStrip branches={offer.branches} brand={offer.brandName || offer.businessName || null} showChannel={offer.bookingChannel === 'mixed'} />
                       ) : (
                         <ParticipatingChains offer={offer} />
                       )}
@@ -425,7 +425,7 @@ export default function OfferScreen() {
                           </View>
                         )}
                         {/* The merchant's own steps are in the content's language; the standard ones in the app's. */}
-                        <ContentText contentLang={instructions.text.trim() ? instructions.lang : null} style={styles.stepText}>{isolateNumbers(step)}</ContentText>
+                        <ContentText contentLang={instructions.text.trim() ? instructions.lang : null} style={styles.stepText}>{isolateNumbersNoBreak(step)}</ContentText>
                       </View>
                     ))
                     })()}

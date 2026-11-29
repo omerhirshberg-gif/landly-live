@@ -391,7 +391,7 @@ export default function OfferDetailPage() {
                   )}
                 </div>
 
-                <RedemptionCallout className="mt-5" method={offer.redemptionMethod} instructions={instructions.text} instructionsLang={instructions.lang} />
+                <RedemptionCallout className="mt-5" method={offer.redemptionMethod} bookingChannel={offer.bookingChannel} instructions={instructions.text} instructionsLang={instructions.lang} />
 
                 {machine && (
                   <TranslationNotice className="mt-3" showingOriginal={showingOriginal} onToggle={toggleOriginal} />
@@ -445,7 +445,7 @@ export default function OfferDetailPage() {
                         {offer.perkScope === 'multi_chain' && chainBrands.length > 0 ? (
                           <div className="space-y-4"><BrandStrip entries={chainBrands} /><RedemptionGuide offer={offer} /></div>
                         ) : !!offer.branches?.length ? (
-                          <BranchStrip branches={offer.branches} brand={offer.brandName || offer.businessName || null} />
+                          <BranchStrip branches={offer.branches} brand={offer.brandName || offer.businessName || null} showChannel={offer.bookingChannel === 'mixed'} />
                         ) : (
                           <ParticipatingChains offer={offer} />
                         )}

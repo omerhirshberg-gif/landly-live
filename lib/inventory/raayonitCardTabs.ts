@@ -11,7 +11,8 @@ export const CARD_TABS: readonly CardTab[] = ['active', 'pending', 'archive', 'h
 export interface TabbableCard { published: boolean; pending?: boolean; archivedReason?: string | null }
 
 export function tabOf(card: TabbableCard): CardTab {
-  if (card.pending) return 'pending'
+  // An archived card is never "pending": a stale pending flag must not list one card under both Added and Removed.
   if (card.archivedReason === ARCHIVED_REASON && !card.published) return 'archive'
+  if (card.pending) return 'pending'
   return card.published ? 'active' : 'hidden'
 }

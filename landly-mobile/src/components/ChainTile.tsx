@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, View, type ImageSourcePropType } from 'react-nat
 import type { OfferDocument } from '@shared/firebase/offers'
 import { raayonitCategoryName } from '@shared/offers/raayonitCategories'
 import { localizedBusinessName } from '@shared/business/businessText'
-import { redemptionBadge, REDEMPTION_BADGE_KEYS } from '@shared/offers/raayonitRegions'
+import { redemptionLabelKey } from '@shared/offers/raayonitRegions'
 import AppText from './AppText'
 import DirectionalIcon from './DirectionalIcon'
 import { useLang } from '../i18n/LangProvider'
@@ -39,7 +39,7 @@ export default memo(function ChainTile({ offer, dismiss }: { offer: OfferDocumen
           {[offer.raayonitCategory ? raayonitCategoryName(offer.raayonitCategory, lang) : null, count === 0 ? t('raayonit_nationwide') : count === 1 ? t('brands_one_branch') : t('raayonit_branch_count').replace('{count}', String(count))].filter(Boolean).join(' · ')}
         </AppText>
         <View style={styles.footRow}>
-          <AppText numberOfLines={1} style={styles.redeem}>{t(REDEMPTION_BADGE_KEYS[redemptionBadge(offer)])}</AppText>
+          <AppText numberOfLines={2} style={styles.redeem}>{t(redemptionLabelKey(offer))}</AppText>
           <View style={styles.details}>
             <AppText numberOfLines={1} style={styles.detailsText}>{t('raayonit_details_link')}</AppText>
             <DirectionalIcon name="chevronEnd" size={14} color={colors.brand} strokeWidth={2} />
@@ -58,7 +58,7 @@ const styles = StyleSheet.create({
   body: { padding: 12, gap: 2 },
   name: { fontSize: 15, lineHeight: 20, fontWeight: '600', color: colors.textStrong },
   count: { fontSize: 12, lineHeight: 16, color: '#64748B' },
-  footRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 8 },
+  footRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 8, marginTop: 8 },
   redeem: { flex: 1, minWidth: 0, fontSize: 12, lineHeight: 16, color: '#475569' },
   details: { flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: 2 },
   detailsText: { fontSize: 12, lineHeight: 16, fontWeight: '700', color: colors.brand },

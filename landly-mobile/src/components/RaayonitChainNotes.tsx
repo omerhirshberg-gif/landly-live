@@ -11,7 +11,8 @@ import { colors } from '../theme'
 export default function RaayonitChainNotes({ offer }: { offer: OfferDocument }) {
   const { t } = useLang()
   if (!isChain(offer)) return null
-  const hotel = offer.raayonitCategory === 'hotels'
+  // A hotel with a known channel says how to book in its own steps: the page-wide "some hotels book only through Raayonit" hint would mislead a direct venue.
+  const hotel = offer.raayonitCategory === 'hotels' && !offer.bookingChannel
   const vary = hasNoBranchTable(offer)
   if (!hotel && !vary) return null
   return (

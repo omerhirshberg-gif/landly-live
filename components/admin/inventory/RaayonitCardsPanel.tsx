@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { formatIsraeliDateTime } from '@/lib/admin/formatDate'
 import { CARD_TABS, type CardTab } from '@/lib/inventory/raayonitCardTabs'
+import type { ChangedGroup, ChangedRow } from '@/lib/inventory/raayonitChangedList'
 import { adminCategoryOf, groupByRaayonitCategory, keepCategory } from '@/lib/inventory/raayonitCardGroups'
 import { isRaayonitCategoryId, raayonitCategoryName } from '@/lib/offers/raayonitCategories'
 import { isolateLtr } from '@/lib/home/superShowcase'
@@ -16,12 +17,15 @@ import StatusBadge from '@/components/admin/StatusBadge'
 import { BUSINESS_CATEGORIES } from '@/lib/categories'
 import { ADMIN_SELECT, PRIMARY_BUTTON, SECONDARY_BUTTON } from '@/components/admin/formStyles'
 
+type PanelTab = CardTab | 'changed'
+const PANEL_TABS: readonly PanelTab[] = [...CARD_TABS, 'changed']
+
 interface Card {
   id: string; title: string; brandName: string; perkScope: 'multi_chain' | 'single_business'; published: boolean; pending: boolean; tab: CardTab
   archivedAt: string | null; rejected: boolean; superseded: boolean; deletable: boolean; category: string; raayonitCategories: string[]; chainsCount: number; originalPrice: number; offerPrice: number
 }
 
-// The generated Raayonit cards in four tabs (active on the site, added and pending review, removed by Raayonit and archived,
+// The generated Raayonit cards in four tabs plus Changed businesses (a log of what the sync found, see ChangedList below) (active on the site, added and pending review, removed by Raayonit and archived,
 // hidden), with the daily sync summary above. Every action says what it does: publish business on site, remove from site
 // (archive), restore to site, delete business permanently (archived cards with no orders or vouchers only).
 export default function RaayonitCardsPanel({ onChanged }: { onChanged: () => void }) {
@@ -31,7 +35,9 @@ export default function RaayonitCardsPanel({ onChanged }: { onChanged: () => voi
   const [busy, setBusy] = useState<'sheet' | 'publish' | null>(null)
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null)
   const [message, setMessage] = useState<{ tone: 'success' | 'error'; text: string } | null>(null)
-  const [tab, setTab] = useState<CardTab>('active')
+  const [tab, setTab] = useState<PanelTab>('active')
+  const [changes, setChanges] = useState<ChangedRow[] | null>(null)
+  const [changedGroup, setChangedGroup] = useState<ChangedGroup | 'all'>('all')
   const [category, setCategory] = useState('all')
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set())
   const [categories, setCategories] = useState<Record<string, string>>({})
@@ -41,6 +47,8 @@ export default function RaayonitCardsPanel({ onChanged }: { onChanged: () => voi
       const res = await adminFetch('/api/admin/raayonit/offers')
       if (!res.ok) throw new Error()
       setCards((await res.json()).offers ?? [])
+      const log = await adminFetch('/api/admin/raayonit/offers?view=changes')
+      setChanges(log.ok ? ((await log.json()).changes ?? []) : [])
     } catch {
       setMessage({ tone: 'error', text: t('rc.loadFailed') })
     }
@@ -195,7 +203,7 @@ export default function RaayonitCardsPanel({ onChanged }: { onChanged: () => voi
     </li>
   )
 
-  const count = (which: CardTab) => cards?.filter((c) => c.tab === which).length ?? 0
+  const count = (which: PanelTab) => (which === 'changed' ? changes?.length : cards?.filter((c) => c.tab === which).length) ?? 0
   const inTab = cards?.filter((c) => c.tab === tab) ?? []
   const shown = cards === null ? null : inTab
   const grouped = groupByRaayonitCategory(inTab, locale)
@@ -208,7 +216,7 @@ export default function RaayonitCardsPanel({ onChanged }: { onChanged: () => voi
     const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
     if (!step) return
     e.preventDefault()
-    const next = CARD_TABS[(i + (dir === 'rtl' ? -step : step) + CARD_TABS.length) % CARD_TABS.length]!
+    const next = PANEL_TABS[(i + (dir === 'rtl' ? -step : step) + PANEL_TABS.length) % PANEL_TABS.length]!
     setTab(next)
     document.getElementById(`rc-tab-${next}`)?.focus()
   }
@@ -237,18 +245,20 @@ export default function RaayonitCardsPanel({ onChanged }: { onChanged: () => voi
       {message && <Alert tone={message.tone === 'success' ? 'success' : undefined} className="mb-4">{message.text}</Alert>}
 
       <div role="tablist" aria-label={t('rc.tabs')} className="-mx-1 mb-3 flex snap-x gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none]">
-        {CARD_TABS.map((id, i) => (
+        {PANEL_TABS.map((id, i) => (
           <button key={id} id={`rc-tab-${id}`} type="button" role="tab" aria-selected={tab === id} aria-controls="rc-panel" tabIndex={tab === id ? 0 : -1}
             onClick={() => { setTab(id); setConfirmDelete(null); setCollapsed(new Set()) }} onKeyDown={(e) => moveTab(e, i)}
             className={`inline-flex min-h-11 shrink-0 snap-start items-center gap-2 whitespace-nowrap rounded-full border px-4 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-adm-accent ${tab === id ? 'border-adm-accent bg-adm-accent/10 text-adm-text' : 'border-adm-line bg-adm-surface text-adm-text-2'}`}>
             {t(`rc.tab.${id}` as 'rc.tab.active')}
-            <bdi dir="ltr" className="tabular-nums text-adm-muted">{cards === null ? '–' : count(id)}</bdi>
+            <bdi dir="ltr" className="tabular-nums text-adm-muted">{cards === null || (id === 'changed' && changes === null) ? '–' : count(id)}</bdi>
           </button>
         ))}
       </div>
 
       <div id="rc-panel" role="tabpanel" aria-labelledby={`rc-tab-${tab}`}>
-        {shown === null ? null : shown.length === 0 ? (
+        {tab === 'changed' ? (
+          <ChangedList rows={changes} group={changedGroup} onGroup={setChangedGroup} />
+        ) : shown === null ? null : shown.length === 0 ? (
           <p className="rounded-2xl border border-dashed border-adm-line px-4 py-6 text-center text-sm text-adm-muted">{t(cards?.length === 0 ? 'rc.empty' : (`rc.empty.${tab}` as 'rc.empty.active'))}</p>
         ) : (
           <>
@@ -293,5 +303,59 @@ export default function RaayonitCardsPanel({ onChanged }: { onChanged: () => voi
       </div>
     </section>
     </>
+  )
+}
+
+const GROUP_TONE = { added: 'emerald', removed: 'slate', updated: 'blue' } as const
+const GROUP_ICON = { added: 'fa-circle-plus', removed: 'fa-box-archive', updated: 'fa-pen' } as const
+
+// Changed businesses: every business the sync found Added, Removed or Updated, newest first, with what changed, who ran the sync and when.
+function ChangedList({ rows, group, onGroup }: { rows: ChangedRow[] | null; group: ChangedGroup | 'all'; onGroup: (g: ChangedGroup | 'all') => void }) {
+  const { t, locale } = useAdminT()
+  if (rows === null) return null
+  const shown = group === 'all' ? rows : rows.filter((r) => r.group === group)
+  // The drift summary is "branches +1, branches -2, phones 3, kosher 1"; each part reads in the admin's language.
+  const part = (p: string) => {
+    const [word, n = ''] = p.trim().split(/\s+/)
+    const count = n.replace(/^[+-]/, '')
+    if (word === 'branches') return t(n.startsWith('-') ? 'rc.changed.branchesMissing' : 'rc.changed.branchesAdded', { n: count })
+    if (word === 'phones') return t('rc.changed.phones', { n: count })
+    if (word === 'kosher') return t('rc.changed.kosher', { n: count })
+    return p
+  }
+  const lines = (r: ChangedRow) => (r.group === 'added' ? [t(r.summary === 'known' ? 'rc.changed.known' : 'rc.changed.review')] : r.kind === 'method_changed' ? [t('rc.changed.method')] : r.group === 'updated' ? r.summary.split(',').filter(Boolean).map(part) : [])
+  return (
+    <div>
+      <div role="group" aria-label={t('rc.changed.filter')} className="mb-3 flex flex-wrap gap-2">
+        {(['all', 'added', 'removed', 'updated'] as const).map((g) => (
+          <button key={g} type="button" aria-pressed={group === g} onClick={() => onGroup(g)}
+            className={`inline-flex min-h-11 items-center rounded-full border px-3.5 text-[13px] font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-adm-accent ${group === g ? 'border-adm-accent bg-adm-accent/10 text-adm-text' : 'border-adm-line bg-adm-surface text-adm-muted'}`}>
+            {g === 'all' ? t('rc.changed.all') : t(`rc.changed.${g}` as 'rc.changed.added')}
+            <bdi dir="ltr" className="ms-1.5 tabular-nums">{g === 'all' ? rows.length : rows.filter((r) => r.group === g).length}</bdi>
+          </button>
+        ))}
+      </div>
+      {shown.length === 0 ? (
+        <p className="rounded-2xl border border-dashed border-adm-line px-4 py-6 text-center text-sm text-adm-muted">{t('rc.empty.changed')}</p>
+      ) : (
+        <ul className="divide-y divide-adm-line overflow-hidden rounded-2xl border border-adm-line bg-adm-surface">
+          {shown.map((r) => (
+            <li key={r.id} className="flex flex-wrap items-start gap-3 px-4 py-3">
+              <div className="min-w-0 flex-1 basis-56">
+                <p dir="auto" className="text-sm font-semibold text-adm-text">{locale === 'he' || !r.nameEn ? r.nameHe : r.nameEn}</p>
+                {lines(r).map((l, i) => <p key={i} dir="auto" className="mt-0.5 text-xs text-adm-muted">{l}</p>)}
+                {r.group === 'updated' && r.details.length > 0 && (
+                  <ul className="mt-1 space-y-0.5 text-xs text-adm-muted">{r.details.map((d, i) => <li key={i}><bdi dir="auto">{d}</bdi></li>)}</ul>
+                )}
+                <p className="mt-1 text-xs text-adm-muted">
+                  {t(r.source === 'manual' ? 'rc.changed.manual' : 'rc.changed.nightly')} · {t(`rc.changed.status.${r.status}` as 'rc.changed.status.pending')} · <bdi dir="ltr" className="tabular-nums">{formatIsraeliDateTime(r.at)}</bdi>
+                </p>
+              </div>
+              <StatusBadge tone={GROUP_TONE[r.group]} icon={GROUP_ICON[r.group]}>{t(`rc.changed.${r.group}` as 'rc.changed.added')}</StatusBadge>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   )
 }

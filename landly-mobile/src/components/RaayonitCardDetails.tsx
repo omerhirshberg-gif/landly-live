@@ -4,7 +4,7 @@ import type { OfferDocument } from '@shared/firebase/offers'
 import { chainsByCategory } from '@shared/offers/discoverTab'
 import { redemptionSteps } from '@shared/offers/redemption'
 import { RAAYONIT_ROW_COUNT } from '@shared/offers/raayonitRows'
-import { isolateNumbers } from '@shared/inventory/raayonitRedemption'
+import { isolateNumbersNoBreak } from '@shared/inventory/raayonitRedemption'
 import AppText from './AppText'
 import RaayonitCategoryRail from './RaayonitCategoryRail'
 import RaayonitCategorySheet from './RaayonitCategorySheet'
@@ -27,7 +27,7 @@ export default function RaayonitCardDetails({ offer, chains }: { offer: OfferDoc
       </View>
       <AppText accessibilityRole="header" style={styles.heading}>{t('offer_how_title')}</AppText>
       <View style={styles.box}>
-        {steps.map((step, i) => <AppText key={i} style={styles.body}>{isolateNumbers(step)}</AppText>)}
+        {steps.map((step, i) => <AppText key={i} style={styles.body}>{isolateNumbersNoBreak(step)}</AppText>)}
       </View>
       {list.length > 0 && (
         <>

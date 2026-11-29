@@ -40,6 +40,7 @@ function toDeal(offer: PublicOffer): OfferDocument {
     redemptionTerms: '',
     redemptionMethod: offer.redemptionMethod ?? 'in_store',
     ...(offer.redemptionModes ? { redemptionModes: offer.redemptionModes } : {}),
+    ...(offer.bookingChannel ? { bookingChannel: offer.bookingChannel } : {}),
     redemptionInstructions: '',
     translations: offer.translations ?? null,
     city: offer.city,

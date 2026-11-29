@@ -90,3 +90,17 @@ export function branchDrift(live: LiveDirectory, existing: readonly ExistingCard
   out.counts.fullSuspensions = out.fullSuspensions.length
   return out
 }
+
+/** One drifted business as a recordable "updated" change: a short summary (also its dedupe key) and the field-level lines, capped. */
+export function driftChange(e: BranchDriftEntry): { summary: string; details: string[] } {
+  const phones = e.changed.filter((c) => c.field === 'phone')
+  const kosher = e.changed.filter((c) => c.field === 'kosher')
+  const parts = [e.added.length ? `branches +${e.added.length}` : '', e.missing.length ? `branches -${e.missing.length}` : '', phones.length ? `phones ${phones.length}` : '', kosher.length ? `kosher ${kosher.length}` : ''].filter(Boolean)
+  const details = [
+    ...e.added.map((b) => `branch added: ${b.address}${b.phone ? ` (${b.phone})` : ''}`),
+    ...e.missing.map((b) => `branch no longer listed: ${b.address}`),
+    ...phones.map((c) => `phone, ${c.address}: ${c.before || '-'} -> ${c.after || '-'}`),
+    ...kosher.map((c) => `kosher, ${c.address}: ${c.before} -> ${c.after}`),
+  ]
+  return { summary: parts.join(', '), details: details.slice(0, 8) }
+}

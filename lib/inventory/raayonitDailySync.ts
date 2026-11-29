@@ -10,8 +10,8 @@ import { parsePrintList, printIdentitySet, printListUrl, printProblem } from './
 import { applyPrintReconcile, planPrintReconcile, readReconCards } from './raayonitPrintReconcile'
 import { sendSyncAlert, type AlertOutcome } from './raayonitSyncAlert'
 import { brandSourceKey } from './raayonitMigration'
-import { branchDrift, type DriftReport } from './raayonitBranchDrift'
-import { methodChanges, methodFingerprint, recordBusinessChanges, snapshotOf, SNAPSHOT_DOC, type MethodSnapshot, type RecordedChange } from './ledger/businessChanges'
+import { branchDrift, driftChange, type DriftReport } from './raayonitBranchDrift'
+import { methodChanges, methodFingerprint, recordBusinessChanges, snapshotOf, SNAPSHOT_DOC, type ChangeSource, type MethodSnapshot, type RecordedChange } from './ledger/businessChanges'
 
 // The daily Raayonit "תו על" sync, shared by the cron route, the admin button and the CLI. It reads the one live directory page,
 // diffs it against the cards we hold, and writes ONLY the difference:
@@ -53,10 +53,12 @@ export interface SyncReport {
   skipped?: 'already-ran' | 'in-progress'
   startedAt: string
   finishedAt: string
-  counts: { rows: number; liveBrands: number; existing: number; added: number; addedKnown: number; pendingReview: number; reactivated: number; archived: number; unchanged: number; changesRecorded?: number }
+  counts: { rows: number; liveBrands: number; existing: number; added: number; addedKnown: number; pendingReview: number; reactivated: number; archived: number; unchanged: number; changesRecorded?: number; updated?: number }
   added: { key: string; nameHe: string; nameEn: string; kind: AddedKind; category: string }[]
   reactivated: { key: string; nameHe: string; kind: AddedKind }[]
   archived: { id: string; nameHe: string }[]
+  /** Businesses whose branches, phones or kosher flags changed since the card was built (new this run only), for the email and the admin tab. */
+  updated?: { key: string; nameHe: string; summary: string; details: string[] }[]
   /** What the print page changed: cards re-categorised, cards hidden because the print page no longer lists them, print rows no card matches. */
   print?: { rows: number; sections: number; updated: number; hidden: number; unlisted: number; hiddenNames: string[]; recategorised: { nameHe: string; from?: string; to: string }[] }
   alert?: AlertOutcome
@@ -77,6 +79,8 @@ export interface DailySyncOptions {
   guarded?: boolean
   /** Apply a change a guard would stop (the admin's explicit confirmation). */
   force?: boolean
+  /** Who started the run, shown in Admin > Changed businesses. Defaults to the nightly run when guarded (the cron), otherwise manual. */
+  source?: ChangeSource
 }
 
 /** The Asia/Jerusalem calendar day and hour of an instant. */
@@ -318,9 +322,16 @@ export async function runDailySync(db: Firestore, options: DailySyncOptions = {}
         return entry ? [{ kind: 'added' as const, key: b.key, nameHe: b.nameHe, nameEn: b.nameEn, after: kinds.get(b.key) ?? 'unknown', payload: { brand: JSON.parse(JSON.stringify(b)), reuseOfferId: reuse.get(b.key) ?? null, known: kinds.get(b.key) === 'known' } }] : []
       }),
       ...diff.removed.map((c) => ({ kind: 'removed' as const, key: c.sourceKey, nameHe: c.brandName, nameEn: c.nameEn ?? '', payload: { offerId: c.id, sourceKey: c.sourceKey } })),
+      ...(drift?.brands ?? []).map((e) => { const c = driftChange(e); return { kind: 'updated' as const, key: `raayonit:${e.key}`, nameHe: e.nameHe, after: c.summary, payload: { details: c.details } } }),
       ...methodChanges(previous ?? null, nextSnapshot).map((m) => ({ kind: 'method_changed' as const, key: m.key, nameHe: m.nameHe, before: m.before, after: m.after })),
     ]
-    report.counts.changesRecorded = await recordBusinessChanges(db, date, recorded)
+    const result = await recordBusinessChanges(db, date, recorded, Timestamp.now(), 'raayonit', options.source ?? (options.guarded ? 'nightly' : 'manual'))
+    report.counts.changesRecorded = result.created
+    // Only what is new this run is reported: names already waiting for review (or identical updates) are not announced again.
+    report.added = report.added.filter((a) => result.fresh.some((f) => f.kind === 'added' && f.key === a.key))
+    report.archived = report.archived.filter((a) => result.fresh.some((f) => f.kind === 'removed' && (f.payload as { offerId?: string } | null)?.offerId === a.id))
+    report.updated = result.fresh.filter((f) => f.kind === 'updated').map((f) => ({ key: f.key, nameHe: f.nameHe, summary: f.after ?? '', details: ((f.payload as { details?: string[] } | null)?.details) ?? [] }))
+    report.counts.updated = report.updated.length
     await snapRef.set({ entries: nextSnapshot, updatedAt: Timestamp.now() })
     return finish(report)
   } catch (err) {
