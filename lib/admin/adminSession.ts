@@ -21,11 +21,15 @@ function forgetLegacyToken(): void {
   } catch {}
 }
 
+/** A session check or sign-out is tiny; anything slower than this is a dead connection. */
+const SESSION_TIMEOUT_MS = 15_000
+const ADMIN_FETCH_TIMEOUT_MS = 330_000
+
 /** Asks the server whether the session cookie is still good (it can't be read from here). */
 export async function checkAdminSession(): Promise<boolean> {
   forgetLegacyToken()
   try {
-    const res = await fetch('/api/admin/session', { cache: 'no-store' })
+    const res = await fetch('/api/admin/session', { cache: 'no-store', signal: AbortSignal.timeout(SESSION_TIMEOUT_MS) })
     signedIn = res.ok
   } catch {
     signedIn = false
@@ -37,7 +41,7 @@ export async function checkAdminSession(): Promise<boolean> {
 export async function logoutAdmin(): Promise<void> {
   signedIn = false
   forgetLegacyToken()
-  await fetch('/api/admin/session', { method: 'DELETE' }).catch(() => {})
+  await fetch('/api/admin/session', { method: 'DELETE', signal: AbortSignal.timeout(SESSION_TIMEOUT_MS) }).catch(() => {})
 }
 
 /** After a 401 (expired, tampered, or missing session): back to login. A hard navigation, so this works from any call site. */
@@ -49,7 +53,8 @@ export function sendToLogin(): void {
 // Shared by every admin page: the session cookie goes along on its own; a
 // 401 sends the user back to login.
 export async function adminFetch(url: string, init: RequestInit = {}): Promise<Response> {
-  const res = await fetch(url, { credentials: 'same-origin', ...init })
+  // A hung connection ends instead of spinning forever; the ceiling sits above the longest admin job (maxDuration 300 s).
+  const res = await fetch(url, { credentials: 'same-origin', signal: AbortSignal.timeout(ADMIN_FETCH_TIMEOUT_MS), ...init })
   if (res.status === 401) sendToLogin()
   return res
 }

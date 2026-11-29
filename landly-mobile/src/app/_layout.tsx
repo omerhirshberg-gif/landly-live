@@ -23,7 +23,9 @@ import { AvatarPeekProvider } from '../components/AvatarViewer'
 import DevEnvironmentBadge from '../components/DevEnvironmentBadge'
 import { EntranceProvider } from '../components/Entrance'
 import SplashScreen, { type Handoff } from '../components/SplashScreen'
+import FatalErrorGate from '../components/FatalErrorGate'
 import RouteErrorBoundary from '../components/RouteErrorBoundary'
+import { type GlobalErrorUtils, installGlobalErrorHandler } from '../lib/fatalError'
 import { LangProvider, useLang } from '../i18n/LangProvider'
 import { API_BASE_URL } from '../lib/env'
 import { clearPendingDeepLink, pendingDeepLink } from '../lib/deepLinks'
@@ -36,6 +38,10 @@ import { colors } from '../theme'
 // language: the root view below sets `direction`, which Yoga applies to the
 // whole tree — rows, start/end margins and the tab bar flip together.
 I18nManager.allowRTL(false)
+
+// A fatal JavaScript error outside React's render is kept and answered with the retry card (FatalErrorGate), not handed to the native
+// fatal handler that expo-updates' ErrorRecovery turns into a SIGABRT. Installed before anything else below runs.
+installGlobalErrorHandler((globalThis as { ErrorUtils?: GlobalErrorUtils }).ErrorUtils)
 
 // Dev-only notice from expo-router's own Linking.createURL('') call, which can't be
 // given a scheme: app.config.js registers the Google sign-in reversed client IDs next to
@@ -74,6 +80,7 @@ export default function RootLayout() {
     <GestureHandlerRootView style={styles.root}>
       <SafeAreaProvider>
         <LangProvider>
+          <FatalErrorGate>
           <AuthProvider>
             {/* The website's wishlist, live from the member's user document, so a
                 perk saved on either side shows up on the other */}
@@ -94,6 +101,7 @@ export default function RootLayout() {
              </VouchersProvider>
             </WishlistProvider>
           </AuthProvider>
+          </FatalErrorGate>
         </LangProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>

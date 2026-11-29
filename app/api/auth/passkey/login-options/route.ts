@@ -9,7 +9,7 @@ import { isPasskeyRateLimited } from '@/lib/auth/passkeyRateLimit'
 // browser offers whichever GoLandly passkeys the device holds (discoverable
 // credentials), and nothing here reveals whether an email has an account.
 export async function POST(request: Request) {
-  if (isPasskeyRateLimited('options', request)) return NextResponse.json({ error: 'rate_limited' }, { status: 429 })
+  if (await isPasskeyRateLimited('options', request)) return NextResponse.json({ error: 'rate_limited' }, { status: 429 })
   const config = webAuthnConfig()
   if (!config) return NextResponse.json({ error: 'passkeys_unavailable' }, { status: 503 })
 

@@ -194,7 +194,7 @@ export default function VoucherPage() {
                 <div className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm sm:p-6">
                   {/* A multi-chain pass is redeemed the same way at every chain: its one guide replaces the generic steps. */}
                   {hasGuide ? <><div className="mb-3"><RedemptionBadge method={voucher.redemptionMethod} /></div><RedemptionGuide offer={voucher} /></> : <HowToRedeem method={voucher.redemptionMethod} instructions={instructions.text} instructionsLang={instructions.lang} variant="inline" codeOnly={codeOnly} />}
-                  {voucher.status === 'active' && !expired && <BusinessPageNotice offerId={voucher.offerId} multiChain={multiChain} className="mt-5" />}
+                  {voucher.status === 'active' && !expired && <BusinessPageNotice offerId={voucher.offerId} voucherId={voucher.id} multiChain={multiChain} className="mt-5" />}
                   {voucher.redemptionTerms && (
                     <div className="mt-5 border-t border-slate-100 pt-5">
                       <VoucherTerms voucher={voucher} terms={content.text('redemptionTerms')} hideExpiry />
@@ -205,7 +205,7 @@ export default function VoucherPage() {
                   <ContactActions stack className="mt-5" websiteUrl={voucher.websiteUrl} phone={voucher.contactPhone} />
                   {!place && locationNoticeKind(voucher) !== null && <PerkReachLine offer={voucher} className="mt-3.5 text-sm text-muted" />}
                   {!place && (locationNoticeKind(voucher) === 'stores' || locationNoticeKind(voucher) === 'chains') && (
-                    <div className="mt-3">{brands.length > 0 ? <BrandStrip entries={brands} compact /> : <ParticipatingChains offer={voucher} guide={false} />}</div>
+                    <div className="mt-3">{brands.length > 0 ? <BrandStrip entries={brands} compact voucherId={voucher.id} /> : <ParticipatingChains offer={voucher} guide={false} />}</div>
                   )}
                   {place && (
                     <p className="mt-3.5 flex items-start gap-1.5 text-sm text-muted">

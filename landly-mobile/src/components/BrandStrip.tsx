@@ -1,17 +1,25 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import {FlatList, Image, Pressable, StyleSheet, TextInput, View, type ImageSourcePropType } from 'react-native'
-import { useRouter } from 'expo-router'
+import { FlatList, Image, Pressable, StyleSheet, TextInput, useWindowDimensions, View, type ImageSourcePropType } from 'react-native'
+import { useFocusEffect, useRouter } from 'expo-router'
 import { parseBusinessTranslations, localizedBusinessName } from '@shared/business/businessText'
 import type { BrandIndexEntry } from '@shared/offers/branches'
+import { brandCategories, brandCategoryMap, filterBrands, validBrandCategory, type BrandCategory } from '@shared/offers/brandCategoryFilter'
+import { raayonitCategoryShortName, type RaayonitCategoryId } from '@shared/offers/raayonitCategories'
 import { sortBrandsByReach } from '@shared/offers/resolveChainBrand'
+import { useOffers } from '@shared/offers/useOffers'
 import AppText from './AppText'
 import DirectionalIcon from './DirectionalIcon'
 import LineIcon from './LineIcon'
+import CategoryPillRail from './CategoryPillRail'
+import SheetBoundary from './SheetBoundary'
 import SwipeSheet, { SheetFlatList } from './SwipeSheet'
 import { useLang } from '../i18n/LangProvider'
 import { secureImageUrl } from '../lib/imageSource'
 import { bundledBrandImage } from '../lib/raayonitBrandImages'
+import { clearBrandSheetTicket, peekBrandSheetTicket, rememberBrandSheetTicket } from '../lib/brandSheetMemory'
 import { openAfterSheet } from '../lib/openAfterSheet'
+import { sheetHeightFor } from '../lib/sheetHeight'
+import useRailStart from '../lib/useRailStart'
 import { webOnly } from '../lib/webStyles'
 import { colors } from '../theme'
 
@@ -23,10 +31,19 @@ const RAIL_ITEM = 146 // tile 136 + gap 10, so every offset is known without mea
 // The brands a multi-chain pass works at, as a row of logo tiles: each shows its logo on a white stage, its name and how many
 // branches honour the voucher, and opens that brand's own offer. A search narrows the row and "View all" lists every brand in
 // a sheet. Each tile opens that chain's own page. Web: components/offers/BrandStrip.tsx.
-export default function BrandStrip({ entries }: { entries: BrandIndexEntry[] }) {
+export default function BrandStrip({ entries, voucherId }: { entries: BrandIndexEntry[]; /** The pass the strip sits on: the "Search brands" sheet's pill and search are remembered across a trip into a brand's screen. */ voucherId?: string }) {
   const { t, lang, isRtl } = useLang()
   const [query, setQuery] = useState('')
   const [all, setAll] = useState(false)
+  const [restored, setRestored] = useState<{ categoryId: string; query: string; n: number } | null>(null)
+  const { offers } = useOffers()
+  const categoryOf = useMemo(() => brandCategoryMap(offers), [offers])
+  // Back from a brand's screen reopens the sheet the member left, with its pill and search.
+  useFocusEffect(useCallback(() => {
+    if (!voucherId) return
+    const ticket = peekBrandSheetTicket(voucherId)
+    if (ticket) { setRestored((r) => ({ categoryId: ticket.categoryId, query: ticket.query, n: (r?.n ?? 0) + 1 })); setAll(true) }
+  }, [voucherId]))
   const named = useMemo(() => sortBrandsByReach(entries).map((e) => ({ ...e, label: localizedBusinessName({ businessName: e.name, businessTranslations: parseBusinessTranslations(e.nameTranslations) }, lang).text })), [entries, lang])
   const q = query.trim().toLowerCase()
   const shown = q ? named.filter((e) => e.label.toLowerCase().includes(q) || e.name.includes(query.trim())) : named
@@ -69,7 +86,7 @@ export default function BrandStrip({ entries }: { entries: BrandIndexEntry[] }) 
         <AppText style={styles.viewAllText}>{t('brands_show_all_cta').replace('{count}', `\u2066${count}\u2069`)}</AppText>
         <DirectionalIcon name="chevronEnd" size={16} color={colors.brand} strokeWidth={2.2} />
       </Pressable>
-      <AllBrands visible={all} onClose={() => setAll(false)} entries={named} />
+      <AllBrands key={restored?.n ?? 0} visible={all && (!restored || offers != null)} onClose={() => setAll(false)} entries={named} categoryOf={categoryOf} voucherId={voucherId} initialCategory={restored?.categoryId} initialQuery={restored?.query} />
     </View>
   )
 }
@@ -113,19 +130,30 @@ function Tile({ entry, label }: { entry: BrandIndexEntry; label: string }) {
   )
 }
 
-function AllBrands({ visible, onClose, entries }: { visible: boolean; onClose: () => void; entries: (BrandIndexEntry & { label: string })[] }) {
-  const { t, isRtl } = useLang()
+function AllBrands({ visible, onClose: onDismiss, entries, categoryOf, voucherId, initialCategory = 'all', initialQuery = '' }: { visible: boolean; onClose: () => void; entries: (BrandIndexEntry & { label: string })[]; categoryOf: ReadonlyMap<string, readonly RaayonitCategoryId[]>; voucherId?: string; initialCategory?: string; initialQuery?: string }) {
+  const { t, lang, isRtl } = useLang()
   const router = useRouter()
-  const [query, setQuery] = useState('')
-  const q = query.trim().toLowerCase()
-  const rows = q ? entries.filter((e) => e.label.toLowerCase().includes(q) || e.name.includes(query.trim())) : entries
+  // A fixed height: the sheet never shrinks or grows with 90, 1 or 0 brands, so the search and pills stay put.
+  const { height: windowHeight } = useWindowDimensions()
+  const [query, setQuery] = useState(initialQuery)
+  const categories = useMemo(() => brandCategories(entries, categoryOf), [entries, categoryOf])
+  const [chosen, setCategory] = useState<BrandCategory>(() => validBrandCategory(initialCategory, categories))
+  // A category whose brands have gone (the offers reloaded) falls back to every brand.
+  const category = validBrandCategory(chosen, categories)
+  const rows = useMemo(() => filterBrands(entries, category, query, categoryOf), [entries, category, query, categoryOf])
+  const pillIds = useMemo(() => ['all', ...categories] as const, [categories])
+  const pillLabel = useCallback((id: string) => (id === 'all' ? t('raayonit_filter_all') : raayonitCategoryShortName(id as RaayonitCategoryId, lang)), [t, lang])
+  // Closing by hand (X, scrim, swipe) drops the remembered pill and search; only following a brand to its screen keeps them.
+  const onClose = () => { clearBrandSheetTicket(); onDismiss() }
   return (
-    <SwipeSheet visible={visible} onClose={onClose} scrimLabel={t('avatar_cancel')} style={styles.sheet}>
+    <SwipeSheet visible={visible} onClose={onClose} scrimLabel={t('avatar_cancel')} style={[styles.sheet, { height: sheetHeightFor(windowHeight) }]}>
+      <SheetBoundary onError={onClose}>
       <View style={styles.handle} />
       <View style={[styles.search, styles.sheetSearch]}>
         <LineIcon name="search" size={16} color={colors.textFaint} strokeWidth={2} />
         <TextInput value={query} onChangeText={setQuery} placeholder={t('brands_search')} placeholderTextColor={colors.textFaint} style={[styles.input, { textAlign: isRtl ? 'right' : 'left' }]} accessibilityLabel={t('brands_search')} />
       </View>
+      {categories.length > 1 && <CategoryPillRail ids={pillIds} active={category} onSelect={(id) => setCategory(id as BrandCategory)} labelOf={pillLabel} />}
       <SheetFlatList
         showsVerticalScrollIndicator={false}
         showsHorizontalScrollIndicator={false}
@@ -137,15 +165,19 @@ function AllBrands({ visible, onClose, entries }: { visible: boolean; onClose: (
         columnWrapperStyle={styles.gridRow}
         contentContainerStyle={styles.grid}
         keyboardShouldPersistTaps="handled"
+        initialNumToRender={8}
+        maxToRenderPerBatch={8}
+        windowSize={5}
         ListEmptyComponent={<AppText style={styles.empty}>{t('brands_no_results')}</AppText>}
         renderItem={({ item }) => (
-          <Pressable accessibilityRole="link" accessibilityLabel={item.label} onPress={() => openAfterSheet(onClose, () => router.push({ pathname: '/offer/[offerId]', params: { offerId: item.offerId } }))} style={({ pressed }) => [styles.gridCell, pressed && styles.pressed]}>
+          <Pressable accessibilityRole="link" accessibilityLabel={item.label} onPress={() => openAfterSheet(onClose, () => { if (voucherId) rememberBrandSheetTicket(voucherId, category, query); router.push({ pathname: '/offer/[offerId]', params: { offerId: item.offerId } }) })} style={({ pressed }) => [styles.gridCell, pressed && styles.pressed]}>
             <View style={styles.gridStage}><Logo entry={item} backdrop /></View>
             <AppText autoDir numberOfLines={1} style={styles.name}>{item.label}</AppText>
             {item.branchCount > 0 && <AppText style={styles.count}>{countLabel(t as never, item.branchCount)}</AppText>}
           </Pressable>
         )}
       />
+      </SheetBoundary>
     </SwipeSheet>
   )
 }
@@ -175,9 +207,9 @@ const styles = StyleSheet.create({
   gridRow: { gap: 12 },
   gridCell: { flex: 1, maxWidth: '48.5%', gap: 4 },
   gridStage: { height: 92, borderRadius: 16, borderCurve: 'continuous', borderWidth: 1, borderColor: '#E2E8F0', backgroundColor: '#FFFFFF', overflow: 'hidden' },
-  sheet: { backgroundColor: colors.surfaceContainer, borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingTop: 8, maxHeight: '82%', ...webOnly({ width: '100%', maxWidth: 560, alignSelf: 'center' }) },
+  sheet: { backgroundColor: colors.surfaceContainer, borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingTop: 8, ...webOnly({ width: '100%', maxWidth: 560, alignSelf: 'center' }) },
   handle: { alignSelf: 'center', width: 32, height: 4, borderRadius: 2, backgroundColor: colors.textFaint, marginBottom: 12 },
-  list: { flexGrow: 0 },
+  list: { flex: 1, minHeight: 0 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, paddingHorizontal: 16, ...webOnly({ cursor: 'pointer' }) },
   rowStage: { width: 72, height: 48, borderRadius: 10, borderWidth: 1, borderColor: '#E2E8F0', backgroundColor: '#FFFFFF', overflow: 'hidden' },
   rowCopy: { flex: 1, gap: 2 },

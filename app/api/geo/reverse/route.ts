@@ -45,7 +45,7 @@ export async function GET(request: Request) {
   }
 
   if (!isMapsConfigured()) return NextResponse.json({ city: null }, { headers })
-  if (isRateLimited(request)) return NextResponse.json({ error: 'Too many requests.' }, { status: 429, headers })
+  if (await isRateLimited(request)) return NextResponse.json({ error: 'Too many requests.' }, { status: 429, headers })
   try {
     const city = await reverseGeocodeCity(point, lang)
     await cacheRef.set({ city, expiresAt: Timestamp.fromMillis(Date.now() + CACHE_DAYS * 86_400_000) }).catch(() => {})

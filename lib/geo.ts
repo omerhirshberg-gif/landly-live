@@ -224,6 +224,8 @@ export function deriveAreas(items: readonly { geo?: Coordinates | null; city?: L
   })).sort((a, b) => b.count - a.count || a.key.localeCompare(b.key))
 }
 
+const REVERSE_GEOCODE_TIMEOUT_MS = 8000
+
 /**
  * The city at a point, in the reader's language, through our cached
  * Geocoding proxy (app/api/geo/reverse). `apiBase` is '' on the website and
@@ -232,13 +234,18 @@ export function deriveAreas(items: readonly { geo?: Coordinates | null; city?: L
  */
 export async function reverseGeocode(coords: Coordinates, lang: Lang, apiBase = ''): Promise<string | null> {
   const { lat, lng } = roundCoordinates(coords)
+  // An AbortController, not AbortSignal.timeout: this file also runs in the Expo app, whose JS engine may not have the latter.
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), REVERSE_GEOCODE_TIMEOUT_MS)
   try {
-    const res = await fetch(`${apiBase}/api/geo/reverse?lat=${lat}&lng=${lng}&lang=${lang}`, { headers: { Accept: 'application/json' } })
+    const res = await fetch(`${apiBase}/api/geo/reverse?lat=${lat}&lng=${lng}&lang=${lang}`, { headers: { Accept: 'application/json' }, signal: controller.signal })
     if (!res.ok) return null
     const data = (await res.json()) as { city?: unknown }
     return typeof data.city === 'string' && data.city ? data.city : null
   } catch {
     return null
+  } finally {
+    clearTimeout(timer)
   }
 }
 

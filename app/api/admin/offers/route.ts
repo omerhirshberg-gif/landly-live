@@ -12,6 +12,7 @@ import { imageUrlProblem, normalizeImageUrl } from '@/lib/offers/imageUrl'
 import { parseOfferRedemption } from '@/lib/offers/redemption'
 import { getAdminDb } from '@/lib/firebase/admin'
 import { parseFulfillmentType } from '@/lib/inventory/types'
+import { claimedCountsOf } from '@/lib/offers/claimShards'
 import { poolPriceProblem, readSharedPoolTerms } from '@/lib/inventory/poolAdmin'
 import { offerPlaceFields } from '@/lib/geo'
 import { parsePerkScopeFields } from '@/lib/offers/perkScope'
@@ -70,12 +71,14 @@ export async function GET(request: Request) {
   const fetched = await query.limit(page.limit + 1).get()
   const hasMore = fetched.docs.length > page.limit
   const snap = { docs: fetched.docs.slice(0, page.limit) }
+  // Unlimited offers count claims in shards (lib/offers/claimShards.ts); add them to the shown total.
+  const claimed = await claimedCountsOf(getAdminDb(), snap.docs.map((doc) => ({ id: doc.id, totalQuantity: typeof doc.data().totalQuantity === 'number' ? doc.data().totalQuantity : null, claimedCount: doc.data().claimedCount })))
   const offers = snap.docs
     .map((doc) => {
       const data = doc.data()
       const expiryDate = data.expiryDate instanceof Timestamp ? data.expiryDate.toDate() : null
       const totalQuantity = typeof data.totalQuantity === 'number' ? data.totalQuantity : null
-      const claimedCount = Number(data.claimedCount) || 0
+      const claimedCount = claimed.get(doc.id) ?? (Number(data.claimedCount) || 0)
       return {
         id: doc.id,
         title: data.title ?? '',

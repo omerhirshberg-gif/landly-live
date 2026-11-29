@@ -754,9 +754,9 @@ html:has(.admin-scale.adm-light),html:has(.admin-scale.adm-light) body{backgroun
 .marquee-card img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;user-select:none;-webkit-user-drag:none}
 @keyframes marquee-up{from{transform:translate3d(0,0,0)}to{transform:translate3d(0,-50%,0)}}
 @keyframes marquee-down{from{transform:translate3d(0,-50%,0)}to{transform:translate3d(0,0,0)}}
-.logo-rail{overflow:hidden;direction:ltr;-webkit-mask-image:linear-gradient(to right,transparent,#000 5%,#000 95%,transparent);mask-image:linear-gradient(to right,transparent,#000 5%,#000 95%,transparent)}
-.logo-rail-track{display:flex;width:max-content;will-change:transform;animation:logo-rail 70s linear infinite}
-.logo-rail:hover .logo-rail-track,.logo-rail:focus-within .logo-rail-track{animation-play-state:paused}
+.logo-rail{overflow:hidden;isolation:isolate;contain:paint;-webkit-transform:translateZ(0);transform:translateZ(0);direction:ltr;-webkit-mask-image:linear-gradient(to right,transparent,#000 5%,#000 95%,transparent);mask-image:linear-gradient(to right,transparent,#000 5%,#000 95%,transparent)}
+.logo-rail-track{display:flex;width:max-content;animation:logo-rail 70s linear infinite}
+.logo-rail:hover .logo-rail-track,.logo-rail:focus-within .logo-rail-track,.logo-rail.is-offscreen .logo-rail-track{animation-play-state:paused}
 .logo-rail-copy{display:flex;gap:.625rem;padding-inline-end:.625rem;margin:0;padding-block:0;padding-inline-start:0;list-style:none}
 @keyframes logo-rail{from{transform:translate3d(0,0,0)}to{transform:translate3d(-50%,0,0)}}
 @media (prefers-reduced-motion:reduce){.logo-rail{overflow-x:auto;-webkit-mask-image:none;mask-image:none}.logo-rail-track{animation:none}.logo-rail-copy[aria-hidden="true"]{display:none}}

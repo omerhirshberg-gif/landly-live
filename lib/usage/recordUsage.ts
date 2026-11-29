@@ -2,7 +2,7 @@ import 'server-only'
 import { after } from 'next/server'
 import { FieldValue } from 'firebase-admin/firestore'
 import { getAdminDb, getAdminProjectId } from '@/lib/firebase/admin'
-import { dayKeyOf, monthKeyOf, USAGE_COLLECTION, type UsageMetric } from './usageTypes'
+import { dayKeyOf, monthKeyOf, USAGE_COLLECTION, USAGE_SHARDS, usageShardId, type UsageMetric } from './usageTypes'
 
 // Adds to this month's API usage counters (lib/usage/usageTypes.ts), called
 // right after a metered call succeeds: Cloud Translation, Google Maps,
@@ -10,8 +10,9 @@ import { dayKeyOf, monthKeyOf, USAGE_COLLECTION, type UsageMetric } from './usag
 // to await, the write runs in after() once the response is out (or detached
 // outside a request, e.g. a unit test), and any failure -- no credentials,
 // Firestore down, a slow write -- is one log line and nothing else. One
-// merge write per event, no read: FieldValue.increment creates the month
-// on its first event.
+// merge write per event, no read: FieldValue.increment creates the shard
+// on its first event. The month is USAGE_SHARDS documents (apiUsageStats/{YYYY-MM}_{0..9}), one picked at random per event,
+// so a burst of sends spreads its writes instead of queuing on one document; loadUsageReport adds them back together.
 
 const WRITE_TIMEOUT_MS = 3000
 
@@ -48,10 +49,10 @@ export function usageWrite(entries: UsageEntries, now: Date, projectId: string):
   }
 }
 
-async function writeUsage(entries: UsageEntries, now: Date): Promise<void> {
+async function writeUsage(entries: UsageEntries, now: Date, shard = Math.floor(Math.random() * USAGE_SHARDS)): Promise<void> {
   let timer: ReturnType<typeof setTimeout> | undefined
   try {
-    const ref = getAdminDb().collection(USAGE_COLLECTION).doc(monthKeyOf(now))
+    const ref = getAdminDb().collection(USAGE_COLLECTION).doc(usageShardId(monthKeyOf(now), shard))
     const write = ref.set(usageWrite(entries, now, getAdminProjectId()), { merge: true })
     const timeout = new Promise<never>((_, reject) => {
       timer = setTimeout(() => reject(new Error(`timed out after ${WRITE_TIMEOUT_MS}ms`)), WRITE_TIMEOUT_MS)

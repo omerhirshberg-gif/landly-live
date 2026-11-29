@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { requireAdminAuth } from '@/lib/admin/adminAuth'
+import { FieldPath, type Firestore } from 'firebase-admin/firestore'
 import { getAdminAuth, getAdminDb } from '@/lib/firebase/admin'
 import { CUSTOMER_TYPES, LEGACY_CUSTOMER_TYPES } from '@/lib/customerTypes'
 
@@ -15,14 +16,18 @@ import { USER_FIELDS, countPasses, toAdminUserRow, type AdminUserRow, type AuthF
 //  - users are read with a field `select`, capped at MAX_USERS; past the
 //    cap the per-type totals come from count() aggregations instead, so
 //    the breakdown stays exact.
-//  - active passes are ONE query (vouchers where status == 'active',
-//    userId only), tallied here, not a query per member.
+//  - active passes are tallied from ONE filtered scan (vouchers where
+//    status == 'active', userId only), read in pages by document id up to
+//    MAX_PASS_DOCS, not a query per member and never unbounded; past the
+//    ceiling the tallies are a lower bound and the payload says so.
 //  - only single-field filters, so no composite index is needed.
 //  - the result is cached in this server instance for CACHE_MS; the page's
 //    Refresh asks for ?fresh=1 to skip it.
 // Auth lookups are free (getUsers, 100 uids a call).
 
 const MAX_USERS = 5000
+const PASS_PAGE = 5000
+const MAX_PASS_DOCS = 50_000
 const CACHE_MS = 5 * 60 * 1000
 const AUTH_BATCH = 100
 
@@ -33,6 +38,8 @@ interface UsersPayload {
   /** Members per type ('' = not set), exact even when `truncated`. */
   typeCounts: Record<string, number>
   truncated: boolean
+  /** The active-pass tallies stopped at MAX_PASS_DOCS: per-member counts are a lower bound. */
+  passesTruncated?: boolean
   generatedAt: string
 }
 
@@ -56,16 +63,33 @@ export async function GET(request: Request) {
   }
 }
 
+/** The owner of every active voucher, in pages by document id, at most MAX_PASS_DOCS of them. */
+async function readActivePassOwners(db: Firestore): Promise<{ userIds: unknown[]; truncated: boolean }> {
+  const userIds: unknown[] = []
+  let cursor: FirebaseFirestore.QueryDocumentSnapshot | null = null
+  for (;;) {
+    const room = MAX_PASS_DOCS - userIds.length
+    if (room <= 0) return { userIds, truncated: true }
+    const size = Math.min(PASS_PAGE, room)
+    let query = db.collection('vouchers').where('status', '==', 'active').select('userId').orderBy(FieldPath.documentId()).limit(size)
+    if (cursor) query = query.startAfter(cursor)
+    const snap = await query.get()
+    for (const doc of snap.docs) userIds.push(doc.get('userId'))
+    if (snap.size < size) return { userIds, truncated: false }
+    cursor = snap.docs[snap.docs.length - 1]!
+  }
+}
+
 async function loadUsers(): Promise<UsersPayload> {
   const db = getAdminDb()
   const users = db.collection('users')
-  const [usersSnap, passesSnap] = await Promise.all([
+  const [usersSnap, passScan] = await Promise.all([
     users.select(...USER_FIELDS).limit(MAX_USERS + 1).get(),
-    db.collection('vouchers').where('status', '==', 'active').select('userId').get(),
+    readActivePassOwners(db),
   ])
   const truncated = usersSnap.size > MAX_USERS
   const docs = usersSnap.docs.slice(0, MAX_USERS)
-  const passes = countPasses(passesSnap.docs.map((doc) => doc.get('userId')))
+  const passes = countPasses(passScan.userIds)
 
   const authByUid = new Map<string, AuthFields>()
   const auth = getAdminAuth()
@@ -99,5 +123,5 @@ async function loadUsers(): Promise<UsersPayload> {
     for (const row of rows) typeCounts[row.customerType] = (typeCounts[row.customerType] ?? 0) + 1
   }
 
-  return { users: rows, total, typeCounts, truncated, generatedAt: new Date().toISOString() }
+  return { users: rows, total, typeCounts, truncated, ...(passScan.truncated ? { passesTruncated: true } : {}), generatedAt: new Date().toISOString() }
 }
