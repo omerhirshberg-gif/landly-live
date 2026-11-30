@@ -51,3 +51,16 @@ export function removeBranches(current: readonly StoredBranch[], addresses: read
   const gone = new Set(addresses.map((a) => branchKey({ address: a })))
   return current.filter((b) => !gone.has(keyOf(b)))
 }
+
+/** What approving a branch removal does to a card: every branch as a label, split into the ones that leave and the ones that stay. */
+export interface BranchDiff { current: number; removed: string[]; remaining: string[] }
+
+export function branchDiffOf(current: readonly StoredBranch[], addresses: readonly string[]): BranchDiff {
+  const gone = new Set(addresses.map((a) => branchKey({ address: a })))
+  const label = (b: StoredBranch) => branchLabel({ name: str(b.name), address: str(b.address), phone: str(b.phone), city: str(b.city) }) || str(b.address)
+  const removed = current.filter((b) => gone.has(keyOf(b))).map(label)
+  // A listed address the card no longer has still shows as leaving, so the list never hides what Raayonit reported.
+  const matched = new Set(current.filter((b) => gone.has(keyOf(b))).map(keyOf))
+  for (const a of addresses) if (!matched.has(branchKey({ address: a })) && a.trim()) removed.push(a.trim())
+  return { current: current.length, removed, remaining: current.filter((b) => !gone.has(keyOf(b))).map(label) }
+}

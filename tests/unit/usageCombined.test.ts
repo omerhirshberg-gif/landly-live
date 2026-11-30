@@ -25,6 +25,7 @@ const source = (projectId: string, c: UsageCounters, extra: Partial<UsageSource>
   months: ['2026-11'],
   counters: c,
   lifetime: { sms: 0, whatsapp: 0 },
+  lifetimeBefore: { sms: 0, whatsapp: 0 },
   quota: {},
   tranzila: { configured: false, transactions: 0, volumeIls: 0, unavailable: false },
   subscriptions: [{ id: 'vercelPro', label: 'Vercel Pro', amount: 20, currency: 'USD', active: true }],

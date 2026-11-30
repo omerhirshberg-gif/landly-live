@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { formatIsraeliDateTime } from '@/lib/admin/formatDate'
 import { DIRECTORY_FILTERS, WORKFLOW_TABS, workflowOf, type CardTab, type DirectoryFilter, type WorkflowTab } from '@/lib/inventory/raayonitCardTabs'
-import { filterOfState, isDecisionState, REVIEW_FILTERS, type ChangedRow, type ReviewFilter } from '@/lib/inventory/raayonitChangedList'
+import { filterOfState, isDecisionState, REVIEW_FILTERS, rowErrorKey, type ChangedRow, type ReviewFilter } from '@/lib/inventory/raayonitChangedList'
+import type { RowError } from '@/components/admin/inventory/ChangedCard'
 import { Check, CheckCheck, Info } from 'lucide-react'
 import { adminCategoryOf, groupByRaayonitCategory, keepCategory } from '@/lib/inventory/raayonitCardGroups'
 import { isRaayonitCategoryId, raayonitCategoryName } from '@/lib/offers/raayonitCategories'
@@ -44,6 +45,9 @@ export default function RaayonitCardsPanel({ onChanged }: { onChanged: () => voi
   const [changes, setChanges] = useState<ChangedRow[] | null>(null)
   const [reviewFilter, setReviewFilter] = useState<ReviewFilter>('all')
   const [undo, setUndo] = useState<{ ids: string[]; text: string } | null>(null)
+  // A failed action on one change shows inside that change's card, under the button that was clicked (not in the banner at the top).
+  const [rowErrors, setRowErrors] = useState<Record<string, RowError>>({})
+  const clearRowError = (id: string) => setRowErrors((all) => { const next = { ...all }; delete next[id]; return next })
   const panelRef = useRef<HTMLDivElement>(null)
   const firstPaint = useRef(true)
   // A tab or filter changed what is shown below: bring it into view (not on the first paint).
@@ -136,19 +140,24 @@ export default function RaayonitCardsPanel({ onChanged }: { onChanged: () => voi
   const remove = (id: string) => act({ action: 'delete', ids: [id] }, (d) => ((d.deleted ?? 0) > 0 ? t('rc.deleted', { n: d.deleted }) : t('rc.deleteRefused')))
 
   // Marks "already applied" changes reviewed (one, or the whole visible list) and offers an undo.
-  const markReviewed = async (ids: string[]) => {
+  // `rowId`: clicked on one card, so a failure shows on that card; without it (Clear all) it shows in the banner.
+  const markReviewed = async (ids: string[], rowId?: string) => {
     setBusy('publish')
     setMessage(null)
     setUndo(null)
+    if (rowId) clearRowError(rowId)
+    let status: number | null = null
     try {
       const res = await adminFetch('/api/admin/inventory/changes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'review', ids }) })
+      status = res.status
       const data = await res.json().catch(() => ({}))
       if (!res.ok) throw new Error(data.error)
       if (data.changed > 0) setUndo({ ids: data.ids ?? [], text: t('rc.rv.cleared', { n: data.changed }) })
       if (data.mirror?.ok === false) setMessage({ tone: 'warning', text: t('rs.mirror.warn') })
       await load()
     } catch (err) {
-      setMessage({ tone: 'error', text: (err as Error).message || t('rs.reviewFailed') })
+      if (rowId) setRowErrors((all) => ({ ...all, [rowId]: { text: t(rowErrorKey(status, (err as Error).message)), retry: () => void markReviewed(ids, rowId) } }))
+      else setMessage({ tone: 'error', text: (err as Error).message || t('rs.reviewFailed') })
     } finally {
       setBusy(null)
     }
@@ -174,15 +183,18 @@ export default function RaayonitCardsPanel({ onChanged }: { onChanged: () => voi
     setBusy('publish')
     setMessage(null)
     setUndo(null)
+    clearRowError(row.id)
+    let status: number | null = null
     try {
       const res = await adminFetch('/api/admin/inventory/changes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, id: row.id, alsoIds }) })
+      status = res.status
       const data = await res.json().catch(() => ({}))
       if (!res.ok) throw new Error(data.error)
-      setMessage(done(t('rc.rv.decided', { n: data.changed ?? 1 }), data))
+      setMessage(done(t(data.applied === 'card_missing' ? 'rc.rv.cardMissing' : 'rc.rv.decided', { n: data.changed ?? 1 }), data))
       await load()
       onChanged()
     } catch (err) {
-      setMessage({ tone: 'error', text: (err as Error).message || t('rs.reviewFailed') })
+      setRowErrors((all) => ({ ...all, [row.id]: { text: t(rowErrorKey(status, (err as Error).message)), retry: () => void decide(row, action, alsoIds) } }))
     } finally {
       setBusy(null)
     }
@@ -333,21 +345,25 @@ export default function RaayonitCardsPanel({ onChanged }: { onChanged: () => voi
             onClick={() => { setTab(id); setConfirmDelete(null); setCollapsed(new Set()); setCategory('all') }} onKeyDown={(e) => moveTab(e, i)}
             className={`inline-flex min-h-11 shrink-0 snap-start items-center gap-2 whitespace-nowrap rounded-full border px-4 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-adm-accent ${tab === id ? 'border-adm-accent bg-adm-accent/10 text-adm-text' : 'border-adm-line bg-adm-surface text-adm-text-2'}`}>
             {tabLabel(id)}
-            <bdi dir="ltr" className={`tabular-nums ${id === 'review' && count(id) > 0 && tab !== id ? 'rounded-full bg-adm-accent px-1.5 text-white' : 'text-adm-muted'}`}>{cards === null || changes === null ? '–' : count(id)}</bdi>
+            <bdi dir="ltr" className={`inline-flex min-w-6 items-center justify-center rounded-full px-1.5 py-0.5 text-xs leading-4 tabular-nums ${id === 'review' && count(id) > 0 && tab !== id ? 'bg-adm-accent text-white' : 'bg-adm-raised text-adm-muted'}`}>{cards === null || changes === null ? '–' : count(id)}</bdi>
           </button>
         ))}
       </div>
 
+      <p className="mb-3 flex items-start gap-2 text-sm text-adm-muted" data-testid="rc-tab-hint">
+        <Info className="mt-0.5 size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+        <span className="min-w-0">{t(`rc.wf.hint.${tab}` as 'rc.wf.hint.review')}</span>
+      </p>
       <div id="rc-panel" ref={panelRef} role="tabpanel" aria-labelledby={`rc-tab-${tab}`} className="scroll-mt-24 lg:scroll-mt-20">
         {tab === 'review' ? (
           <ReviewList rows={changes === null ? null : reviewRows} counts={filterCounts} filter={reviewFilter} onFilter={setReviewFilter} history={historyRows}
-            reviewable={reviewable} busy={busy !== null} onClear={(ids) => void markReviewed(ids)} onDecide={(r, a, also) => void decide(r, a, also)} onReview={(ids) => void markReviewed(ids)} />
+            reviewable={reviewable} busy={busy !== null} onClear={(ids) => void markReviewed(ids)} onDecide={(r, a, also) => void decide(r, a, also)} onReview={(ids, rowId) => void markReviewed(ids, rowId)}
+            errors={rowErrors} onDismissError={clearRowError} />
         ) : shown === null ? null : (
           <>
             {tab === 'new' && (
               <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center">
-                <p className="flex min-w-0 flex-1 items-start gap-2 text-sm text-adm-muted"><Info className="mt-0.5 size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />{t('rc.new.banner')}</p>
-                <button type="button" className={`${PRIMARY_BUTTON} w-full sm:w-auto`} onClick={() => publish(true)} disabled={busy !== null || drafts === 0}>
+                <button type="button" className={`${PRIMARY_BUTTON} w-full sm:ms-auto sm:w-auto`} onClick={() => publish(true)} disabled={busy !== null || drafts === 0}>
                   <i className="fa-solid fa-rocket text-xs" aria-hidden="true" />
                   {t('rc.publishNew')}{drafts > 0 ? <bdi dir="ltr" className="tabular-nums"> ({drafts})</bdi> : null}
                 </button>
@@ -357,9 +373,9 @@ export default function RaayonitCardsPanel({ onChanged }: { onChanged: () => voi
               <div role="group" aria-label={t('rc.dir.filter')} className="mb-3 flex flex-wrap gap-2">
                 {DIRECTORY_FILTERS.map((f) => (
                   <button key={f} type="button" aria-pressed={dirFilter === f} onClick={() => { setDirFilter(f); setConfirmDelete(null); setCollapsed(new Set()); setCategory('all') }}
-                    className={`inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3.5 text-[13px] font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-adm-accent ${dirFilter === f ? 'border-adm-accent bg-adm-accent/10 text-adm-text' : 'border-adm-line bg-adm-surface text-adm-muted'}`}>
+                    className={`inline-flex min-h-11 items-center gap-2 rounded-full border px-3.5 text-[13px] font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-adm-accent ${dirFilter === f ? 'border-adm-accent bg-adm-accent/10 text-adm-text' : 'border-adm-line bg-adm-surface text-adm-muted'}`}>
                     {t(`rc.tab.${f}` as 'rc.tab.active')}
-                    <bdi dir="ltr" className="tabular-nums">{dirCards(f).length}</bdi>
+                    <bdi dir="ltr" className="inline-flex min-w-6 items-center justify-center rounded-full px-1.5 py-0.5 text-xs leading-4 tabular-nums bg-adm-raised text-adm-muted">{dirCards(f).length}</bdi>
                   </button>
                 ))}
               </div>
@@ -416,23 +432,23 @@ export default function RaayonitCardsPanel({ onChanged }: { onChanged: () => voi
 
 // Needs your review: the changes the sync recorded and nobody has settled. A sticky filter bar with counts, one badge and its action(s) per business,
 // "Clear all" for what the sync already applied (with an undo), and what was already reviewed folded away below.
-function ReviewList({ rows, counts, filter, onFilter, history, reviewable, busy, onClear, onDecide, onReview }: {
+function ReviewList({ rows, counts, filter, onFilter, history, reviewable, busy, onClear, onDecide, onReview, errors, onDismissError }: {
   rows: ChangedRow[] | null; counts: Record<ReviewFilter, number>; filter: ReviewFilter; onFilter: (f: ReviewFilter) => void; history: ChangedRow[]
-  reviewable: ChangedRow[]; busy: boolean; onClear: (ids: string[]) => void; onDecide: (r: ChangedRow, a: 'approve' | 'dismiss', also: string[]) => void; onReview: (ids: string[]) => void
+  reviewable: ChangedRow[]; busy: boolean; onClear: (ids: string[]) => void; onDecide: (r: ChangedRow, a: 'approve' | 'dismiss', also: string[]) => void; onReview: (ids: string[], rowId?: string) => void
+  errors: Record<string, RowError>; onDismissError: (id: string) => void
 }) {
   const { t, locale } = useAdminT()
   if (rows === null) return null
-  const actions = { busy, onReview, onDecide }
+  const actions = { busy, onReview, onDecide, onDismissError }
   return (
     <div>
-      <p className="mb-3 flex items-start gap-2 text-sm text-adm-muted"><Info className="mt-0.5 size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />{t('rc.rv.banner')}</p>
       <div className="sticky top-[72px] z-10 -mx-1 mb-3 flex flex-col gap-2 bg-adm-canvas px-1 py-2 sm:flex-row sm:items-center lg:top-16">
         <div role="group" aria-label={t('rc.rv.filter')} className="flex min-w-0 flex-1 gap-2 overflow-x-auto pb-0.5 [scrollbar-width:none]">
           {REVIEW_FILTERS.map((f) => (
             <button key={f} type="button" aria-pressed={filter === f} onClick={() => onFilter(f)}
-              className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 text-[13px] font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-adm-accent ${filter === f ? 'border-adm-accent bg-adm-accent/10 text-adm-text' : 'border-adm-line bg-adm-surface text-adm-muted'}`}>
+              className={`inline-flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border px-3.5 text-[13px] font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-adm-accent ${filter === f ? 'border-adm-accent bg-adm-accent/10 text-adm-text' : 'border-adm-line bg-adm-surface text-adm-muted'}`}>
               {t(`rc.rv.f.${f}` as 'rc.rv.f.all')}
-              <bdi dir="ltr" className="tabular-nums">{counts[f]}</bdi>
+              <bdi dir="ltr" className="inline-flex min-w-6 items-center justify-center rounded-full px-1.5 py-0.5 text-xs leading-4 tabular-nums bg-adm-raised text-adm-muted">{counts[f]}</bdi>
             </button>
           ))}
         </div>
@@ -445,7 +461,7 @@ function ReviewList({ rows, counts, filter, onFilter, history, reviewable, busy,
         <p className="flex items-center justify-center gap-2 rounded-2xl border border-dashed border-adm-line px-4 py-6 text-center text-sm text-adm-muted"><Check className="size-4" strokeWidth={1.75} aria-hidden="true" />{t('rc.rv.empty')}</p>
       ) : (
         <ul className="divide-y divide-adm-line overflow-hidden rounded-2xl border border-adm-line bg-adm-surface">
-          {rows.map((r) => <ChangedCard key={r.id} row={r} t={t} locale={locale} actions={actions} />)}
+          {rows.map((r) => <ChangedCard key={r.id} row={r} t={t} locale={locale} actions={actions} error={errors[r.id]} />)}
         </ul>
       )}
       {history.length > 0 && (

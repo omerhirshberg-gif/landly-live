@@ -4,7 +4,7 @@ import { adminFetch } from '@/lib/admin/adminSession'
 import { useAdminT } from '@/lib/admin/translations'
 import type { QuotaChannel, QuotaChannelState } from '@/lib/usage/quota'
 import { formatCount } from '@/lib/usage/pricing'
-import QuotaMeter from './QuotaMeter'
+import QuotaMeter, { QuotaComposition } from './QuotaMeter'
 
 // One 019 channel's package quota inside its service row: lifetime sent of
 // the purchased quota, the balance left and a "+1,000" top-up. The top-up
@@ -103,6 +103,7 @@ export default function QuotaControl({
         </span>
       </div>
       <QuotaMeter service={service} pct={state.pct} status={state.status} />
+      <QuotaComposition state={state} />
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <span className={`text-xs font-semibold ${STATUS_TEXT[state.status]}`}>
           {state.over > 0

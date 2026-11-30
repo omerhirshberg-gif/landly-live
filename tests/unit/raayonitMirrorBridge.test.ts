@@ -258,7 +258,7 @@ describe('admin pills and scroll reveal', () => {
   it('no count badge uses a margin on its bdi (it flips in Hebrew); the parent has a gap', () => {
     for (const f of files) expect(readFileSync(f, 'utf8'), f).not.toMatch(/<bdi[^>]*className="[^"]*\b(ms|me|ml|mr)-/)
     const panel = readFileSync('components/admin/inventory/RaayonitCardsPanel.tsx', 'utf8')
-    expect((panel.match(/gap-1\.5 rounded-full border/g) ?? []).length + (panel.match(/gap-1\.5 whitespace-nowrap rounded-full/g) ?? []).length).toBeGreaterThanOrEqual(2)
+    expect((panel.match(/gap-2 rounded-full border/g) ?? []).length + (panel.match(/gap-2 whitespace-nowrap rounded-full/g) ?? []).length).toBeGreaterThanOrEqual(2)
   })
   it('tabs, filters, details, accordions and expanded diffs scroll what they reveal into view', () => {
     const panel = readFileSync('components/admin/inventory/RaayonitCardsPanel.tsx', 'utf8')

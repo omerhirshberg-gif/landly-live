@@ -62,6 +62,10 @@ export interface ChangedRow {
   source: ChangedSource
   status: 'pending' | 'approved' | 'dismissed'
   at: string | null
+  /** Set by the API for a branch removal: the card's branches now, and which leave or stay on approval (null: the card is not in this project). */
+  branchDiff?: { current: number; removed: string[]; remaining: string[] } | null
+  /** The row was settled without touching a card, because the card is gone from this project. */
+  cardMissing?: boolean
 }
 
 /** One businessChanges document as a row. The source of an old change that predates the field reads as nightly (the only run that recorded then). */
@@ -88,8 +92,19 @@ export function changedRowOf(id: string, d: Record<string, unknown>, at: string 
     source: d.source === 'manual' ? 'manual' : 'nightly',
     status,
     at,
+    ...(d.resolvedReason === 'card_missing' ? { cardMissing: true } : {}),
   }
 }
 
 /** Newest first. */
 export const sortChanged = (rows: readonly ChangedRow[]): ChangedRow[] => [...rows].sort((a, b) => (b.at ?? '').localeCompare(a.at ?? ''))
+
+/** The translation key of a failed row action, from the HTTP status and the server's (English) message: never a raw Firestore error. */
+export type RowErrorKey = 'rc.rv.err.displayOff' | 'rc.rv.err.decided' | 'rc.rv.err.notFound' | 'rc.rv.err.network' | 'rc.rv.err.generic'
+export function rowErrorKey(status: number | null, message = ''): RowErrorKey {
+  if (status === null) return 'rc.rv.err.network'
+  if (status === 409 && /switched off|display/i.test(message)) return 'rc.rv.err.displayOff'
+  if (status === 409) return 'rc.rv.err.decided'
+  if (status === 404) return 'rc.rv.err.notFound'
+  return 'rc.rv.err.generic'
+}

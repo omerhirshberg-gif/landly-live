@@ -256,13 +256,13 @@ describe('translated service notes', () => {
 describe('019 package quota', () => {
   it('starts SMS at 1,005 and WhatsApp at 1,000 purchased messages with nothing sent', () => {
     const q = buildQuota()
-    expect(q.sms).toEqual({ sent: 0, quota: 1005, remaining: 1005, over: 0, pct: 0, status: 'ok' })
-    expect(q.whatsapp).toEqual({ sent: 0, quota: 1000, remaining: 1000, over: 0, pct: 0, status: 'ok' })
+    expect(q.sms).toEqual({ sent: 0, quota: 1005, free: 5, purchased: 1000, freeRemaining: 5, remaining: 1005, over: 0, pct: 0, status: 'ok' })
+    expect(q.whatsapp).toEqual({ sent: 0, quota: 1000, free: 0, purchased: 1000, freeRemaining: 0, remaining: 1000, over: 0, pct: 0, status: 'ok' })
     expect(buildUsageReport({ month: '2026-11', months: [], projectId: 'landly-dev', counters: emptyCounters(), now: NOW }).quota).toEqual(q)
   })
 
   it('works out sent of quota, the balance and the percentage', () => {
-    expect(quotaState(412, 1000)).toEqual({ sent: 412, quota: 1000, remaining: 588, over: 0, pct: 41.2, status: 'ok' })
+    expect(quotaState(412, 1000)).toEqual({ sent: 412, quota: 1000, free: 0, purchased: 1000, freeRemaining: 0, remaining: 588, over: 0, pct: 41.2, status: 'ok' })
     expect(quotaState(412, 2000)).toMatchObject({ remaining: 1588, pct: 20.6 })
     expect(quotaState(1200, 1000)).toMatchObject({ remaining: 0, over: 200, pct: 120, status: 'critical' })
   })

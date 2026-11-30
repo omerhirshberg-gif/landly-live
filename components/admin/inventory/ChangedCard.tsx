@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { scrollRevealIntoView } from '@/lib/admin/scrollReveal'
 import { isolateLtr } from '@/lib/home/superShowcase'
-import { Archive, ArrowLeftRight, Check, CircleCheck, CirclePlus, Info, Link2, MapPinOff, type LucideIcon } from 'lucide-react'
+import { Archive, ArrowLeftRight, ArrowRight, Check, CircleAlert, CircleCheck, CirclePlus, Info, Link2, MapPin, MapPinOff, Minus, RotateCw, X, type LucideIcon } from 'lucide-react'
 import { formatIsraeliDateTime } from '@/lib/admin/formatDate'
 import { describeChange, type DescribedChange, type LabelLang } from '@/lib/inventory/raayonitChangeLabels'
 import { isDecisionState, type ChangedRow, type ReviewState } from '@/lib/inventory/raayonitChangedList'
@@ -26,10 +26,15 @@ const STATE_BADGE: Record<ReviewState, { tone: StatusTone; Icon: LucideIcon }> =
 /** Changes shown before "Show all": a business with 20 changed branches stays one compact card. */
 export const COMPACT_LINES = 3
 
+/** A failed action on this card: shown under its buttons, with a retry of the same action. */
+export interface RowError { text: string; retry: () => void }
+
 export interface ChangedActions {
   busy: boolean
-  /** Marks "already applied" changes reviewed (this one, plus the linked ones when the box is ticked). */
-  onReview: (ids: string[]) => void
+  /** Marks "already applied" changes reviewed (this one, plus the linked ones when the box is ticked); `rowId` places a failure on this card. */
+  onReview: (ids: string[], rowId?: string) => void
+  /** Hides this card's error. */
+  onDismissError?: (id: string) => void
   /** Decides a change that needs one; `alsoIds` are the linked businesses' changes. */
   onDecide: (row: ChangedRow, action: 'approve' | 'dismiss', alsoIds: string[]) => void
 }
@@ -53,7 +58,7 @@ export function linesOf(row: ChangedRow, t: T, lang: LabelLang): Line[] {
 // One changed business as a Before / After table. From 640px it is a real four-column table (what changed, before, after, when the sync ran);
 // below that each change stacks, with Before and After side by side, so nothing scrolls sideways. Hebrew names and addresses sit in
 // <bdi dir="auto">, phone numbers, dates and English names in <bdi dir="ltr">.
-export default function ChangedCard({ row, t, locale, actions }: { row: ChangedRow; t: T; locale: string; actions?: ChangedActions }) {
+export default function ChangedCard({ row, t, locale, actions, error }: { row: ChangedRow; t: T; locale: string; actions?: ChangedActions; error?: RowError }) {
   const [expanded, setExpanded] = useState(false)
   const [alsoLinked, setAlsoLinked] = useState(false)
   const itemRef = useRef<HTMLLIElement>(null)
@@ -93,6 +98,12 @@ export default function ChangedCard({ row, t, locale, actions }: { row: ChangedR
           {t('rc.rv.linked', { parent: isolateLtr(lang === 'he' ? row.chain.parent : row.chain.parentEn || row.chain.parent) })}
         </p>
       )}
+      {row.branchDiff ? <BranchDiffView diff={row.branchDiff} t={t} rtl={dir === 'rtl'} /> : null}
+      {row.branchDiff === null && row.state === 'branch_removal' ? (
+        <p className="mt-2.5 flex items-start gap-2 rounded-xl border border-adm-line px-3 py-2.5 text-[13px] text-adm-muted"><Info className="mt-0.5 size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />{t('rc.bd.cardMissing')}</p>
+      ) : null}
+      {row.cardMissing ? <p className="mt-1.5 text-xs text-adm-muted">{t('rc.bd.settledMissing')}</p> : null}
+      {row.branchDiff ? null : <>
       <table className="mt-2.5 hidden w-full table-fixed border-collapse overflow-hidden rounded-xl border border-adm-line sm:table">
         <thead>
           <tr>
@@ -130,7 +141,10 @@ export default function ChangedCard({ row, t, locale, actions }: { row: ChangedR
           {expanded ? t('rc.rv.showLess') : t('rc.rv.showAll', { n: all.length })}
         </button>
       ) : null}
+      </>}
+      {row.branchDiff ? <p className="mt-2 text-xs text-adm-muted">{t('rc.chg.when')}: {when}</p> : null}
       {actions && row.state !== 'reviewed' && <Actions row={row} t={t} actions={actions} alsoLinked={alsoLinked} onAlso={setAlsoLinked} />}
+      {error && actions ? <InlineError error={error} t={t} onDismiss={() => actions.onDismissError?.(row.id)} busy={actions.busy} /> : null}
       {row.omitted > 0 ? <p className="mt-1.5 text-xs text-adm-muted">{t('rc.chg.omitted', { shown: lines.length, total: lines.length + row.omitted })}</p> : null}
     </li>
   )
@@ -160,11 +174,78 @@ function Actions({ row, t, actions, alsoLinked, onAlso }: { row: ChangedRow; t: 
             <button type="button" className={`${SECONDARY_BUTTON} w-full sm:w-auto`} disabled={actions.busy} onClick={() => decide('dismiss')}>{labels[row.state as keyof typeof labels][1]}</button>
           </>
         ) : (
-          <button type="button" className={`${SECONDARY_BUTTON} w-full sm:w-auto`} disabled={actions.busy} onClick={() => actions.onReview([row.id, ...also])}>
+          <button type="button" className={`${SECONDARY_BUTTON} w-full sm:w-auto`} disabled={actions.busy} onClick={() => actions.onReview([row.id, ...also], row.id)}>
             <Check className="size-4" strokeWidth={1.75} aria-hidden="true" />
             {t('rc.rv.markReviewed')}
           </button>
         )}
+      </div>
+    </div>
+  )
+}
+
+/** Branches shown before "Show all X branches" in each list. */
+export const BRANCH_PREVIEW = 4
+
+const count = (n: number) => <bdi dir="ltr" className="tabular-nums">{n}</bdi>
+
+/** What approving a branch removal does, in plain words: how many branches the card has now and after, then which leave and which stay. */
+export function BranchDiffView({ diff, t, rtl = false }: { diff: NonNullable<ChangedRow['branchDiff']>; t: T; rtl?: boolean }) {
+  const after = diff.remaining.length
+  return (
+    <div className="mt-2.5 space-y-2.5 rounded-xl border border-adm-line p-3" data-testid="branch-diff">
+      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-adm-text">
+        <span>{t('rc.bd.now')} <strong className="font-semibold">{count(diff.current)} {t('rc.branches')}</strong></span>
+        {/* The arrow leads the "after" part, so a wrapped line starts with it; it points right in English and left in Hebrew (from the card's own language, not an rtl: variant). */}
+        <span className="inline-flex items-center gap-2">
+          <ArrowRight className={`size-3.5 shrink-0 text-adm-muted ${rtl ? '-scale-x-100' : ''}`} strokeWidth={1.75} aria-hidden="true" />
+          <span>{t('rc.bd.after')} <strong className="font-semibold">{count(after)} {t('rc.branches')}</strong></span>
+        </span>
+      </p>
+      <div className="grid items-start gap-2.5 sm:grid-cols-2">
+        <BranchList title={t('rc.bd.removed', { n: isolateLtr(String(diff.removed.length)) })} items={diff.removed} tone="remove" t={t} />
+        <BranchList title={t('rc.bd.remaining', { n: isolateLtr(String(after)) })} items={diff.remaining} tone="keep" t={t} />
+      </div>
+    </div>
+  )
+}
+
+function BranchList({ title, items, tone, t }: { title: string; items: string[]; tone: 'remove' | 'keep'; t: T }) {
+  const [open, setOpen] = useState(false)
+  const shown = open ? items : items.slice(0, BRANCH_PREVIEW)
+  const Icon = tone === 'remove' ? Minus : MapPin
+  return (
+    <div className={`min-w-0 rounded-lg border px-3 py-2 ${tone === 'remove' ? 'border-adm-danger-line/70 bg-adm-danger-soft/50' : 'border-adm-line bg-adm-raised/60'}`}>
+      <p className={`text-xs font-semibold ${tone === 'remove' ? 'text-adm-danger' : 'text-adm-text-2'}`}>{title}</p>
+      {items.length === 0 ? (
+        <p className="mt-1 text-[13px] text-adm-muted">{t('rc.bd.none')}</p>
+      ) : (
+        <ul className="mt-1 space-y-1">
+          {shown.map((b, i) => (
+            <li key={i} className="flex items-start gap-1.5 text-[13px] leading-5 text-adm-text">
+              <Icon className={`mt-0.5 size-3.5 shrink-0 ${tone === 'remove' ? 'text-adm-danger' : 'text-adm-muted'}`} strokeWidth={1.75} aria-hidden="true" />
+              <bdi dir="auto" className="min-w-0 break-words">{b}</bdi>
+            </li>
+          ))}
+        </ul>
+      )}
+      {items.length > BRANCH_PREVIEW ? (
+        <button type="button" aria-expanded={open} onClick={() => setOpen((v) => !v)} className="mt-1 inline-flex min-h-11 items-center text-[13px] font-semibold text-adm-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-adm-accent">
+          {open ? t('rc.rv.showLess') : t('rc.bd.showAll', { n: isolateLtr(String(items.length)) })}
+        </button>
+      ) : null}
+    </div>
+  )
+}
+
+/** The failure of an action on this card, right under its buttons: what went wrong in plain words, Retry and Dismiss. */
+export function InlineError({ error, t, onDismiss, busy }: { error: RowError; t: T; onDismiss: () => void; busy: boolean }) {
+  return (
+    <div role="alert" className="mt-2.5 flex flex-col gap-2 rounded-xl border border-adm-danger-line bg-adm-danger-soft px-3 py-2.5 text-[13px] text-adm-danger sm:flex-row sm:items-center" data-testid="row-error">
+      <p className="flex min-w-0 flex-1 items-start gap-2 font-medium"><CircleAlert className="mt-0.5 size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />{error.text}</p>
+      <div className="flex shrink-0 gap-2">
+        <button type="button" disabled={busy} onClick={error.retry} className={`${SECONDARY_BUTTON} min-h-11`}><RotateCw className="size-4" strokeWidth={1.75} aria-hidden="true" />{t('rc.rv.retry')}</button>
+        <button type="button" onClick={onDismiss} aria-label={t('rc.rv.dismissError')} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-adm-danger hover:bg-adm-danger-soft focus-visible:outline focus-visible:outline-2 focus-visible:outline-adm-accent"><X className="size-4" strokeWidth={1.75} aria-hidden="true" /></button>
       </div>
     </div>
   )

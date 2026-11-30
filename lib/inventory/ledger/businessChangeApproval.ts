@@ -6,6 +6,7 @@ import { BUSINESS_CHANGES_COLLECTION } from './types'
 import { branchKey } from '../raayonitBranchDrift'
 import { branchLockId, type BranchLock } from '../raayonitChangeHash'
 import { branchCounters, removeBranches } from '../raayonitSafeApply'
+import { resolveChangeCard, type ResolvedCard } from '../raayonitCardLookup'
 
 export const ARCHIVED_REASON = 'removed_from_raayonit_catalog'
 
@@ -23,17 +24,32 @@ export interface ApprovalDeps {
 /** Kinds that only record what the sync already did or noticed: reviewing them touches no card, so they need no display flag. */
 export const ACKNOWLEDGE_KINDS: readonly string[] = ['updated', 'method_changed']
 
-type Applied = 'published' | 'staged' | 'archived' | 'acknowledged' | 'branches_removed'
+/** `card_missing`: the card is gone from this project (deleted, or never mirrored here), so the row is settled without touching any card. */
+type Applied = 'published' | 'staged' | 'archived' | 'acknowledged' | 'branches_removed' | 'card_missing'
+
+type Change = FirebaseFirestore.DocumentData
+
+/**
+ * The change's card in this project (raayonitCardLookup.ts). When it was found by key or name, the row's offerId is pointed at it, so later
+ * reads (the mirror, the undo) use this project's id; a row recorded on the other environment otherwise keeps that environment's id.
+ */
+async function cardOf(db: Firestore, ref: FirebaseFirestore.DocumentReference, change: Change): Promise<ResolvedCard | null> {
+  const found = await resolveChangeCard(db, change)
+  if (!found) return null
+  const payload = (change.payload ?? {}) as Record<string, unknown>
+  if (found.by !== 'id' && typeof payload.offerId === 'string' && payload.offerId !== found.id) {
+    change.payload = { ...payload, offerId: found.id }
+    await ref.update({ payload: change.payload })
+  }
+  return found
+}
 
 /** Remembers a decided branch change on its card: the hash (never re-flagged) and, for branches, which way the admin settled each one. */
-async function rememberDecision(db: Firestore, change: FirebaseFirestore.DocumentData, lock: BranchLock | null) {
-  const offerId = typeof change.payload?.offerId === 'string' ? (change.payload.offerId as string) : ''
-  if (!offerId) return
+async function rememberDecision(card: ResolvedCard | null, change: Change, lock: BranchLock | null) {
+  if (!card) return
   const addresses = Array.isArray(change.payload?.addresses) ? (change.payload.addresses as string[]) : []
   const locks = lock ? Object.fromEntries(addresses.map((a) => [branchLockId(branchKey({ address: a })), lock])) : {}
-  const ref = db.collection('offers').doc(offerId)
-  if (!(await ref.get()).exists) return
-  await ref.set({ ...(typeof change.contentHash === 'string' ? { reviewedHashes: FieldValue.arrayUnion(change.contentHash) } : {}), ...(lock ? { branchLocks: locks } : {}) }, { merge: true })
+  await card.ref.set({ ...(typeof change.contentHash === 'string' ? { reviewedHashes: FieldValue.arrayUnion(change.contentHash) } : {}), ...(lock ? { branchLocks: locks } : {}) }, { merge: true })
 }
 
 export async function approveBusinessChange(db: Firestore, changeId: string, actor: string, displayEnabled: boolean, deps: ApprovalDeps = {}): Promise<{ applied: Applied }> {
@@ -49,7 +65,9 @@ export async function approveBusinessChange(db: Firestore, changeId: string, act
   let applied: Applied = 'acknowledged'
   if (change.kind === 'added' && change.payload?.brand) {
     const brand = change.payload.brand as SnapshotBrand
-    const reuse = typeof change.payload.reuseOfferId === 'string' ? new Map([[brand.key, change.payload.reuseOfferId as string]]) : undefined
+    // A reused card id from the other environment is replaced by this project's card for the brand, or dropped (the sync then matches by key).
+    const reuseCard = typeof change.payload.reuseOfferId === 'string' ? await resolveChangeCard(db, { key: change.key, payload: { reuseOfferId: change.payload.reuseOfferId } }) : null
+    const reuse = reuseCard ? new Map([[brand.key, reuseCard.id]]) : undefined
     const known = change.payload.known === true
     const later: (() => Promise<void>)[] = []
     await (deps.apply ?? syncRaayonitCatalog)(db, {
@@ -58,26 +76,31 @@ export async function approveBusinessChange(db: Firestore, changeId: string, act
     })
     for (const t of later) await t()
     applied = known ? 'published' : 'staged'
-  } else if (change.kind === 'removed' && typeof change.payload?.offerId === 'string') {
-    const offerId = change.payload.offerId as string
-    await db.collection('offers').doc(offerId).update({
-      published: false, raayonitSyncPending: false, pendingSince: FieldValue.delete(), archivedReason: ARCHIVED_REASON, archivedAt: now, archivedSourceKey: change.payload.sourceKey ?? '',
-      sourceKey: `retired:${offerId}`, retiredAt: now, retiredReason: 'not in the Raayonit catalogue',
-    })
-    applied = 'archived'
-  } else if (change.kind === 'branches_removed' && typeof change.payload?.offerId === 'string') {
-    // The admin agrees Raayonit dropped these branches: they leave the card and stay out even if Raayonit lists them again.
-    const offerRef = db.collection('offers').doc(change.payload.offerId as string)
-    const offer = await offerRef.get()
-    if (offer.exists) {
-      const branches = removeBranches(Array.isArray(offer.data()!.branches) ? (offer.data()!.branches as Record<string, unknown>[]) : [], (change.payload.addresses as string[] | undefined) ?? [])
-      await offerRef.update({ branches, ...branchCounters(branches) })
+  } else if (change.kind === 'removed') {
+    const card = await cardOf(db, ref, change)
+    if (!card) applied = 'card_missing'
+    else if (typeof card.card.data()!.sourceKey === 'string' && (card.card.data()!.sourceKey as string).startsWith('retired:')) applied = 'archived' // already archived here
+    else {
+      await card.ref.update({
+        published: false, raayonitSyncPending: false, pendingSince: FieldValue.delete(), archivedReason: ARCHIVED_REASON, archivedAt: now,
+        archivedSourceKey: change.payload?.sourceKey ?? card.card.data()!.sourceKey ?? '', sourceKey: `retired:${card.id}`, retiredAt: now, retiredReason: 'not in the Raayonit catalogue',
+      })
+      applied = 'archived'
     }
-    await rememberDecision(db, change, 'removed')
-    applied = 'branches_removed'
+  } else if (change.kind === 'branches_removed') {
+    // The admin agrees Raayonit dropped these branches: they leave the card and stay out even if Raayonit lists them again.
+    const card = await cardOf(db, ref, change)
+    if (!card) applied = 'card_missing'
+    else {
+      const data = card.card.data()!
+      const branches = removeBranches(Array.isArray(data.branches) ? (data.branches as Record<string, unknown>[]) : [], (change.payload?.addresses as string[] | undefined) ?? [])
+      await card.ref.update({ branches, ...branchCounters(branches) })
+      await rememberDecision(card, change, 'removed')
+      applied = 'branches_removed'
+    }
   }
-  if (applied === 'acknowledged') await rememberDecision(db, change, null)
-  await ref.update({ status: 'approved', decidedAt: now, decidedBy: actor })
+  if (applied === 'acknowledged') await rememberDecision(await cardOf(db, ref, change), change, null)
+  await ref.update({ status: 'approved', decidedAt: now, decidedBy: actor, ...(applied === 'card_missing' ? { resolvedReason: 'card_missing' } : {}) })
   return { applied }
 }
 
@@ -87,25 +110,30 @@ export async function dismissBusinessChange(db: Firestore, changeId: string, act
   if (!snap.exists) throw new PaymentError('Change not found.', 404)
   if (snap.data()!.status !== 'pending') throw new PaymentError('This change was already decided.', 409)
   // Keeping the branches is a decision too: Raayonit not listing them is not reported again.
-  await rememberDecision(db, snap.data()!, snap.data()!.kind === 'branches_removed' ? 'keep' : null)
-  await ref.update({ status: 'dismissed', decidedAt: Timestamp.now(), decidedBy: actor })
+  const change = snap.data()!
+  const card = change.kind === 'added' ? null : await cardOf(db, ref, change)
+  await rememberDecision(card, change, change.kind === 'branches_removed' ? 'keep' : null)
+  await ref.update({ status: 'dismissed', decidedAt: Timestamp.now(), decidedBy: actor, ...(change.kind !== 'added' && !card ? { resolvedReason: 'card_missing' } : {}) })
 }
 
 /**
  * Marks pending "already applied" changes (updated, method_changed) as reviewed, many at once. Anything that needs a decision
- * (a new business, a closure, a branch removal) is left alone, whatever ids were sent. Returns the ids actually changed, for the undo.
+ * (a new business, a closure, a branch removal) is left alone, whatever ids were sent. Returns the ids actually changed, for the undo. The card's
+ * reviewed hash is written only to a card that exists in this project (never a stub offer created by a merge write).
  */
 export async function reviewBusinessChanges(db: Firestore, ids: readonly string[], actor: string): Promise<string[]> {
   const done: string[] = []
   for (let i = 0; i < ids.length; i += 200) {
-    const snaps = await db.getAll(...ids.slice(i, i + 200).map((id) => db.collection(BUSINESS_CHANGES_COLLECTION).doc(id)))
+    const refs = ids.slice(i, i + 200).map((id) => db.collection(BUSINESS_CHANGES_COLLECTION).doc(id))
+    const snaps = await db.getAll(...refs)
     const batch = db.batch()
     const now = Timestamp.now()
-    for (const snap of snaps) {
+    for (const [at, snap] of snaps.entries()) {
       const d = snap.data()
       if (!snap.exists || !d || d.status !== 'pending' || !ACKNOWLEDGE_KINDS.includes(String(d.kind))) continue
-      batch.update(snap.ref, { status: 'approved', decidedAt: now, decidedBy: actor })
-      if (typeof d.payload?.offerId === 'string' && typeof d.contentHash === 'string') batch.set(db.collection('offers').doc(d.payload.offerId as string), { reviewedHashes: FieldValue.arrayUnion(d.contentHash) }, { merge: true })
+      batch.update(refs[at]!, { status: 'approved', decidedAt: now, decidedBy: actor })
+      const card = typeof d.contentHash === 'string' ? await resolveChangeCard(db, d) : null
+      if (card) batch.update(card.ref, { reviewedHashes: FieldValue.arrayUnion(d.contentHash) })
       done.push(snap.id)
     }
     await batch.commit()
@@ -117,13 +145,15 @@ export async function reviewBusinessChanges(db: Firestore, ids: readonly string[
 export async function undoReviewedChanges(db: Firestore, ids: readonly string[], actor: string): Promise<number> {
   let n = 0
   for (let i = 0; i < ids.length; i += 200) {
-    const snaps = await db.getAll(...ids.slice(i, i + 200).map((id) => db.collection(BUSINESS_CHANGES_COLLECTION).doc(id)))
+    const refs = ids.slice(i, i + 200).map((id) => db.collection(BUSINESS_CHANGES_COLLECTION).doc(id))
+    const snaps = await db.getAll(...refs)
     const batch = db.batch()
-    for (const snap of snaps) {
+    for (const [at, snap] of snaps.entries()) {
       const d = snap.data()
       if (!snap.exists || !d || d.status !== 'approved' || d.decidedBy !== actor || !ACKNOWLEDGE_KINDS.includes(String(d.kind))) continue
-      batch.update(snap.ref, { status: 'pending', decidedAt: null, decidedBy: null })
-      if (typeof d.payload?.offerId === 'string' && typeof d.contentHash === 'string') batch.set(db.collection('offers').doc(d.payload.offerId as string), { reviewedHashes: FieldValue.arrayRemove(d.contentHash) }, { merge: true })
+      batch.update(refs[at]!, { status: 'pending', decidedAt: null, decidedBy: null })
+      const card = typeof d.contentHash === 'string' ? await resolveChangeCard(db, d) : null
+      if (card) batch.update(card.ref, { reviewedHashes: FieldValue.arrayRemove(d.contentHash) })
       n++
     }
     await batch.commit()

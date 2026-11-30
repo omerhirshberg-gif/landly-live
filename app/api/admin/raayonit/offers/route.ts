@@ -8,6 +8,8 @@ import { BATCH_COMMIT_CHUNK } from '@/lib/admin/offersBatch'
 import { hasOrdersOrVouchers, isSuperseded, publishFields, restoreFields } from '@/lib/inventory/raayonitCardActions'
 import { ARCHIVED_REASON, tabOf } from '@/lib/inventory/raayonitCardTabs'
 import { changedRowOf, sortChanged, type ChangedRow } from '@/lib/inventory/raayonitChangedList'
+import { resolveChangeCard } from '@/lib/inventory/raayonitCardLookup'
+import { branchDiffOf } from '@/lib/inventory/raayonitSafeApply'
 import { chainGroups, chainLinkMap, linkOf } from '@/lib/inventory/raayonitChainLinks'
 import snapshot from '@/lib/inventory/raayonitCatalog.snapshot.json'
 import type { RaayonitBrand } from '@/lib/inventory/raayonitCatalog'
@@ -51,8 +53,19 @@ export async function GET(request: Request) {
   }
   if (view === 'changes') {
     const log = await db.collection(BUSINESS_CHANGES_COLLECTION).orderBy('detectedAt', 'desc').limit(300).get()
-    const rows = sortChanged(log.docs.filter((d) => d.data().supplierId === 'raayonit').map((d) => changedRowOf(d.id, d.data(), iso(d.data().detectedAt))))
-    return NextResponse.json({ changes: withChains(rows) })
+    const docs = log.docs.filter((d) => d.data().supplierId === 'raayonit')
+    const rows = sortChanged(docs.map((d) => changedRowOf(d.id, d.data(), iso(d.data().detectedAt))))
+    // A pending branch removal shows exactly which branches leave and which stay, from this project's card (found by id, key or unique name).
+    const byId = new Map(docs.map((d) => [d.id, d.data()]))
+    const withDiff = await Promise.all(rows.map(async (r) => {
+      if (r.kind !== 'branches_removed' || r.status !== 'pending') return r
+      const change = byId.get(r.id)!
+      const found = await resolveChangeCard(db, change)
+      const addresses = Array.isArray(change.payload?.addresses) ? (change.payload.addresses as unknown[]).filter((a): a is string => typeof a === 'string') : []
+      const branches = Array.isArray(found?.card.data()!.branches) ? (found!.card.data()!.branches as Record<string, unknown>[]) : []
+      return { ...r, branchDiff: found ? branchDiffOf(branches, addresses) : null }
+    }))
+    return NextResponse.json({ changes: withChains(withDiff) })
   }
   const snap = await db.collection('offers').where('fulfillmentType', '==', 'raayonit_pool').get()
   const offers = await Promise.all(snap.docs.map(async (d) => {

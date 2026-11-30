@@ -6,7 +6,7 @@ import type { UsageGroup, UsageLine } from '@/lib/usage/usageReport'
 import type { QuotaChannel, QuotaReport } from '@/lib/usage/quota'
 import FreeTierMeter from './FreeTierMeter'
 import QuotaControl from './QuotaControl'
-import QuotaMeter from './QuotaMeter'
+import QuotaMeter, { QuotaComposition } from './QuotaMeter'
 
 // Per-service usage and cost, grouped by vendor (Google Cloud, 019
 // Gateway, Meta WhatsApp) with each group's subtotal: a table from md, a stacked card per
@@ -41,6 +41,7 @@ function LineQuota({ line, quota, onQuota, onStale, readOnly }: { line: UsageLin
           </span>
         </div>
         <QuotaMeter service={line.service} pct={state.pct} status={state.status} />
+        <QuotaComposition state={state} />
         <span className="flex items-center gap-1.5 text-xs text-adm-muted">
           <i className="fa-solid fa-lock" aria-hidden="true" />
           {t('usage.manageOnProd')}
@@ -68,7 +69,8 @@ function Num({ children, className = '' }: { children: React.ReactNode; classNam
 }
 
 const used = (line: UsageLine) => `${line.isUpperBound ? '≤ ' : ''}${formatCount(line.used)}`
-const hasMeter = (line: UsageLine): line is UsageLine & { coverage: number } => line.coverage !== null
+// The 019 OTP rows show their package quota meter instead (QuotaControl); a free-tier bar for the 5 bonus credits would only mislead.
+const hasMeter = (line: UsageLine): line is UsageLine & { coverage: number } => line.coverage !== null && !QUOTA_CHANNEL[line.skuId]
 
 /** Combined view: how many of the units came from each environment (`PROD: X · DEV: Y`). */
 function EnvSplit({ line, className = '' }: { line: UsageLine; className?: string }) {

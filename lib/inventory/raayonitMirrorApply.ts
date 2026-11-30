@@ -4,6 +4,7 @@ import 'server-only'
 // one directory snapshot, and only the allowlisted fields (raayonitMirrorProtocol.ts): never poolId, stock counters, orders, vouchers, members or the display flag.
 import { FieldValue, Timestamp, type DocumentSnapshot, type Firestore } from 'firebase-admin/firestore'
 import { hasOrdersOrVouchers } from './raayonitCardActions'
+import { findCard } from './raayonitCardLookup'
 import { planOffer } from './raayonitMirror'
 import { POOL_COLLECTION } from './types'
 import { BUSINESS_CHANGES_COLLECTION } from './ledger/types'
@@ -16,17 +17,8 @@ type Data = Record<string, unknown>
 export interface ApplyResult { applied: number; skipped: number; errors: string[]; touched: boolean; reply: Data }
 
 const LOG_COLLECTION = 'raayonit_sync_logs'
-const isCard = (d: DocumentSnapshot) => d.exists && d.data()!.fulfillmentType === 'raayonit_pool'
-
-/** The card with this canonical key: live under it, else archived from it. */
-export async function findCard(db: Firestore, key: string): Promise<DocumentSnapshot | null> {
-  for (const field of ['sourceKey', 'archivedSourceKey']) {
-    const snap = await db.collection('offers').where(field, '==', key).get()
-    const hit = snap.docs.find(isCard)
-    if (hit) return hit
-  }
-  return null
-}
+// The card lookup by canonical key is shared with the change approval (raayonitCardLookup.ts); re-exported for existing callers.
+export { findCard }
 
 /** Every card of this project with its canonical key (cards with none are not mirrored). */
 export async function readCards(db: Firestore): Promise<{ key: string; id: string; data: Data }[]> {

@@ -100,8 +100,8 @@ describe('the Changed businesses tab', () => {
     const panel = readFileSync('components/admin/inventory/RaayonitCardsPanel.tsx', 'utf8')
     expect(panel).toContain('WORKFLOW_TABS')
     expect(panel).toContain('<ReviewList')
-    expect(readFileSync('lib/admin/translations/he.ts', 'utf8')).toContain("'rc.tab.changed': 'עסקים שהשתנו'")
-    expect(readFileSync('lib/admin/translations/en.ts', 'utf8')).toContain("'rc.tab.changed': 'Changed businesses'")
+    expect(readFileSync('lib/admin/translations/he.ts', 'utf8')).toContain("'rc.tab.changed': 'שינויים לאישור'")
+    expect(readFileSync('lib/admin/translations/en.ts', 'utf8')).toContain("'rc.tab.changed': 'Changes for review'")
   })
 })
 

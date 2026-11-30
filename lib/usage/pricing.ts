@@ -3,7 +3,8 @@ import type { UsageCounters } from './usageTypes'
 // What each metered service costs, for the estimates on /admin/system/costs
 // (lib/usage/usageReport.ts). Constants, not env vars, so DEV and PROD
 // always price alike. Google bills in USD and is converted at the live USD/ILS rate (USD_TO_ILS is the fallback);
-// the 019 OTP rates are flat shekel constants with no monthly free allowance:
+// the 019 OTP rates are flat shekel constants with no monthly free allowance (the only free units are the 5 bonus SMS credits 019 granted
+// once, which usageReport.ts takes off the first SMS sends of the account's lifetime):
 // 0.02 ₪ per SMS (Israeli numbers) and 0.075 ₪ per WhatsApp message (other
 // countries), as contracted with 019 (verified 2026-11). What 019 packages
 // were bought is tracked apart, as a lifetime quota (lib/usage/quota.ts). These are estimates from
@@ -130,7 +131,7 @@ export const SKUS: readonly MeteredSku[] = [
     usage: (c) => c.gateway019.smsOtpSent,
     freePerMonth: 0,
     tiers: [{ upTo: Infinity, unitPrice: ils(0.02) }],
-    note: () => 'Israeli numbers · counted when 019 accepts the send',
+    note: () => 'Israeli numbers · counted when 019 accepts the send · the first 5 sends use 019\'s free bonus credits',
   },
   {
     id: 'wa019Otp',

@@ -1,6 +1,6 @@
 import { DEFAULT_SUBSCRIPTIONS, normalizeSubscriptions, priceOf, type FixedSubscription } from './fixedSubscriptions'
 import { grossCostIls, netCostIls, PRICES_VERIFIED_AT, SKUS, THRESHOLDS, toIls, tranzilaMonthIls, tranzilaPlanIls, USD_TO_ILS, vatIls, withVatIls, type Money, type MeteredSku, type SkuId, type VendorId } from './pricing'
-import { buildQuota, QUOTA_CHANNELS, type QuotaChannel, type QuotaInput, type QuotaReport } from './quota'
+import { buildQuota, freeCreditsLeft, QUOTA_CHANNELS, type QuotaChannel, type QuotaInput, type QuotaReport } from './quota'
 import { countersOf, emptyCounters, isMonthKey, usageEnvOf, type UsageCounters, type UsageEnv } from './usageTypes'
 
 // One month of this deployment's own counters, priced for
@@ -123,6 +123,8 @@ export interface UsageSource {
   counters: UsageCounters
   /** Lifetime 019 sends per channel. */
   lifetime: Record<QuotaChannel, number>
+  /** Lifetime 019 sends of the months BEFORE `month`: what already used the free bonus credits (missing from an older peer: derived). */
+  lifetimeBefore: Record<QuotaChannel, number>
   /** The stored 019 package quota (missing: the default). */
   quota: Partial<Record<QuotaChannel, number>>
   tranzila: TranzilaUsage
@@ -139,12 +141,22 @@ export function parseUsageSource(raw: unknown): UsageSource | null {
   const tr = (r.tranzila && typeof r.tranzila === 'object' ? r.tranzila : {}) as Record<string, unknown>
   const life = (r.lifetime && typeof r.lifetime === 'object' ? r.lifetime : {}) as Record<string, unknown>
   const quota = (r.quota && typeof r.quota === 'object' ? r.quota : {}) as Record<string, unknown>
+  const lifetime = { sms: count(life.sms), whatsapp: count(life.whatsapp) }
+  const before = (r.lifetimeBefore && typeof r.lifetimeBefore === 'object' ? r.lifetimeBefore : null) as Record<string, unknown> | null
+  const counters = countersOf(r.counters)
+  // An older peer sends no per-month split: assume the month is the newest, so everything else came before it.
+  const monthSent = { sms: counters.gateway019.smsOtpSent, whatsapp: counters.gateway019.whatsappOtpSent }
+  const lifetimeBefore = {
+    sms: before ? count(before.sms) : Math.max(0, lifetime.sms - monthSent.sms),
+    whatsapp: before ? count(before.whatsapp) : Math.max(0, lifetime.whatsapp - monthSent.whatsapp),
+  }
   return {
     projectId: r.projectId,
     month: r.month,
     months: Array.isArray(r.months) ? r.months.filter(isMonthKey).slice(0, 48) : [],
-    counters: countersOf(r.counters),
-    lifetime: { sms: count(life.sms), whatsapp: count(life.whatsapp) },
+    counters,
+    lifetime,
+    lifetimeBefore,
     quota: Object.fromEntries(QUOTA_CHANNELS.flatMap((c) => (typeof quota[c] === 'number' ? [[c, quota[c]]] : []))),
     tranzila: { configured: tr.configured === true, transactions: count(tr.transactions), volumeIls: count(tr.volumeIls), unavailable: tr.unavailable === true },
     subscriptions: normalizeSubscriptions(r.subscriptions),
@@ -214,8 +226,10 @@ export function meterStatus(coverage: number | null, billable: number): MeterSta
   return 'ok'
 }
 
-export function usageLine(sku: MeteredSku, counters: UsageCounters, rate: number = USD_TO_ILS.rate): UsageLine {
+export function usageLine(sku: MeteredSku, counters: UsageCounters, rate: number = USD_TO_ILS.rate, freeCredits?: number): UsageLine {
   const used = sku.usage(counters)
+  // A lifetime free bonus (019 SMS: 5 credits) replaces the monthly allowance with what is left of it this month, so the cost maths below stay one path.
+  if (freeCredits !== undefined && sku.freePerMonth !== null) sku = { ...sku, freePerMonth: freeCredits }
   const free = sku.freePerMonth
   const billable = free === null ? 0 : Math.max(0, used - free)
   const coverage = free ? used / free : null
@@ -248,7 +262,7 @@ export interface UnifiedMeta {
   perEnv?: Record<UsageSide, UsageCounters | null>
 }
 
-export function buildUsageReport(input: { month: string; months: string[]; projectId: string; counters: UsageCounters; now?: Date; quota?: QuotaInput; fx?: FxInfo; subscriptions?: readonly FixedSubscription[]; tranzila?: TranzilaUsage; unified?: UnifiedMeta }): UsageReport {
+export function buildUsageReport(input: { month: string; months: string[]; projectId: string; counters: UsageCounters; now?: Date; quota?: QuotaInput; lifetimeBefore?: Partial<Record<QuotaChannel, number>>; fx?: FxInfo; subscriptions?: readonly FixedSubscription[]; tranzila?: TranzilaUsage; unified?: UnifiedMeta }): UsageReport {
   const fx = input.fx ?? DEFAULT_FX
   const now = input.now ?? new Date()
   // Shown only when there is something to show: simulated sends (DEV, or a misconfigured PROD) and
@@ -256,7 +270,9 @@ export function buildUsageReport(input: { month: string; months: string[]; proje
   const perEnv = input.unified?.perEnv
   const sideUsage = (sku: MeteredSku, counters: UsageCounters | null | undefined) => (counters ? sku.usage(counters) : null)
   const lines = SKUS.map((sku) => {
-    const line = usageLine(sku, input.counters, fx.usdToIls)
+    // The 5 free 019 SMS credits are the account's first sends ever, so what is left of them depends on the sends of earlier months.
+    const freeCredits = sku.id === 'sms019Otp' && input.lifetimeBefore ? freeCreditsLeft('sms', input.lifetimeBefore.sms ?? 0) : undefined
+    const line = usageLine(sku, input.counters, fx.usdToIls, freeCredits)
     return perEnv ? { ...line, byEnv: { prod: sideUsage(sku, perEnv.prod), dev: sideUsage(sku, perEnv.dev) } } : line
   }).filter((line) => !SHOWN_WHEN_USED.includes(line.skuId) || line.used > 0)
   const groups: UsageGroup[] = VENDORS.map(({ vendor, label }) => {
@@ -391,6 +407,7 @@ export function buildUnifiedReport(input: UnifiedInput): UsageReport {
       volumeIls: sum((source) => source.tranzila.volumeIls),
       unavailable: chosen.some((source) => source.tranzila.unavailable),
     },
+    lifetimeBefore: { sms: sum((source) => source.lifetimeBefore.sms), whatsapp: sum((source) => source.lifetimeBefore.whatsapp) },
     quota: { sent: { sms: sum((source) => source.lifetime.sms), whatsapp: sum((source) => source.lifetime.whatsapp) }, quota: { sms: quotaFrom?.quota.sms, whatsapp: quotaFrom?.quota.whatsapp } },
     unified: {
       scope,

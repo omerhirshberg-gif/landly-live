@@ -20,7 +20,11 @@ export const USAGE_COLLECTION = 'apiUsageStats'
 // default). Its id is not a month key, so month listings skip it.
 export const QUOTA_DOC_ID = 'quota019'
 /** What each channel starts with when no quota is stored: the packages bought from 019. */
-export const DEFAULT_SMS_QUOTA = 1005
+export const SMS_PURCHASED_QUOTA = 1000
+/** Bonus SMS credits 019 granted with the package: the first sends of the account's lifetime, billed at 0 ₪. */
+export const SMS_FREE_CREDITS = 5
+/** The SMS total 019 shows: 1,000 purchased + 5 free bonus. */
+export const DEFAULT_SMS_QUOTA = SMS_PURCHASED_QUOTA + SMS_FREE_CREDITS
 export const DEFAULT_WHATSAPP_QUOTA = 1000
 /** What one top-up adds: fixed on the server, never taken from the client. */
 export const TOPUP_AMOUNT = 1000

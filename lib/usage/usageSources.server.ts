@@ -56,6 +56,7 @@ export async function loadLocalUsageSource(month: string): Promise<UsageSource> 
     months,
     counters: countersOf(data),
     lifetime: sumLifetime(own),
+    lifetimeBefore: sumLifetime(own, month),
     quota: { ...(stored(QUOTA_FIELD.sms) !== undefined ? { sms: stored(QUOTA_FIELD.sms) } : {}), ...(stored(QUOTA_FIELD.whatsapp) !== undefined ? { whatsapp: stored(QUOTA_FIELD.whatsapp) } : {}) },
     tranzila,
     subscriptions,
