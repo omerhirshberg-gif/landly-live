@@ -6,6 +6,7 @@ import type { UsageGroup, UsageLine } from '@/lib/usage/usageReport'
 import type { QuotaChannel, QuotaReport } from '@/lib/usage/quota'
 import FreeTierMeter from './FreeTierMeter'
 import QuotaControl from './QuotaControl'
+import QuotaMeter from './QuotaMeter'
 
 // Per-service usage and cost, grouped by vendor (Google Cloud, 019
 // Gateway, Meta WhatsApp) with each group's subtotal: a table from md, a stacked card per
@@ -16,14 +17,37 @@ import QuotaControl from './QuotaControl'
 const QUOTA_CHANNEL: Partial<Record<UsageLine['skuId'], QuotaChannel>> = { sms019Otp: 'sms', wa019Otp: 'whatsapp' }
 
 export interface QuotaProps {
+  /** The 019 package is bought and topped up on Production only: elsewhere the meter is shown without the button. */
+  readOnly?: boolean
   quota: QuotaReport
   onQuota: (channel: QuotaChannel, quota: number) => void
   onStale: () => void
 }
 
-function LineQuota({ line, quota, onQuota, onStale }: { line: UsageLine } & QuotaProps) {
+function LineQuota({ line, quota, onQuota, onStale, readOnly }: { line: UsageLine } & QuotaProps) {
+  const { t } = useAdminT()
   const channel = QUOTA_CHANNEL[line.skuId]
   if (!channel) return null
+  if (readOnly) {
+    const state = quota[channel]
+    return (
+      <div className="mt-2.5 space-y-2">
+        <div className="flex items-baseline justify-between gap-3 text-xs">
+          <span className="text-adm-muted">{t('usage.quota.lifetime')}</span>
+          <span className="font-semibold text-adm-text">
+            <Num>
+              {formatCount(state.sent)} / {formatCount(state.quota)}
+            </Num>
+          </span>
+        </div>
+        <QuotaMeter service={line.service} pct={state.pct} status={state.status} />
+        <span className="flex items-center gap-1.5 text-xs text-adm-muted">
+          <i className="fa-solid fa-lock" aria-hidden="true" />
+          {t('usage.manageOnProd')}
+        </span>
+      </div>
+    )
+  }
   return <QuotaControl channel={channel} service={line.service} state={quota[channel]} onQuota={onQuota} onStale={onStale} />
 }
 
@@ -45,6 +69,21 @@ function Num({ children, className = '' }: { children: React.ReactNode; classNam
 
 const used = (line: UsageLine) => `${line.isUpperBound ? '≤ ' : ''}${formatCount(line.used)}`
 const hasMeter = (line: UsageLine): line is UsageLine & { coverage: number } => line.coverage !== null
+
+/** Combined view: how many of the units came from each environment (`PROD: X · DEV: Y`). */
+function EnvSplit({ line, className = '' }: { line: UsageLine; className?: string }) {
+  const { t } = useAdminT()
+  if (!line.byEnv) return null
+  const part = (value: number | null) => `\u2066${value === null ? '–' : formatCount(value)}\u2069`
+  return (
+    <span className={`flex items-center gap-1.5 text-xs text-adm-muted ${className}`}>
+      <i className="fa-solid fa-code-branch" aria-hidden="true" />
+      <bdi dir="ltr" className="tabular-nums">
+        {t('usage.split', { prod: part(line.byEnv.prod), dev: part(line.byEnv.dev) })}
+      </bdi>
+    </span>
+  )
+}
 
 function LineNote({ line, className = '' }: { line: UsageLine; className?: string }) {
   const { t } = useAdminT()
@@ -89,6 +128,7 @@ function MobileGroup({ group, ...quota }: { group: UsageGroup } & QuotaProps) {
               <div className="min-w-0">
                 <p className="font-semibold text-adm-text"><bdi>{line.service}</bdi></p>
                 <LineNote line={line} className="mt-0.5" />
+                <EnvSplit line={line} className="mt-1" />
               </div>
               <div className="shrink-0 text-end">
                 <Num className="block font-bold text-adm-text">{formatIls(line.netIls)}</Num>
@@ -160,6 +200,7 @@ export default function UsageBreakdown({ groups, ...quota }: { groups: UsageGrou
                   <th scope="row" className="w-[34%] py-4 ps-6 pe-3 text-start font-normal">
                     <span className="font-semibold text-adm-text"><bdi>{line.service}</bdi></span>
                     <LineNote line={line} className="mt-0.5" />
+                    <EnvSplit line={line} className="mt-1" />
                     {hasMeter(line) && <FreeTierMeter service={line.service} coverage={line.coverage} status={line.status} />}
                     <LineQuota line={line} {...quota} />
                   </th>

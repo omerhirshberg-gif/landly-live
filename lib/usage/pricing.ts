@@ -208,16 +208,36 @@ export function toIls(money: Money, rate: number = USD_TO_ILS.rate): number {
 }
 
 /**
- * Tranzila's fee on card payments (lib/usage/tranzilaCost.server.ts counts the
- * month's paid orders): per transaction in shekels, plus `percent` percentage
- * points of the volume (1.2 means 1.2%). Both are 0 until the contracted rates
- * are final; update them here, in code. Charged only once TRANZILA_TERMINAL is set.
+ * Tranzila's contract (lib/usage/tranzilaCost.server.ts counts the month's paid orders): a flat monthly fee from `startMonth` on, a one-time
+ * setup fee charged in `setupMonth`, and, on top, `perTransactionIls` per payment plus `percent` percentage points of the volume (1.2 means 1.2%).
+ * The per-payment rates are 0 until they are final. Update everything here, in code. Net of VAT, like every other line.
  */
-export const TRANZILA_FEE = { perTransactionIls: 0, percent: 0 }
+export interface TranzilaFee {
+  perTransactionIls: number
+  percent: number
+  monthlyIls: number
+  setupIls: number
+  /** The first UTC month the monthly fee is charged ('YYYY-MM'). */
+  startMonth: string
+  /** The UTC month the one-time setup fee was charged. */
+  setupMonth: string
+}
+export const TRANZILA_FEE: TranzilaFee = { perTransactionIls: 0, percent: 0, monthlyIls: 245.9, setupIls: 350, startMonth: '2026-11', setupMonth: '2026-11' }
 
-export function tranzilaFeeIls(transactions: number, volumeIls: number, fee: { perTransactionIls: number; percent: number } = TRANZILA_FEE): number {
+/** The plan part of the month: the monthly fee from the start month on, plus the setup fee in its month (no payments needed). */
+export function tranzilaPlanIls(month: string, fee: TranzilaFee = TRANZILA_FEE): { monthlyIls: number; setupIls: number } {
+  return { monthlyIls: month >= fee.startMonth ? fee.monthlyIls : 0, setupIls: month === fee.setupMonth ? fee.setupIls : 0 }
+}
+
+export function tranzilaFeeIls(transactions: number, volumeIls: number, fee: Pick<TranzilaFee, 'perTransactionIls' | 'percent'> = TRANZILA_FEE): number {
   if (transactions <= 0) return 0
   return transactions * fee.perTransactionIls + (volumeIls * fee.percent) / 100
+}
+
+/** Everything Tranzila bills for the month: plan fees plus the per-payment fee. */
+export function tranzilaMonthIls(month: string, transactions: number, volumeIls: number, fee: TranzilaFee = TRANZILA_FEE): number {
+  const plan = tranzilaPlanIls(month, fee)
+  return plan.monthlyIls + plan.setupIls + tranzilaFeeIls(transactions, volumeIls, fee)
 }
 
 export const vatIls = (netIls: number): number => netIls * VAT_RATE

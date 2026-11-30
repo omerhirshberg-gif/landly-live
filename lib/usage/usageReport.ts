@@ -1,7 +1,7 @@
-import { DEFAULT_SUBSCRIPTIONS, priceOf, type FixedSubscription } from './fixedSubscriptions'
-import { grossCostIls, netCostIls, PRICES_VERIFIED_AT, SKUS, THRESHOLDS, toIls, tranzilaFeeIls, USD_TO_ILS, vatIls, withVatIls, type Money, type MeteredSku, type SkuId, type VendorId } from './pricing'
-import { buildQuota, type QuotaInput, type QuotaReport } from './quota'
-import { usageEnvOf, type UsageCounters, type UsageEnv } from './usageTypes'
+import { DEFAULT_SUBSCRIPTIONS, normalizeSubscriptions, priceOf, type FixedSubscription } from './fixedSubscriptions'
+import { grossCostIls, netCostIls, PRICES_VERIFIED_AT, SKUS, THRESHOLDS, toIls, tranzilaMonthIls, tranzilaPlanIls, USD_TO_ILS, vatIls, withVatIls, type Money, type MeteredSku, type SkuId, type VendorId } from './pricing'
+import { buildQuota, QUOTA_CHANNELS, type QuotaChannel, type QuotaInput, type QuotaReport } from './quota'
+import { countersOf, emptyCounters, isMonthKey, usageEnvOf, type UsageCounters, type UsageEnv } from './usageTypes'
 
 // One month of this deployment's own counters, priced for
 // /admin/system/costs: Vercel Production shows the PROD project, local and
@@ -38,6 +38,8 @@ export interface UsageLine {
   coverage: number | null
   status: MeterStatus
   isUpperBound: boolean
+  /** Combined view only: the units each environment contributed (null: that side could not be read). */
+  byEnv?: { prod: number | null; dev: number | null }
   note: string | null
   /** Pre-formatted values for the translated note (`usage.note.<skuId>`). */
   noteParams: Record<string, string>
@@ -90,15 +92,95 @@ export interface FixedLine {
   /** Tranzila: paid orders and their volume. */
   transactions: number | null
   volumeIls: number | null
+  /** Tranzila: the flat monthly fee and the one-time setup fee billed in this month (0: none this month). */
+  monthlyIls: number | null
+  setupIls: number | null
   unavailable: boolean
+}
+
+/** Which environments a report covers: both added together (the real bill), or one environment priced on its own. */
+export type UsageScope = 'combined' | 'prod' | 'dev'
+export const USAGE_SCOPES: readonly UsageScope[] = ['combined', 'prod', 'dev']
+export const isUsageScope = (value: unknown): value is UsageScope => value === 'combined' || value === 'prod' || value === 'dev'
+
+/** The two environments of the shared billing accounts. */
+export type UsageSide = 'prod' | 'dev'
+export const peerSide = (side: UsageSide): UsageSide => (side === 'prod' ? 'dev' : 'prod')
+
+/** `local`: read from this deployment's own project; `peer`: read over the signed bridge. */
+export type SourceStatus = 'local' | 'peer' | 'unavailable' | 'unconfigured'
+export interface SourceState {
+  status: SourceStatus
+  projectId: string | null
+}
+export const isSourceLive = (state: SourceState): boolean => state.status === 'local' || state.status === 'peer'
+
+/** One project's raw units for a month: all that crosses the bridge, never money and never a credential. */
+export interface UsageSource {
+  projectId: string
+  month: string
+  months: string[]
+  counters: UsageCounters
+  /** Lifetime 019 sends per channel. */
+  lifetime: Record<QuotaChannel, number>
+  /** The stored 019 package quota (missing: the default). */
+  quota: Partial<Record<QuotaChannel, number>>
+  tranzila: TranzilaUsage
+  subscriptions: FixedSubscription[]
+}
+
+const count = (value: unknown): number => (typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : 0)
+
+/** An untrusted peer answer made safe, or null when it is not a usage source. Never throws. */
+export function parseUsageSource(raw: unknown): UsageSource | null {
+  if (!raw || typeof raw !== 'object') return null
+  const r = raw as Record<string, unknown>
+  if (typeof r.projectId !== 'string' || !isMonthKey(r.month)) return null
+  const tr = (r.tranzila && typeof r.tranzila === 'object' ? r.tranzila : {}) as Record<string, unknown>
+  const life = (r.lifetime && typeof r.lifetime === 'object' ? r.lifetime : {}) as Record<string, unknown>
+  const quota = (r.quota && typeof r.quota === 'object' ? r.quota : {}) as Record<string, unknown>
+  return {
+    projectId: r.projectId,
+    month: r.month,
+    months: Array.isArray(r.months) ? r.months.filter(isMonthKey).slice(0, 48) : [],
+    counters: countersOf(r.counters),
+    lifetime: { sms: count(life.sms), whatsapp: count(life.whatsapp) },
+    quota: Object.fromEntries(QUOTA_CHANNELS.flatMap((c) => (typeof quota[c] === 'number' ? [[c, quota[c]]] : []))),
+    tranzila: { configured: tr.configured === true, transactions: count(tr.transactions), volumeIls: count(tr.volumeIls), unavailable: tr.unavailable === true },
+    subscriptions: normalizeSubscriptions(r.subscriptions),
+  }
+}
+
+/** Every counter of every part added up (the units the shared free tiers are measured against). */
+export function sumCounters(parts: readonly UsageCounters[]): UsageCounters {
+  const total = emptyCounters() as unknown as Record<string, Record<string, unknown>>
+  for (const part of parts) {
+    for (const [group, values] of Object.entries(part as unknown as Record<string, Record<string, unknown>>)) {
+      for (const [key, value] of Object.entries(values)) {
+        if (typeof value === 'number') total[group]![key] = (total[group]![key] as number) + value
+        else if (value && typeof value === 'object') {
+          const child = (total[group]![key] ?? {}) as Record<string, number>
+          for (const [leaf, n] of Object.entries(value as Record<string, number>)) child[leaf] = (child[leaf] ?? 0) + n
+          total[group]![key] = child
+        }
+      }
+    }
+  }
+  return total as unknown as UsageCounters
 }
 
 export interface UsageReport {
   month: string
   /** Months with counters, newest first, always including `month` and the current one. */
   months: string[]
+  /** The projects the figures come from (both, joined with ` + `, when combined). */
   projectId: string
+  /** The deployment that built the report: editing fixed fees and the 019 quota is only allowed on `prod`. */
   environment: UsageEnv
+  /** What the figures cover (see UsageScope). */
+  scope: UsageScope
+  /** How each environment was read; the other side may be unavailable without failing the report. */
+  sources: Record<UsageSide, SourceState>
   groups: UsageGroup[]
   totals: { grossIls: number; netIls: number; freeCoveragePct: number; otpSent: number }
   /** Fixed plan fees and platform tiers; Resend's free tier is shown here but billed in the metered lines. */
@@ -157,12 +239,26 @@ export function usageLine(sku: MeteredSku, counters: UsageCounters, rate: number
 
 const sum = (lines: UsageLine[], key: 'grossIls' | 'netIls') => lines.reduce((total, line) => total + line[key], 0)
 
-export function buildUsageReport(input: { month: string; months: string[]; projectId: string; counters: UsageCounters; now?: Date; quota?: QuotaInput; fx?: FxInfo; subscriptions?: readonly FixedSubscription[]; tranzila?: TranzilaUsage }): UsageReport {
+export interface UnifiedMeta {
+  scope: UsageScope
+  /** The deployment that built the report. */
+  environment: UsageEnv
+  sources: Record<UsageSide, SourceState>
+  /** Combined view: each side's own counters, for the PROD / DEV split of every row (null: unreadable). */
+  perEnv?: Record<UsageSide, UsageCounters | null>
+}
+
+export function buildUsageReport(input: { month: string; months: string[]; projectId: string; counters: UsageCounters; now?: Date; quota?: QuotaInput; fx?: FxInfo; subscriptions?: readonly FixedSubscription[]; tranzila?: TranzilaUsage; unified?: UnifiedMeta }): UsageReport {
   const fx = input.fx ?? DEFAULT_FX
   const now = input.now ?? new Date()
   // Shown only when there is something to show: simulated sends (DEV, or a misconfigured PROD) and
   // the Meta OTPs of months before OTPs moved to 019.
-  const lines = SKUS.map((sku) => usageLine(sku, input.counters, fx.usdToIls)).filter((line) => !SHOWN_WHEN_USED.includes(line.skuId) || line.used > 0)
+  const perEnv = input.unified?.perEnv
+  const sideUsage = (sku: MeteredSku, counters: UsageCounters | null | undefined) => (counters ? sku.usage(counters) : null)
+  const lines = SKUS.map((sku) => {
+    const line = usageLine(sku, input.counters, fx.usdToIls)
+    return perEnv ? { ...line, byEnv: { prod: sideUsage(sku, perEnv.prod), dev: sideUsage(sku, perEnv.dev) } } : line
+  }).filter((line) => !SHOWN_WHEN_USED.includes(line.skuId) || line.used > 0)
   const groups: UsageGroup[] = VENDORS.map(({ vendor, label }) => {
     const own = lines.filter((line) => line.vendor === vendor)
     return { vendor, label, lines: own, grossIls: sum(own, 'grossIls'), netIls: sum(own, 'netIls') }
@@ -171,13 +267,22 @@ export function buildUsageReport(input: { month: string; months: string[]; proje
   const meteredNet = sum(lines, 'netIls')
   const grossIls = meteredGross
   const netIls = meteredNet
-  const fixed = buildFixed(input.subscriptions ?? DEFAULT_SUBSCRIPTIONS, input.tranzila ?? NO_TRANZILA, lines, fx.usdToIls)
+  const fixed = buildFixed(input.subscriptions ?? DEFAULT_SUBSCRIPTIONS, input.tranzila ?? NO_TRANZILA, lines, fx.usdToIls, input.month, input.unified?.scope !== 'dev')
   const months = [...new Set([...input.months, input.month, now.toISOString().slice(0, 7)])].sort().reverse()
+  const own = usageEnvOf(input.projectId)
+  const unified: UnifiedMeta = input.unified ?? {
+    // A single project's report: the legacy shape, which covers its own environment only.
+    scope: own === 'prod' ? 'prod' : 'dev',
+    environment: own,
+    sources: { prod: { status: own === 'prod' ? 'local' : 'unconfigured', projectId: own === 'prod' ? input.projectId : null }, dev: { status: own === 'prod' ? 'unconfigured' : 'local', projectId: own === 'prod' ? null : input.projectId } },
+  }
   return {
     month: input.month,
     months,
     projectId: input.projectId,
-    environment: usageEnvOf(input.projectId),
+    environment: unified.environment,
+    scope: unified.scope,
+    sources: unified.sources,
     groups,
     totals: {
       grossIls,
@@ -197,8 +302,8 @@ export function buildUsageReport(input: { month: string; months: string[]; proje
 }
 
 /** Plan fees at the live rate, Resend's free-tier meter (its overage is in the metered lines), and Tranzila's fee. */
-function buildFixed(subscriptions: readonly FixedSubscription[], tranzila: TranzilaUsage, lines: UsageLine[], rate: number): { lines: FixedLine[]; netIls: number } {
-  const none = { used: null, freeAllowance: null, transactions: null, volumeIls: null, unavailable: false }
+function buildFixed(subscriptions: readonly FixedSubscription[], tranzila: TranzilaUsage, lines: UsageLine[], rate: number, month: string, planFees: boolean): { lines: FixedLine[]; netIls: number } {
+  const none = { used: null, freeAllowance: null, transactions: null, volumeIls: null, monthlyIls: null, setupIls: null, unavailable: false }
   const out: FixedLine[] = subscriptions.map((item) => ({
     ...none,
     id: item.id,
@@ -220,7 +325,9 @@ function buildFixed(subscriptions: readonly FixedSubscription[], tranzila: Tranz
     used: resend?.used ?? 0,
     freeAllowance: resend?.freeAllowance ?? null,
   })
-  const fee = tranzila.configured ? tranzilaFeeIls(tranzila.transactions, tranzila.volumeIls) : 0
+  // The contract fees are billed whether or not the terminal is live yet; they belong to the shared account, so the DEV-only view carries none.
+  const plan = planFees ? tranzilaPlanIls(month) : { monthlyIls: 0, setupIls: 0 }
+  const fee = planFees ? tranzilaMonthIls(month, tranzila.configured ? tranzila.transactions : 0, tranzila.configured ? tranzila.volumeIls : 0) : 0
   out.push({
     ...none,
     id: 'tranzila',
@@ -229,6 +336,8 @@ function buildFixed(subscriptions: readonly FixedSubscription[], tranzila: Tranz
     status: tranzila.configured ? 'active' : 'notConfigured',
     price: null,
     netIls: fee,
+    monthlyIls: plan.monthlyIls,
+    setupIls: plan.setupIls,
     transactions: tranzila.configured ? tranzila.transactions : null,
     volumeIls: tranzila.configured ? tranzila.volumeIls : null,
     unavailable: tranzila.unavailable,
@@ -239,4 +348,55 @@ function buildFixed(subscriptions: readonly FixedSubscription[], tranzila: Tranz
 /** Every line of the report, in group order. */
 export function reportLines(report: Pick<UsageReport, 'groups'>): UsageLine[] {
   return report.groups.flatMap((group) => group.lines)
+}
+
+/** The environments' sources as read: null when that side could not be read. */
+export interface UnifiedInput {
+  month: string
+  scope: UsageScope
+  /** The deployment building the report. */
+  own: UsageSide
+  environment: UsageEnv
+  sides: Record<UsageSide, UsageSource | null>
+  sources: Record<UsageSide, SourceState>
+  fx?: FxInfo
+  now?: Date
+}
+
+/**
+ * Sums the chosen environments' raw units FIRST and prices them once, so the free tiers both projects share (500k translated
+ * characters, 10k calls per Places SKU, ...) are used up once, like the real invoice. One environment alone is priced on its own.
+ * Fixed plans (Vercel Pro) come from ONE list, PROD's, and are never added twice; the 019 package is one purchase (PROD's quota)
+ * measured against both environments' lifetime sends.
+ */
+export function buildUnifiedReport(input: UnifiedInput): UsageReport {
+  const { scope, sides } = input
+  const chosen = (scope === 'combined' ? (['prod', 'dev'] as const) : ([scope] as const)).flatMap((side) => (sides[side] ? [sides[side]!] : []))
+  const reference = chosen[0] ?? sides[input.own] ?? sides[peerSide(input.own)]
+  const subscriptions = scope === 'dev' ? [] : (sides.prod ?? sides[input.own] ?? undefined)?.subscriptions
+  const quotaFrom = sides.prod ?? chosen[0]
+  const sum = (pick: (source: UsageSource) => number) => chosen.reduce((total, source) => total + pick(source), 0)
+  const projects = chosen.map((source) => source.projectId)
+  return buildUsageReport({
+    month: input.month,
+    months: [...new Set(chosen.flatMap((source) => source.months))].sort().reverse(),
+    projectId: projects.length ? projects.join(' + ') : (reference?.projectId ?? ''),
+    counters: sumCounters(chosen.map((source) => source.counters)),
+    fx: input.fx,
+    now: input.now,
+    subscriptions,
+    tranzila: {
+      configured: chosen.some((source) => source.tranzila.configured),
+      transactions: sum((source) => source.tranzila.transactions),
+      volumeIls: sum((source) => source.tranzila.volumeIls),
+      unavailable: chosen.some((source) => source.tranzila.unavailable),
+    },
+    quota: { sent: { sms: sum((source) => source.lifetime.sms), whatsapp: sum((source) => source.lifetime.whatsapp) }, quota: { sms: quotaFrom?.quota.sms, whatsapp: quotaFrom?.quota.whatsapp } },
+    unified: {
+      scope,
+      environment: input.environment,
+      sources: input.sources,
+      perEnv: scope === 'combined' ? { prod: sides.prod?.counters ?? null, dev: sides.dev?.counters ?? null } : undefined,
+    },
+  })
 }

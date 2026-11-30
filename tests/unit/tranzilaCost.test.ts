@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { TRANZILA_FEE, tranzilaFeeIls } from '@/lib/usage/pricing'
+import { TRANZILA_FEE, tranzilaFeeIls, tranzilaMonthIls } from '@/lib/usage/pricing'
 import { buildUsageReport, NO_TRANZILA } from '@/lib/usage/usageReport'
 import { emptyCounters } from '@/lib/usage/usageTypes'
 
@@ -32,9 +32,13 @@ afterEach(() => {
 })
 
 describe('Tranzila fee constants', () => {
-  it('ship at zero, so the fee is 0 until real rates are set in code', () => {
-    expect(TRANZILA_FEE).toEqual({ perTransactionIls: 0, percent: 0 })
+  it('carry the contract: 245.90 a month from November 2026 and a one-time 350 setup in November, per-payment rates still 0', () => {
+    expect(TRANZILA_FEE).toEqual({ perTransactionIls: 0, percent: 0, monthlyIls: 245.9, setupIls: 350, startMonth: '2026-11', setupMonth: '2026-11' })
     expect(tranzilaFeeIls(50, 5000)).toBe(0)
+    expect(tranzilaMonthIls('2026-10', 50, 5000)).toBe(0)
+    expect(tranzilaMonthIls('2026-11', 0, 0)).toBeCloseTo(595.9, 10)
+    expect(tranzilaMonthIls('2026-12', 0, 0)).toBeCloseTo(245.9, 10)
+    expect(tranzilaMonthIls('2027-01', 50, 5000)).toBeCloseTo(245.9, 10)
   })
   it('computes a per-transaction plus percentage fee', () => {
     expect(tranzilaFeeIls(10, 1000, { perTransactionIls: 0.3, percent: 1.5 })).toBeCloseTo(3 + 15, 10)
