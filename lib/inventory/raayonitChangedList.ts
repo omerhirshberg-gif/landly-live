@@ -108,3 +108,14 @@ export function rowErrorKey(status: number | null, message = ''): RowErrorKey {
   if (status === 404) return 'rc.rv.err.notFound'
   return 'rc.rv.err.generic'
 }
+
+/** A linked change the server could not decide (POST /api/admin/inventory/changes `failed`). */
+export interface LinkedRowFailure { id: string; status: number; error: string }
+/** The `failed` list of a decision answer, made safe (anything malformed is dropped; an older server sends none). */
+export function linkedFailures(raw: unknown): LinkedRowFailure[] {
+  if (!Array.isArray(raw)) return []
+  return raw.flatMap((f) => {
+    const o = (f && typeof f === 'object' ? f : {}) as Record<string, unknown>
+    return typeof o.id === 'string' && o.id ? [{ id: o.id, status: typeof o.status === 'number' ? o.status : 500, error: typeof o.error === 'string' ? o.error : '' }] : []
+  })
+}

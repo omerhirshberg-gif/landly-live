@@ -702,6 +702,8 @@ html.wa-hidden .wa-widget{display:none;}
 /* The overscroll area behind the shell matches it, so a rubber-band never flashes white. */
 html:has(.admin-scale:not(.adm-light)),html:has(.admin-scale:not(.adm-light)) body{background:#131314;}
 html:has(.admin-scale.adm-light),html:has(.admin-scale.adm-light) body{background:#F8FAFC;}
+/* The admin header names the environment itself (AdminEnvironmentBadge), so the site's floating `next dev` badge would only cover admin controls. */
+html:has(.admin-scale) [data-dev-badge]{display:none;}
 .admin-scale:not(.adm-light) select.admin-select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%239AA0A6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");}
 .admin-scale:not(.adm-light) select option{background:#1E1F20;color:#E3E3E3;}
 /* Browser autofill paints its own pale background over a field; keep it on the token surface. */

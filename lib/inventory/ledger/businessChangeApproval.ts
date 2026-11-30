@@ -10,6 +10,11 @@ import { resolveChangeCard, type ResolvedCard } from '../raayonitCardLookup'
 
 export const ARCHIVED_REASON = 'removed_from_raayonit_catalog'
 
+/** A linked change ("also apply to linked businesses") that could not be decided: its id, an HTTP-like status and a safe message. */
+export interface LinkedFailure { id: string; status: number; error: string }
+export const linkedFailure = (id: string, error: unknown): LinkedFailure =>
+  error instanceof PaymentError ? { id, status: error.status, error: error.message } : { id, status: 500, error: 'Could not apply the change.' }
+
 export interface ApprovalDeps {
   origin?: string
   translateBatch?: TranslateBatch
@@ -68,6 +73,11 @@ export async function approveBusinessChange(db: Firestore, changeId: string, act
     // A reused card id from the other environment is replaced by this project's card for the brand, or dropped (the sync then matches by key).
     const reuseCard = typeof change.payload.reuseOfferId === 'string' ? await resolveChangeCard(db, { key: change.key, payload: { reuseOfferId: change.payload.reuseOfferId } }) : null
     const reuse = reuseCard ? new Map([[brand.key, reuseCard.id]]) : undefined
+    // The row then names this project's card, so the mirror, the undo and later reads never chase the other environment's id.
+    if (reuseCard && reuseCard.id !== change.payload.reuseOfferId) {
+      change.payload = { ...change.payload, reuseOfferId: reuseCard.id }
+      await ref.update({ payload: change.payload })
+    }
     const known = change.payload.known === true
     const later: (() => Promise<void>)[] = []
     await (deps.apply ?? syncRaayonitCatalog)(db, {

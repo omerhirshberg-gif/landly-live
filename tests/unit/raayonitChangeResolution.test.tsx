@@ -151,7 +151,7 @@ describe('ChangedCard', () => {
 
 describe('translations', () => {
   it('has every new key in both languages, with the same placeholders', () => {
-    const keys = Object.keys(en).filter((k) => /^rc\.(bd|wf\.hint|rv\.err)\.|^rc\.rv\.(retry|dismissError|cardMissing)$/.test(k))
+    const keys = Object.keys(en).filter((k) => /^rc\.(bd|wf\.hint|rv\.err)\.|^rc\.rv\.(retry|dismissError|cardMissing|linkedFailed\.one|linkedFailed\.other|decided\.one|decided\.other)$/.test(k))
     expect(keys.length).toBeGreaterThanOrEqual(17)
     for (const key of keys) {
       const he_ = (he as Record<string, string>)[key]

@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   localError: null as Error | null,
   localCalls: 0,
   projectId: 'landly-dev',
+  nonceDown: false,
 }))
 class ForeignProjectError extends Error {}
 vi.mock('@/lib/firebase/admin', () => ({
@@ -21,7 +22,8 @@ vi.mock('@/lib/firebase/admin', () => ({
     collection: () => ({
       doc: (id: string) => ({
         create: async () => {
-          if (mocks.nonces.has(id)) throw new Error('ALREADY_EXISTS')
+          if (mocks.nonceDown) throw Object.assign(new Error('14 UNAVAILABLE'), { code: 14 })
+          if (mocks.nonces.has(id)) throw Object.assign(new Error('6 ALREADY_EXISTS'), { code: 6 })
           mocks.nonces.add(id)
         },
       }),
@@ -149,6 +151,18 @@ describe('GET /api/admin/usage/peer', () => {
     expect((await call(h)).status).toBe(409)
     expect(mocks.localCalls).toBe(1)
     expect([...mocks.nonces][0]!.startsWith('usage-')).toBe(true)
+  })
+
+  it('answers 503, not 409, when the nonce store is down, and reads nothing', async () => {
+    mocks.nonceDown = true
+    try {
+      const res = await call(headers())
+      expect(res.status).toBe(503)
+      expect(res.headers.get('Cache-Control')).toBe('no-store')
+      expect(mocks.localCalls).toBe(0)
+    } finally {
+      mocks.nonceDown = false
+    }
   })
 
   it('never calls the other side: answering a usage read sends no request', async () => {
