@@ -93,6 +93,7 @@ describe('the Changed businesses tab', () => {
     const c = driftChange({ key: '1', nameHe: 'מסעדה', cardBranches: 2, liveBranches: 3, added: [{ address: 'הרצל 1', phone: '03-1' }], missing: [{ address: 'דיזנגוף 2', phone: '' }], changed: [{ address: 'א', field: 'phone', before: '1', after: '2' }, { address: 'ב', field: 'kosher', before: 'false', after: 'true' }] })
     expect(c.summary).toBe('branches +1, branches -1, phones 1, kosher 1')
     expect(c.details).toHaveLength(4)
+    expect(c.changes.map((x) => x.changeType)).toEqual(['branch_added', 'branch_removed', 'kosher', 'phone'])
   })
   it('is wired: API view, panel tab, he and en labels, other tabs untouched', () => {
     expect(readFileSync('app/api/admin/raayonit/offers/route.ts', 'utf8')).toContain("searchParams.get('view') === 'changes'")
@@ -115,18 +116,18 @@ describe('the nightly email', () => {
     expect(needsAlert(report({ updated: [{ key: 'k', nameHe: 'עודכן', summary: 'phones 1', details: [] }] }))).toBe(true)
     expect(needsAlert(report({ status: 'aborted_guard', abortReason: 'too many removals' }))).toBe(true)
   })
-  it('groups the exact businesses with field-level details, names isolated for mixed directions', () => {
+  it('groups the exact businesses with Hebrew titles and field-level details', () => {
     const r = report({
       added: [{ key: 'k', nameHe: 'חדש', nameEn: 'New', kind: 'unknown', category: 'food' }],
       archived: [{ id: 'c1', nameHe: 'טורטה לוקה' }],
-      updated: [{ key: 'raayonit:1', nameHe: 'מסעדה', summary: 'phones 1', details: ['phone, הרצל 1: 03-1 -> 03-2'] }],
+      updated: [{ key: 'raayonit:1', nameHe: 'מסעדה', summary: 'phones 1', details: ['phone, הרצל 1: 03-1 -> 03-2'], changes: [{ businessId: 'raayonit:1', businessName: 'מסעדה', changeType: 'phone', branch: 'הרצל 1, תל אביב', before: '03-1', after: '03-2' }] }],
     })
-    expect(alertGroups(r).map((g) => g.title)).toEqual(['Added', 'Removed', 'Updated'])
+    expect(alertGroups(r).map((g) => g.title)).toEqual(['עסקים שנוספו', 'עסקים שירדו מהקטלוג', 'עסקים שעודכנו'])
     const { subject, text, html } = alertContent(r)
-    expect(subject).toMatch(/3 business changes/)
-    expect(text).toContain('- טורטה לוקה')
-    expect(text).toContain('phone, הרצל 1: 03-1 -> 03-2')
-    expect(html).toContain('<bdi dir="auto" style="font-weight:600">טורטה לוקה</bdi>')
+    expect(subject).toBe('סנכרון רעיונית: 3 שינויים בעסקים (1 נוספו, 1 ירדו, 1 עודכנו)')
+    expect(text).toContain('טורטה לוקה — פעיל באתר')
+    expect(text).toContain('מסעדה — טלפון — סניף הרצל 1, תל אביב: 03-1 ← 03-2')
+    expect(html).toContain('<bdi dir="auto">טורטה לוקה</bdi>')
     expect(html).toContain('<bdi dir="ltr">2026-11-29</bdi>')
   })
   it('goes to the team inbox', () => {

@@ -113,6 +113,7 @@ const IMAGES: Record<string, ImageSourcePropType> = {
   'l-2731.jpg': require('../../assets/raayonit-brands/l-2731.jpg'),
   'l-278.jpg': require('../../assets/raayonit-brands/l-278.jpg'),
   'l-2788.jpg': require('../../assets/raayonit-brands/l-2788.jpg'),
+  'l-2829.jpg': require('../../assets/raayonit-brands/l-2829.jpg'),
   'l-2851.png': require('../../assets/raayonit-brands/l-2851.png'),
   'l-2895.jpg': require('../../assets/raayonit-brands/l-2895.jpg'),
   'l-3096.jpg': require('../../assets/raayonit-brands/l-3096.jpg'),

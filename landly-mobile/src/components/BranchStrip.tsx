@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native'
-import { branchLine, localizedBranch, type OfferBranch } from '@shared/offers/branches'
+import { branchLine, localizedBranch, localizedNote, type OfferBranch } from '@shared/offers/branches'
 import { parsePhones } from '@shared/offers/contact'
 import { Linking } from 'react-native'
 import AppText from './AppText'
@@ -13,6 +13,26 @@ import { colors } from '../theme'
 
 // A single brand's branches as a row of cards: the branch's name, its city and street, a kosher tag when it is, its phone with a Call action, and a Directions
 // action that opens the Waze / Google Maps chooser. Past 8 branches a city filter narrows the row. Web: components/offers/BranchStrip.tsx.
+// A branch's own description, as Raayonit wrote it for that branch (shown only when the business's branches differ; one shared text lives in "About the business").
+// The whole text is in the card; a long one starts at four lines and opens with Read more.
+function BranchNote({ branch }: { branch: OfferBranch }) {
+  const { t, lang } = useLang()
+  const [open, setOpen] = useState(false)
+  const note = localizedNote(branch, lang)
+  if (!note.text) return null
+  const long = note.text.length > 150
+  return (
+    <View>
+      <AppText autoDir numberOfLines={open || !long ? undefined : 4} style={styles.note}>{note.text}</AppText>
+      {long && (
+        <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen((v) => !v)} style={({ pressed }) => [styles.more, pressed && styles.goPressed]}>
+          <AppText style={styles.goText}>{t(open ? 'branch_note_less' : 'branch_note_more')}</AppText>
+        </Pressable>
+      )}
+    </View>
+  )
+}
+
 export default function BranchStrip({ branches, brand, showChannel = false }: { branches: readonly OfferBranch[]; brand: string | null; /** A hotel brand whose branches book differently: each card says how. */ showChannel?: boolean }) {
   const { t, lang, isRtl } = useLang()
   const { width } = useWindowDimensions()
@@ -51,6 +71,7 @@ export default function BranchStrip({ branches, brand, showChannel = false }: { 
               <View key={`${b.name}-${i}`} style={[styles.card, styles.accent, column && styles.cardColumn]}>
                 <AppText autoDir numberOfLines={2} style={styles.name}>{text.name}</AppText>
                 <AppText autoDir numberOfLines={2} style={styles.where}>{[text.address, text.city && !text.address.includes(text.city) ? text.city : ''].filter(Boolean).join(', ')}</AppText>
+                <BranchNote branch={b} />
                 {showChannel && b.bookingChannel && (
                   <View style={styles.channel}>
                     <LineIcon name={b.bookingChannel === 'direct' ? 'building' : 'phoneCall'} size={13} color={colors.brand} strokeWidth={1.75} />
@@ -97,6 +118,8 @@ const styles = StyleSheet.create({
   accent: { borderStartWidth: 4, borderStartColor: colors.brand },
   name: { fontSize: 15, lineHeight: 20, fontWeight: '700', color: colors.textStrong },
   where: { fontSize: 13, lineHeight: 18, color: colors.textMuted },
+  note: { fontSize: 13, lineHeight: 20, color: colors.body },
+  more: { minHeight: 36, justifyContent: 'center', alignSelf: 'flex-start' },
   channel: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   channelText: { fontSize: 12, lineHeight: 16, fontWeight: '600', color: colors.brand },
   kosher: { alignSelf: 'flex-start', fontSize: 11, fontWeight: '700', color: colors.textStrong, backgroundColor: '#F1F5F9', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 8, overflow: 'hidden' },

@@ -1,6 +1,8 @@
 // Cleans Raayonit's catalogue before it becomes offers: no suspended or junk branches, one brand per business (the network
 // pages and the full listing overlap), and an explicit category for each brand. Pure and idempotent, so the sync, the dev
 // cleanup and the tests share it.
+import { dedupeTerms } from '../offers/dedupeTerms'
+import { cleanBrandTerms } from './raayonitTermsCleanup'
 import type { RaayonitBranch, RaayonitBrand } from './raayonitCatalog'
 import { inferMethods, knownCategory } from './raayonitCatalog'
 import { isClosedText } from './raayonitClosure'
@@ -87,7 +89,7 @@ export function finalizeCatalog<T extends RaayonitBrand>(brands: readonly T[]): 
     const notices = list.flatMap((b) => b.branches.map((r) => branchNotice(r.name))).filter(Boolean)
     const branches = sanitizeBranches(list.flatMap((b) => b.branches))
     if (list.some((b) => b.branches.length > 0) && branches.length === 0) continue
-    const restrictions = [...new Set([...list.flatMap((b) => b.restrictions), ...notices])].filter((r) => !isJunkText(r))
+    const restrictions = cleanBrandTerms(dedupeTerms([...list.flatMap((b) => b.restrictions), ...notices]).filter((r) => !isJunkText(r)))
     const merged = { ...lead, branches, restrictions, methods: [...new Set([...lead.methods, ...inferMethods(restrictions)])] } as T
     out.push(applyHotelChannel(distinctName({ ...merged, category: categoryFor(merged) })))
   }

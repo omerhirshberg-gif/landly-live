@@ -1,7 +1,7 @@
 import { isRaayonitCategoryId, type RaayonitCategoryId } from './raayonitCategories'
 import { parseVariants, type OfferVariant } from './variants'
 import { normalizeWebsiteUrl, parsePhones } from './contact'
-import { parseBranches, parseBrandIndex, type BrandIndexEntry, type OfferBranch } from './branches'
+import { cleanPlaceSnapshot, parseBranches, parseBrandIndex, type BrandIndexEntry, type OfferBranch } from './branches'
 import { normalizeRedemptionTerms, normalizeValidityDays } from '../payments/voucherTerms'
 import { normalizeImageUrl, relocateBundledImage } from '../offers/imageUrl'
 import { normalizeBookingChannel, normalizeRedemptionInstructions, normalizeRedemptionMethod, normalizeRedemptionModes, type HotelChannel, type RedemptionMethod, type RedemptionMode } from '../offers/redemption'
@@ -82,6 +82,8 @@ export interface OfferDocument {
 }
 
 export function toOfferDocument(id: string, data: Record<string, unknown>): OfferDocument {
+  // The Raayonit branch text is read with the brand's Hebrew name, so a branch listed under a short form of it carries the commercial name.
+  const branches = parseBranches(data.branches, typeof data.brandName === 'string' ? data.brandName : undefined, data.noteTranslations)
   return {
     id,
     businessId: (data.businessId as string) ?? '',
@@ -110,10 +112,10 @@ export function toOfferDocument(id: string, data: Record<string, unknown>): Offe
     translations: parseOfferTranslations(data.translations),
     geo: parseCoordinates(data.geo),
     city: parseLocalizedName(data.city),
-    address: parsePlaceSnapshot(data.address),
+    address: cleanPlaceSnapshot(parsePlaceSnapshot(data.address)),
     fulfillmentType: parseFulfillmentType(data.fulfillmentType),
     ...(parseVariants(data.variants).length > 0 ? { variants: parseVariants(data.variants) } : {}),
-    ...(parseBranches(data.branches).length > 0 ? { branches: parseBranches(data.branches) } : {}),
+    ...(branches.length > 0 ? { branches } : {}),
     ...(normalizeWebsiteUrl(data.websiteUrl) ? { websiteUrl: normalizeWebsiteUrl(data.websiteUrl) } : {}),
     ...(parsePhones(data.contactPhone).length > 0 ? { contactPhone: String(data.contactPhone).trim() } : {}),
     ...(parseBrandIndex(data.brandIndex).length > 0 ? { brandIndex: parseBrandIndex(data.brandIndex) } : {}),

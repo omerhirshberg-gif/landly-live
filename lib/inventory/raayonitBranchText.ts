@@ -1,0 +1,70 @@
+// A Raayonit branch (name, city, street) in every reader language, from its Hebrew text: the brand part of a name is the brand's commercial
+// name from the glossary, a street is a street ("54 Etzel St", not a phonetic spelling), a city comes from the city dictionary. Pure. The sync
+// writes the result into each offer's `branches[].i18n`, and the shared offer parser (lib/offers/branches.ts) applies the same rules when an offer is read,
+// so a card written by an older sync reads cleanly at once.
+import { officialBrandName, type BrandLang } from './raayonitBrandNames'
+import { cleanLatin, hebrewQuotes, HOUSE_NUMBER, splitStreetType, STREET_TYPE_WORDS, streetPair, VENUE_WORD } from './raayonitAddressFormat'
+import { cityName, localizePlace } from './raayonitPlaceNames'
+
+export type BranchLang = 'he' | BrandLang
+export interface BranchTextIn { name: string; city: string; address: string }
+
+const norm = (s: string) => s.replace(/\s+/g, ' ').trim()
+
+/** One address part with a house number ("אצ״ל 54", "שדרות רוטשילד 22") in a language; null when the part is not a street and number. */
+function streetLine(part: string, lang: BrandLang): string | null {
+  const words = norm(part).split(' ')
+  const last = words[words.length - 1] ?? ''
+  const first = words[0] ?? ''
+  if (words.length < 2 || !HOUSE_NUMBER.test(last) || VENUE_WORD.test(first)) return null
+  const { kind, name } = splitStreetType(words.slice(0, -1).join(' '))
+  if (!name) return null
+  const pair = streetPair(name)
+  const street = pair ? (lang === 'ru' ? pair[1] : pair[0]) : localizePlace(name, lang)
+  const type = STREET_TYPE_WORDS[kind][lang]
+  if (lang === 'ru') return `${type} ${street}, ${last}`
+  if (lang === 'es') return `${type} ${street} ${last}`
+  if (lang === 'fr') return `${last} ${type} ${street}`
+  return `${last} ${street} ${type}`
+}
+
+/** A street address in a language: house number and street in the local order, the rest (mall, city) from the place dictionary. */
+export function localizeAddress(addressHe: string, lang: BranchLang): string {
+  const text = norm(hebrewQuotes(addressHe))
+  if (lang === 'he' || !text) return text
+  return cleanLatin(text.split(/\s*,\s*/).filter(Boolean).map((part) => streetLine(part, lang) ?? cityOr(part, lang)).join(', '))
+}
+
+const cityOr = (part: string, lang: BrandLang): string => {
+  const known = cityName(part, lang)
+  return known !== part ? known : localizePlace(part, lang)
+}
+
+/**
+ * A branch name. When Raayonit lists the branch under a shorter form of the brand's own name (the Tel Aviv Avazi is plain "אווזי", its brand is
+ * "אווזי תל אביב"), the branch carries the brand's commercial name; otherwise the brand part is the glossary name and the rest (a mall, a city) is translated by word.
+ */
+export function localizeBranchName(nameHe: string, brandHe: string | undefined, lang: BranchLang): string {
+  const name = norm(hebrewQuotes(nameHe))
+  const brand = norm(hebrewQuotes(brandHe ?? ''))
+  const sameBrand = !!brand && (name === brand || brand.startsWith(`${name} `))
+  if (lang === 'he') return sameBrand ? brand : name
+  const official = brand ? officialBrandName(brand, lang) : null
+  if (sameBrand && official) return cleanLatin(official)
+  return cleanLatin(localizePlace(name, lang, brand || undefined))
+}
+
+export function localizeBranch(branch: BranchTextIn, brandHe: string | undefined, lang: BranchLang): BranchTextIn {
+  const city = norm(hebrewQuotes(branch.city))
+  return {
+    name: localizeBranchName(branch.name, brandHe, lang),
+    city: lang === 'he' || !city ? city : cleanLatin(cityOr(city, lang)),
+    address: localizeAddress(branch.address, lang),
+  }
+}
+
+export const BRANCH_I18N_LANGS = ['en', 'ru', 'fr', 'es'] as const
+/** The four non-Hebrew texts of a branch, as stored in `branches[].i18n`. */
+export function branchI18n(branch: BranchTextIn, brandHe: string | undefined): Record<(typeof BRANCH_I18N_LANGS)[number], BranchTextIn> {
+  return Object.fromEntries(BRANCH_I18N_LANGS.map((l) => [l, localizeBranch(branch, brandHe, l)])) as Record<(typeof BRANCH_I18N_LANGS)[number], BranchTextIn>
+}

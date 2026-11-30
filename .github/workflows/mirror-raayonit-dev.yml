@@ -1,0 +1,45 @@
+# Keeps landly-dev's Raayonit catalogue identical to production (landly-be752): cards (published / draft / archived), branches, categories,
+# the "Changed businesses" log, the nightly sync reports and the directory snapshot. Production is only READ; landly-dev is the only thing written.
+# Never copied: users, orders, vouchers, voucher pools or codes, other system_config documents (so not raayonitDisplay).
+#
+# Schedule: production's cron runs at 04:00 Asia/Jerusalem, i.e. 02:00 UTC in winter and 01:00 UTC in summer. GitHub schedules in UTC, so this
+# fires at 01:40 and 02:40 UTC. The mirror only writes a difference, so the extra run is a no-op.
+#
+# One-time setup (repository Settings > Secrets and variables > Actions):
+#   MIRROR_SOURCE_CREDENTIALS  service-account JSON key in landly-be752 with ONLY the "Cloud Datastore Viewer" role (read-only).
+#   MIRROR_TARGET_CREDENTIALS  service-account JSON key in landly-dev with "Cloud Datastore User".
+# Create the keys in each project's IAM > Service accounts. The script refuses to run unless the source is landly-be752 and the target landly-dev.
+name: Mirror Raayonit catalogue to DEV
+on:
+  schedule:
+    - cron: '40 1 * * *'
+    - cron: '40 2 * * *'
+  workflow_dispatch:
+    inputs:
+      live:
+        description: 'Write to landly-dev (off = dry run that only prints the difference)'
+        type: boolean
+        default: true
+permissions:
+  contents: read
+concurrency:
+  group: mirror-raayonit-dev
+  cancel-in-progress: false
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Mirror
+        env:
+          MIRROR_SOURCE_CREDENTIALS: ${{ secrets.MIRROR_SOURCE_CREDENTIALS }}
+          MIRROR_TARGET_CREDENTIALS: ${{ secrets.MIRROR_TARGET_CREDENTIALS }}
+          LIVE: ${{ github.event_name == 'schedule' || inputs.live }}
+        run: |
+          if [ "$LIVE" = "true" ]; then npm run sync:dev -- --live; else npm run sync:dev; fi

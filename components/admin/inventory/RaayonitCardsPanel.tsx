@@ -13,6 +13,7 @@ import { brandsSheetTemplate } from '@/lib/inventory/raayonitCatalog'
 import { isSheetFile, MAX_SHEET_BYTES, readCodeSheetFile } from '@/lib/inventory/readCodeSheetFile'
 import Alert from '@/components/admin/Alert'
 import RaayonitSyncPanel from '@/components/admin/inventory/RaayonitSyncPanel'
+import ChangedCard from '@/components/admin/inventory/ChangedCard'
 import StatusBadge from '@/components/admin/StatusBadge'
 import { BUSINESS_CATEGORIES } from '@/lib/categories'
 import { ADMIN_SELECT, PRIMARY_BUTTON, SECONDARY_BUTTON } from '@/components/admin/formStyles'
@@ -306,24 +307,11 @@ export default function RaayonitCardsPanel({ onChanged }: { onChanged: () => voi
   )
 }
 
-const GROUP_TONE = { added: 'emerald', removed: 'slate', updated: 'blue' } as const
-const GROUP_ICON = { added: 'fa-circle-plus', removed: 'fa-box-archive', updated: 'fa-pen' } as const
-
 // Changed businesses: every business the sync found Added, Removed or Updated, newest first, with what changed, who ran the sync and when.
 function ChangedList({ rows, group, onGroup }: { rows: ChangedRow[] | null; group: ChangedGroup | 'all'; onGroup: (g: ChangedGroup | 'all') => void }) {
   const { t, locale } = useAdminT()
   if (rows === null) return null
   const shown = group === 'all' ? rows : rows.filter((r) => r.group === group)
-  // The drift summary is "branches +1, branches -2, phones 3, kosher 1"; each part reads in the admin's language.
-  const part = (p: string) => {
-    const [word, n = ''] = p.trim().split(/\s+/)
-    const count = n.replace(/^[+-]/, '')
-    if (word === 'branches') return t(n.startsWith('-') ? 'rc.changed.branchesMissing' : 'rc.changed.branchesAdded', { n: count })
-    if (word === 'phones') return t('rc.changed.phones', { n: count })
-    if (word === 'kosher') return t('rc.changed.kosher', { n: count })
-    return p
-  }
-  const lines = (r: ChangedRow) => (r.group === 'added' ? [t(r.summary === 'known' ? 'rc.changed.known' : 'rc.changed.review')] : r.kind === 'method_changed' ? [t('rc.changed.method')] : r.group === 'updated' ? r.summary.split(',').filter(Boolean).map(part) : [])
   return (
     <div>
       <div role="group" aria-label={t('rc.changed.filter')} className="mb-3 flex flex-wrap gap-2">
@@ -339,21 +327,7 @@ function ChangedList({ rows, group, onGroup }: { rows: ChangedRow[] | null; grou
         <p className="rounded-2xl border border-dashed border-adm-line px-4 py-6 text-center text-sm text-adm-muted">{t('rc.empty.changed')}</p>
       ) : (
         <ul className="divide-y divide-adm-line overflow-hidden rounded-2xl border border-adm-line bg-adm-surface">
-          {shown.map((r) => (
-            <li key={r.id} className="flex flex-wrap items-start gap-3 px-4 py-3">
-              <div className="min-w-0 flex-1 basis-56">
-                <p dir="auto" className="text-sm font-semibold text-adm-text">{locale === 'he' || !r.nameEn ? r.nameHe : r.nameEn}</p>
-                {lines(r).map((l, i) => <p key={i} dir="auto" className="mt-0.5 text-xs text-adm-muted">{l}</p>)}
-                {r.group === 'updated' && r.details.length > 0 && (
-                  <ul className="mt-1 space-y-0.5 text-xs text-adm-muted">{r.details.map((d, i) => <li key={i}><bdi dir="auto">{d}</bdi></li>)}</ul>
-                )}
-                <p className="mt-1 text-xs text-adm-muted">
-                  {t(r.source === 'manual' ? 'rc.changed.manual' : 'rc.changed.nightly')} · {t(`rc.changed.status.${r.status}` as 'rc.changed.status.pending')} · <bdi dir="ltr" className="tabular-nums">{formatIsraeliDateTime(r.at)}</bdi>
-                </p>
-              </div>
-              <StatusBadge tone={GROUP_TONE[r.group]} icon={GROUP_ICON[r.group]}>{t(`rc.changed.${r.group}` as 'rc.changed.added')}</StatusBadge>
-            </li>
-          ))}
+          {shown.map((r) => <ChangedCard key={r.id} row={r} t={t} locale={locale} />)}
         </ul>
       )}
     </div>

@@ -95,7 +95,7 @@ export default function HowToRedeem({ method, bookingChannel, instructions, inst
     return (
       <section aria-labelledby={headingId} className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-[0_8px_30px_rgb(0,0,0,0.04)] sm:p-6 lg:p-8">
         <div className={terms ? 'md:grid md:grid-cols-2' : ''}>
-          <div className={terms ? 'md:pe-8 lg:pe-12' : 'max-w-2xl'}>
+          <div className={terms ? 'md:pe-8 lg:pe-12' : ''}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 id={headingId} className="text-lg font-extrabold tracking-tight text-ink">{t('redeem_how_title')}</h2>
               {methodPill}
