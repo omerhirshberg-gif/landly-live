@@ -7,11 +7,16 @@ import { impact } from '../lib/haptics'
 
 export type GeoState = 'idle' | 'requesting' | 'denied' | 'unavailable'
 
-// The whole request, permission prompt included, gives up after this.
-const GUARD_MS = 20_000
+// Asking for a position gives up after 10 s; the permission prompt waits for the member's answer (up to 60 s).
+const FIX_GUARD_MS = 10_000
+const PROMPT_GUARD_MS = 60_000
+// A cached fix this young answers at once.
+const FIX_MAX_AGE_MS = 5 * 60_000
 
-const withTimeout = <T,>(promise: Promise<T>): Promise<T> =>
-  Promise.race([promise, new Promise<never>((_, reject) => setTimeout(() => reject(new Error('timeout')), GUARD_MS))])
+const withTimeout = <T,>(promise: Promise<T>, ms: number): Promise<T> => {
+  let timer: ReturnType<typeof setTimeout>
+  return Promise.race([promise, new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('timeout')), ms) })]).finally(() => clearTimeout(timer))
+}
 
 /** The locate request behind Near Me (permission, services check, timeout), shared by the button and the Filter sheet's "Near me" row. */
 export function useNearMe({ active, onLocate, onClear, onError }: {
@@ -48,15 +53,15 @@ export function useNearMe({ active, onLocate, onClear, onError }: {
         const enabled = Platform.OS === 'android' && (await Location.enableNetworkProviderAsync().then(() => true, () => false))
         if (!enabled) return fail('unavailable', t('geo_off'))
       }
-      const permission = await withTimeout(Location.requestForegroundPermissionsAsync())
+      const permission = await withTimeout(Location.requestForegroundPermissionsAsync(), PROMPT_GUARD_MS)
       if (!permission.granted) {
         setCanAskAgain(permission.canAskAgain)
         return fail('denied', t('mobile_geo_denied'))
       }
       // A recent fix answers instantly; otherwise wait for a fresh one.
       const position =
-        (await Location.getLastKnownPositionAsync({ maxAge: 5 * 60_000 })) ??
-        (await withTimeout(Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced })))
+        (await Location.getLastKnownPositionAsync({ maxAge: FIX_MAX_AGE_MS })) ??
+        (await withTimeout(Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Low }), FIX_GUARD_MS))
       setState('idle')
       onLocate({ lat: position.coords.latitude, lng: position.coords.longitude })
     } catch (error) {

@@ -8,16 +8,19 @@ import { raayonitCategoryName, type RaayonitCategoryId } from '@shared/offers/ra
 import { chainsInLandlyCategory, landlyCategoryForIds, parseLandlyScope, parseRaayonitScope } from '@shared/offers/landlyRaayonitCategories'
 import { CATEGORY_TILES } from '@shared/categories'
 import { normalizeQuery } from '@shared/perks/perksFilter'
-import { availableRegionFilters, chainMatchesSearch, matchesRegionFilter, nearMe, NEAR_ME_RADIUS_KM, RAAYONIT_REGION_LABEL_KEYS } from '@shared/offers/raayonitRegions'
+import { chainMatchesSearch, matchesRedemptionMode, REDEMPTION_MODE_LABEL_KEYS } from '@shared/offers/raayonitRegions'
+import { matchesLocation, nearestBranchLabel, sortByLocation } from '@shared/perks/locationFilter'
 import { raayonitRows, RAAYONIT_MORE_ROW } from '@shared/offers/raayonitRows'
 import { isolateLtr } from '@shared/home/superShowcase'
 import AppText from './AppText'
 import ChainTile from './ChainTile'
 import LineIcon from './LineIcon'
+import LocationFilterBar, { areaName } from './LocationFilterBar'
 import RaayonitCategoryRail from './RaayonitCategoryRail'
 import RaayonitCategorySheet from './RaayonitCategorySheet'
 import RaayonitFilterSheet, { NO_RAAYONIT_FILTERS, raayonitFilterCount, type RaayonitFilterValues } from './RaayonitFilterSheet'
 import { useLang } from '../i18n/LangProvider'
+import { useLocationFilter } from '../lib/useLocationFilter'
 import { webOnly } from '../lib/webStyles'
 import { colors } from '../theme'
 
@@ -33,13 +36,20 @@ export default memo(function RaayonitTab({ offers: allOffers, initialCategory, i
   const initialIds = useMemo(() => parseRaayonitScope(initialCategory), [initialCategory])
   const [scope, setScope] = useState<RaayonitCategoryId[] | null>(initialIds.length > 1 ? initialIds : null)
   const [filters, setFilters] = useState<RaayonitFilterValues>({ ...NO_RAAYONIT_FILTERS, category: initialIds.length === 1 ? initialIds[0] : 'all' })
-  const applyFilters = (next: RaayonitFilterValues) => { setScope(null); setLandly(null); setFilters(next) }
+  // Where: the one location filter Home, Perks and the categories share (Near me with a 5 / 15 / 25 km radius, a region or a city), chosen in the
+  // shared LocationSheet and committed once by its Apply. Only the category and the Redemption mode (the Filter) are this hub's own.
+  const location = useLocationFilter()
+  const loc = location.filter
+  // Changing the category replaces a deep-link scope (?category= / ?landly=); a place or a search never does.
+  const applyFilters = (next: RaayonitFilterValues) => {
+    if (next.category !== filters.category) { setScope(null); setLandly(null) }
+    setFilters(next)
+  }
   const [query, setQuery] = useState(initialQuery ?? '')
   const q = normalizeQuery(query)
   const allGroups = useMemo(() => chainsByCategory(offers, lang, { membership: true }), [offers, lang])
-  const regions = useMemo(() => availableRegionFilters(offers), [offers])
   const category = keepRaayonitFilter(filters.category, allGroups)
-  const region = regions.includes(filters.region) ? filters.region : 'all'
+  const mode = filters.mode
   const [openId, setOpenId] = useState<string | null>(null)
   // Back from a business opened inside a "Show all" sheet reopens that sheet, search included. A `?category=` / `?q=` entry never restores one.
   const [restored, setRestored] = useState<{ id: string; search: string; sub: string } | null>(null)
@@ -49,28 +59,31 @@ export default memo(function RaayonitTab({ offers: allOffers, initialCategory, i
     const ticket = peekModalTicket()
     if (ticket) { setRestored({ id: ticket.showAllCategoryId, search: ticket.showAllSearch, sub: ticket.showAllSub }); setOpenId(ticket.showAllCategoryId) }
   }, [fresh]))
-  const near = filters.near
   const { visible, groups } = useMemo(() => {
-    const byRegion = near ? nearMe(offers, near) : region === 'all' ? offers : offers.filter((o) => matchesRegionFilter(o, region))
+    // A place (radius or area) answers by each venue's branches, nearest branch first; the Filter's Redemption mode narrows it further.
+    const byPlace = loc ? sortByLocation(offers.filter((o) => matchesLocation(o, loc)), loc) : offers
+    const byRegion = mode === 'all' ? byPlace : byPlace.filter((o) => matchesRedemptionMode(o, mode))
     const bySearch = q ? byRegion.filter((o) => chainMatchesSearch(o, q, t, lang)) : byRegion
     const grouped = chainsByCategory(bySearch, lang, { membership: true })
     const picked = scope ? grouped.filter((g) => scope.includes(g.id)) : category === 'all' ? grouped : grouped.filter((g) => g.id === category)
-    // Near me lists the venues themselves, nearest first, not the category groups' alphabetical order.
-    return { visible: near ? bySearch.filter((o) => picked.some((g) => g.offers.includes(o))) : [...new Map(picked.flatMap((g) => g.offers).map((o) => [o.id, o] as const)).values()], groups: picked }
-  }, [offers, region, near, q, category, scope, t, lang])
+    // A place lists the venues themselves, nearest first, not the category groups' alphabetical order.
+    return { visible: loc ? bySearch.filter((o) => picked.some((g) => g.offers.includes(o))) : [...new Map(picked.flatMap((g) => g.offers).map((o) => [o.id, o] as const)).values()], groups: picked }
+  }, [offers, mode, loc, q, category, scope, t, lang])
   // Browsing (no search, no category) is one row per category; a search or a picked category lists the matches as a grid.
-  const rows = !q && category === 'all' && !near && !scope && !landly
+  const rows = !q && category === 'all' && !loc && !scope && !landly
   const rowList = useMemo(() => raayonitRows(groups), [groups])
   const rowTitle = (id: string) => (id === RAAYONIT_MORE_ROW ? t('raayonit_row_more') : raayonitCategoryName(id as RaayonitCategoryId, lang))
   const openRow = openId ? rowList.find((r) => r.id === openId) : undefined
-  const active: RaayonitFilterValues = { category, region, near }
-  const count = raayonitFilterCount(active) + (scope || landly ? 1 : 0)
+  const active: RaayonitFilterValues = { category, mode }
+  const count = raayonitFilterCount(active) + (loc ? 1 : 0) + (scope || landly ? 1 : 0)
+  // Each card's nearest-branch line, worked out once per list or place (the labels are cached, so a card keeps its props and is not re-rendered).
+  const places = useMemo(() => (loc ? new Map(visible.map((o) => [o.id, nearestBranchLabel(o, loc, lang)] as const)) : null), [visible, loc, lang])
   const scopeTile = scope ? CATEGORY_TILES.find((tile) => tile.category === landlyCategoryForIds(scope)) : undefined
   const landlyTile = landly ? CATEGORY_TILES.find((tile) => tile.category === landly) : undefined
   const scopeLabel = landly ? (landlyTile ? t(landlyTile.labelKey) : landly) : scope ? (scopeTile ? t(scopeTile.labelKey) : scope.map((id) => raayonitCategoryName(id, lang)).join(', ')) : null
   const typed = query.trim()
-  const clearAll = () => { applyFilters(NO_RAAYONIT_FILTERS); setQuery('') }
-  const summary = [typed ? `“${typed}”` : null, scopeLabel, category !== 'all' ? raayonitCategoryName(category, lang) : null, near ? `${t('geo_near_me_btn')} · ${NEAR_ME_RADIUS_KM} ${lang === 'he' ? 'ק״מ' : lang === 'ru' ? 'км' : 'km'}` : region !== 'all' ? t(RAAYONIT_REGION_LABEL_KEYS[region]) : null].filter(Boolean).join(' · ')
+  const clearAll = () => { location.clear(); setScope(null); setLandly(null); setFilters(NO_RAAYONIT_FILTERS); setQuery('') }
+  const summary = [typed ? `“${typed}”` : null, scopeLabel, category !== 'all' ? raayonitCategoryName(category, lang) : null, loc?.kind === 'gps' ? `${t('geo_near_me_btn')} · ${loc.radiusKm} ${lang === 'he' ? 'ק״מ' : lang === 'ru' ? 'км' : 'km'}` : loc ? areaName(loc, lang) : null, mode !== 'all' ? t(REDEMPTION_MODE_LABEL_KEYS[mode]) : null].filter(Boolean).join(' · ')
   const { width } = useWindowDimensions()
   const cellPct = width >= 1280 ? '18.6%' : width >= 900 ? '23.8%' : '48%'
   return (
@@ -88,15 +101,13 @@ export default memo(function RaayonitTab({ offers: allOffers, initialCategory, i
             values={active}
             onApply={applyFilters}
             categories={allGroups.map((g) => ({ id: g.id, label: raayonitCategoryName(g.id, lang) }))}
-            regions={regions}
           />
         </View>
-        {regions.length > 1 && (
-          <View style={styles.buttonSlot}>
-            <RaayonitFilterSheet mode="region" values={active} onApply={setFilters} categories={[]} regions={regions} />
-          </View>
-        )}
+        <View style={styles.buttonSlot}>
+          <RaayonitFilterSheet mode="region" values={active} onApply={applyFilters} categories={[]} location={loc} onLocationApply={location.apply} />
+        </View>
       </View>
+      <LocationFilterBar filter={loc} onRadius={location.setRadiusKm} onClear={location.clear} />
       {(count > 0 || typed) && (
         <View style={styles.summary}>
           <AppText autoDir numberOfLines={1} style={styles.summaryText}>{summary}</AppText>
@@ -117,7 +128,7 @@ export default memo(function RaayonitTab({ offers: allOffers, initialCategory, i
       ) : rows ? (
         rowList.map((row, i) => <RaayonitCategoryRail key={row.id} divider={i > 0} title={rowTitle(row.id)} offers={row.offers} hasMore={row.hasMore} onShowAll={() => { rememberModalTicket(row.id, ''); setRestored(null); setOpenId(row.id) }} />)
       ) : (
-        <View style={styles.grid}>{visible.map((o) => <View key={o.id} style={{ width: cellPct }}><ChainTile offer={o} /></View>)}</View>
+        <View style={styles.grid}>{visible.map((o) => <View key={o.id} style={{ width: cellPct }}><ChainTile offer={o} place={places?.get(o.id) ?? null} /></View>)}</View>
       )}
       {openRow && <RaayonitCategorySheet id={openRow.id} initialQuery={restored?.id === openRow.id ? restored.search : ''} initialSub={restored?.id === openRow.id ? restored.sub : 'all'} title={rowTitle(openRow.id)} offers={openRow.all} onClose={() => { setRestored(null); setOpenId(null) }} />}
     </View>

@@ -5,8 +5,10 @@
 //     --alias:server-only=./scripts/lib/emptyModule.mjs --outfile=node_modules/.cache/fix-branch-labels.mjs && node node_modules/.cache/fix-branch-labels.mjs --project landly-dev [--live]
 //   --project X   the Firebase project (required)
 //   --live        write the difference (the default is a dry run that only prints it)
+//   --report F    write a Markdown before/after table of every branch whose text changes to file F (outside the repository)
 // A production project is refused unless the operator passes all of: --allow-prod --confirm <that project id> (and --live). Nothing here is
 // ever run against production by Claude or by CI.
+import { writeFileSync } from 'node:fs'
 import { getFirestore } from 'firebase-admin/firestore'
 import { flagValue, initAdminForScript } from './lib/adminInit.mjs'
 import { branchI18n, localizeAddress, localizeBranch } from '../lib/inventory/raayonitBranchText'
@@ -27,6 +29,8 @@ const str = (v: unknown) => (typeof v === 'string' ? v : '')
 
 const snap = await db.collection('offers').where('fulfillmentType', '==', 'raayonit_pool').get()
 const writes: { id: string; brand: string; data: Data; samples: string[] }[] = []
+type L = { name?: string; city?: string; address?: string }
+const changed: { brand: string; he: L; before: Record<string, L | undefined>; after: Record<string, L> }[] = []
 for (const d of snap.docs) {
   const o = d.data() as Data
   const brandHe = str(o.brandName) || undefined
@@ -41,6 +45,9 @@ for (const d of snap.docs) {
     })
     if (comparable(branches) !== comparable(o.branches)) {
       patch.branches = branches
+      ;(o.branches as Data[]).forEach((old, i) => {
+        if (comparable(old) !== comparable(branches[i])) changed.push({ brand: str(o.brandName), he: { name: str(old.name), address: str(old.address) }, before: (old.i18n ?? {}) as Record<string, L | undefined>, after: (branches[i] as { i18n: Record<string, L> }).i18n })
+      })
       const before = (o.branches as Data[])[0] as { i18n?: { en?: { name?: string; address?: string } } }
       const after = branches[0] as { i18n?: { en?: { name?: string; address?: string } } }
       samples.push(`en: ${before.i18n?.en?.name ?? '?'} | ${before.i18n?.en?.address ?? '?'}  ->  ${after.i18n?.en?.name} | ${after.i18n?.en?.address}`)
@@ -63,6 +70,15 @@ for (const d of snap.docs) {
 console.log(`${live ? 'LIVE' : 'DRY RUN'} on ${projectId}: ${snap.size} Raayonit card(s), ${writes.length} to rewrite.`)
 for (const w of writes.slice(0, 12)) console.log(` - ${w.brand} [${w.id}] ${Object.keys(w.data).join(', ')}${w.samples[0] ? `\n     ${w.samples[0]}` : ''}`)
 if (writes.length > 12) console.log(` ... and ${writes.length - 12} more`)
+const reportPath = flagValue(args, '--report')
+if (reportPath) {
+  const cell = (v?: string) => (v ?? '').replace(/\|/g, '\\|')
+  const lines = [`# Raayonit branch localization: before / after (${projectId}${live ? '' : ', dry run'})`, '', `${changed.length} branch(es) change across ${writes.length} offer(s).`, '',
+    '| # | Brand | Hebrew name | Hebrew address | EN name before | EN name after | EN address before | EN address after | RU name after | RU address after | FR address after | ES address after |', '|---|---|---|---|---|---|---|---|---|---|---|---|']
+  changed.forEach((c, i) => lines.push(`| ${i + 1} | ${[c.brand, c.he.name, c.he.address, c.before.en?.name, c.after.en?.name, c.before.en?.address, c.after.en?.address, c.after.ru?.name, c.after.ru?.address, c.after.fr?.address, c.after.es?.address].map(cell).join(' | ')} |`))
+  writeFileSync(reportPath, `${lines.join('\n')}\n`)
+  console.log(`Report: ${reportPath}`)
+}
 if (!live) { console.log('Dry run only: nothing was written (add --live).'); process.exit(0) }
 for (let i = 0; i < writes.length; i += 200) {
   const batch = db.batch()

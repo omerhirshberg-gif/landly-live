@@ -4,8 +4,10 @@ import type { OfferDocument } from '@shared/firebase/offers'
 import { raayonitCategoryName } from '@shared/offers/raayonitCategories'
 import { localizedBusinessName } from '@shared/business/businessText'
 import { redemptionLabelKey } from '@shared/offers/raayonitRegions'
+import { isolateLtr } from '@shared/home/superShowcase'
 import AppText from './AppText'
 import DirectionalIcon from './DirectionalIcon'
+import LineIcon from './LineIcon'
 import { useLang } from '../i18n/LangProvider'
 import { openOffer } from '../lib/openOffer'
 import { openAfterSheet } from '../lib/openAfterSheet'
@@ -20,7 +22,7 @@ const MARK = require('../../assets/images/raayonit-logo.png') as ImageSourceProp
 
 // A venue as a framed white card: the picture edge to edge on top, then the name, "Category · coverage" and a quiet redemption line
 // with "Details". No pill boxes inside.
-export default memo(function ChainTile({ offer, dismiss }: { offer: OfferDocument; dismiss?: () => void }) {
+export default memo(function ChainTile({ offer, dismiss, place, via = false }: { offer: OfferDocument; dismiss?: () => void; /** Home search: a line saying the offer is honoured through the Raayonit Card. */ via?: boolean; /** Under a position filter: the closest branch's city and distance. */ place?: { city: string; distance: string } | null }) {
   const { t, lang } = useLang()
   const [failed, setFailed] = useState(false)
   const label = localizedBusinessName(offer, lang).text
@@ -38,6 +40,18 @@ export default memo(function ChainTile({ offer, dismiss }: { offer: OfferDocumen
         <AppText autoDir numberOfLines={1} style={styles.count}>
           {[offer.raayonitCategory ? raayonitCategoryName(offer.raayonitCategory, lang) : null, count === 0 ? t('raayonit_nationwide') : count === 1 ? t('brands_one_branch') : t('raayonit_branch_count').replace('{count}', String(count))].filter(Boolean).join(' · ')}
         </AppText>
+        {place && (
+          <View style={styles.nearRow}>
+            <LineIcon name="pin" size={12} color={colors.brand} strokeWidth={1.75} />
+            <AppText autoDir numberOfLines={1} style={styles.nearText}>{place.city ? `${place.city} · ${isolateLtr(place.distance)}` : isolateLtr(place.distance)}</AppText>
+          </View>
+        )}
+        {via && (
+          <View style={styles.nearRow}>
+            <LineIcon name="creditCard" size={12} color={colors.textFaint} strokeWidth={1.75} />
+            <AppText autoDir numberOfLines={1} style={styles.viaText}>{t('home_via_raayonit')}</AppText>
+          </View>
+        )}
         <View style={styles.footRow}>
           <AppText numberOfLines={2} style={styles.redeem}>{t(redemptionLabelKey(offer))}</AppText>
           <View style={styles.details}>
@@ -58,6 +72,9 @@ const styles = StyleSheet.create({
   body: { padding: 12, gap: 2 },
   name: { fontSize: 15, lineHeight: 20, fontWeight: '600', color: colors.textStrong },
   count: { fontSize: 12, lineHeight: 16, color: '#64748B' },
+  nearRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 },
+  nearText: { flexShrink: 1, fontSize: 12, lineHeight: 16, fontWeight: '600', color: colors.brand },
+  viaText: { flexShrink: 1, fontSize: 12, lineHeight: 16, fontWeight: '500', color: '#64748B' },
   footRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 8, marginTop: 8 },
   redeem: { flex: 1, minWidth: 0, fontSize: 12, lineHeight: 16, color: '#475569' },
   details: { flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: 2 },

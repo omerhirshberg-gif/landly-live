@@ -52,7 +52,7 @@ export function ParticipatingChains({ offer, guide = true }: { offer: ReachOffer
               }}
               className="flex min-h-11 min-w-[6rem] max-w-[15rem] items-center rounded-xl border border-[#E2E8F0] bg-white px-4 py-2.5 text-start transition-colors hover:bg-slate-50 active:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
             >
-              <bdi dir="auto" className="line-clamp-2 text-sm font-semibold leading-snug text-ink">{branch.label}</bdi>
+              <bdi dir={lang === 'he' ? 'auto' : 'ltr'} className="line-clamp-2 text-sm font-semibold leading-snug text-ink">{branch.label}</bdi>
             </button>
           </li>
         ))}

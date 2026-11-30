@@ -12,7 +12,13 @@ let state: State = { coords: null, radiusKm: DEFAULT_RADIUS_KM, area: null }
 const listeners = new Set<() => void>()
 const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener) } }
 const getState = () => state
-const update = (patch: Partial<State>) => { state = { ...state, ...patch }; listeners.forEach((l) => l()) }
+const update = (patch: Partial<State>) => {
+  const next = { ...state, ...patch }
+  // Same position, radius and area: nobody re-renders (every mounted tab reads this, each one holds a catalogue of cards).
+  if (next.coords === state.coords && next.radiusKm === state.radiusKm && next.area === state.area) return
+  state = next
+  listeners.forEach((l) => l())
+}
 
 const toFilter = (s: State): LocationFilter | null => s.area ?? (s.coords ? { kind: 'gps', coords: s.coords, radiusKm: s.radiusKm } : null)
 

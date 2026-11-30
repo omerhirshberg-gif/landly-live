@@ -2,10 +2,11 @@
 // offer already carries (branch cities, the redemption method and modes): no network calls. Pure, shared with Expo.
 import { ISRAEL_CITY_COORDS, type RegionId } from '../israelCities'
 import { haversineDistanceKm, type Coordinates } from '../geo'
+import { nearestPlace, offerPlaces } from '../perks/locationFilter'
 import type { OfferDocument } from '../firebase/offers'
 import type { TranslationKey } from '../i18n/translations'
 import { localizedBranch } from './branches'
-import { HOTEL_CHANNEL_LABEL_KEYS, type HotelChannel } from './redemption'
+import { HOTEL_CHANNEL_LABEL_KEYS, redemptionChannel, type HotelChannel } from './redemption'
 import { RAAYONIT_CATEGORY_NAMES, raayonitCategoriesOf } from './raayonitCategories'
 import { foldedIncludes, offerMatchesSearch } from '../perks/perksFilter'
 
@@ -47,24 +48,16 @@ export function regionFilterNear(coords: Coordinates): RaayonitRegionFilter {
 export const NEAR_ME_RADIUS_KM = 5
 
 /**
- * How far the closest branch is from `origin`, in km, or null when none can be placed. Branches carry a city, not coordinates, so a branch sits at
- * its city's centre: precise to the city, which is enough for a 5 km circle in the places chains actually are. Online-only venues have no branches.
+ * How far the closest branch is from `origin`, in km, or null when none can be placed. Each branch is placed by the shared resolver
+ * (lib/branchPlace.ts: stored position, city, mall, or any known city in its address, name or translations), the same one Home and Perks
+ * use, so a branch with an empty city field but an address is not dropped. Online-only venues have no branches.
  */
-export function distanceToNearestBranchKm(offer: Pick<Subject, 'branches' | 'city'>, origin: Coordinates): number | null {
-  const cities = (offer.branches ?? []).map((b) => b.city?.trim()).filter(Boolean)
-  if (cities.length === 0 && offer.city?.he) cities.push(offer.city.he.trim())
-  let best: number | null = null
-  for (const name of cities) {
-    const at = ISRAEL_CITY_COORDS[name as string]
-    if (!at) continue
-    const km = haversineDistanceKm(origin, at)
-    if (best === null || km < best) best = km
-  }
-  return best
+export function distanceToNearestBranchKm(offer: LocatedSubject, origin: Coordinates): number | null {
+  return nearestPlace(offer as Parameters<typeof nearestPlace>[0], origin)?.km ?? null
 }
 
 /** The venues within the radius, nearest first. */
-export function nearMe<T extends Pick<Subject, 'branches' | 'city'>>(offers: readonly T[], origin: Coordinates, radiusKm = NEAR_ME_RADIUS_KM): T[] {
+export function nearMe<T extends LocatedSubject>(offers: readonly T[], origin: Coordinates, radiusKm = NEAR_ME_RADIUS_KM): T[] {
   return offers
     .map((offer) => ({ offer, km: distanceToNearestBranchKm(offer, origin) }))
     .filter((x): x is { offer: T; km: number } => x.km !== null && x.km <= radiusKm)
@@ -76,19 +69,32 @@ export function nearMe<T extends Pick<Subject, 'branches' | 'city'>>(offers: rea
 export const NATIONWIDE_REGION_COUNT = 4
 
 type Subject = Pick<OfferDocument, 'branches' | 'city' | 'isNationwide' | 'redemptionMethod' | 'redemptionModes'>
+type LocatedSubject = Pick<Subject, 'branches' | 'city'> & Partial<Pick<OfferDocument, 'geo' | 'perkScope' | 'participatingPlaces'>>
 
-/** The regions the offer's branches are in. Only cities the app knows are placed: an unknown or missing city adds nothing, so it is never mislabelled. */
-export function offerRegions(offer: Pick<Subject, 'branches' | 'city'>): Set<RegionId> {
+/** The regions the offer's branches are in, each branch placed by the shared resolver. A branch nothing names a known place for adds nothing, so it is never mislabelled. */
+export function offerRegions(offer: LocatedSubject): Set<RegionId> {
   const out = new Set<RegionId>()
-  for (const branch of offer.branches ?? []) {
-    const region = ISRAEL_CITY_COORDS[branch.city?.trim()]?.region
-    if (region) out.add(region)
-  }
-  if (out.size === 0) {
-    const region = ISRAEL_CITY_COORDS[offer.city?.he?.trim() ?? '']?.region
+  for (const place of offerPlaces({ geo: null, perkScope: undefined, ...offer } as Parameters<typeof offerPlaces>[0])) {
+    const region = ISRAEL_CITY_COORDS[place.city]?.region
     if (region) out.add(region)
   }
   return out
+}
+
+/** The hub's Filter > Redemption mode: everything, venues redeemed in the branches (in-store or both), or online (online or both). */
+export const REDEMPTION_MODE_FILTERS = ['all', 'in_store', 'online'] as const
+export type RedemptionModeFilter = (typeof REDEMPTION_MODE_FILTERS)[number]
+
+export const REDEMPTION_MODE_LABEL_KEYS: Record<RedemptionModeFilter, TranslationKey> = {
+  all: 'raayonit_mode_all',
+  in_store: 'raayonit_mode_in_store',
+  online: 'raayonit_region_online',
+}
+
+export function matchesRedemptionMode(offer: Pick<Subject, 'redemptionMethod' | 'redemptionModes'>, mode: RedemptionModeFilter): boolean {
+  if (mode === 'all') return true
+  const channel = redemptionChannel(offer)
+  return mode === 'online' ? channel !== 'in_store' : channel !== 'online'
 }
 
 export function isOnlineOffer(offer: Pick<Subject, 'redemptionMethod' | 'redemptionModes'>): boolean {

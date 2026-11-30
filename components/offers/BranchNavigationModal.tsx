@@ -24,7 +24,7 @@ const ROW = 'flex min-h-14 items-center px-6 text-base font-semibold text-ink tr
 // A bottom sheet below 768px and a centred dialog above. Text only: the branch name, the two apps as real links that
 // open in a new tab, Cancel. Escape, the scrim and Cancel close it; Tab stays inside; focus goes back to the tapped card.
 export default function BranchNavigationModal({ branch, onClose, returnFocusTo }: { branch: BranchTarget | null; onClose: () => void; returnFocusTo?: HTMLElement | null }) {
-  const { t } = useLang()
+  const { t, lang } = useLang()
   const panelRef = useRef<HTMLDivElement>(null)
   const titleId = useId()
   const open = !!branch
@@ -78,7 +78,7 @@ export default function BranchNavigationModal({ branch, onClose, returnFocusTo }
         <div aria-hidden="true" className="mx-auto mb-2 h-1 w-9 rounded-full bg-slate-300 md:hidden" />
         <div className="px-6 pb-2 pt-2">
           <h2 id={titleId} className="line-clamp-2 text-base font-bold text-ink">
-            <bdi dir="auto">{branch.label}</bdi>
+            <bdi dir={lang === 'he' ? 'auto' : 'ltr'}>{branch.label}</bdi>
           </h2>
           <p className="mt-0.5 text-[13px] text-slate-500">{t('offer_nav_heading')}</p>
         </div>

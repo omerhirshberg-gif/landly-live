@@ -10,6 +10,7 @@ import { branchI18n, localizeAddress, localizeBranch } from './raayonitBranchTex
 import venueGeo from './raayonitVenueGeo.json'
 import { DEFAULT_VOUCHER_VALIDITY_DAYS } from '@/lib/payments/voucherTerms'
 import { offerPlaceFields } from '@/lib/geo'
+import { resolveBranchPlace } from '@/lib/branchPlace'
 import { buildOfferTranslations } from '@/lib/translate/offerTranslations'
 import { businessTranslationsForSave } from '@/lib/translate/translateBusinessOnSave'
 import { offerTextSource, translationsForSave } from '@/lib/translate/translateOfferOnSave'
@@ -41,6 +42,12 @@ import { applyCanonical, NO_IMAGE_BRAND_KEYS } from './raayonitCanonicalCatalog'
 // place (matched by sourceKey) and never touches their published flag, counters or creation date.
 
 /** The stocks the product sells: face value and sale price, in agorot. */
+/** A branch's position, resolved offline from its city, mall or address (lib/branchPlace.ts); nothing when no known place is named. No maps API is called. */
+const branchCoords = (b: { name: string; city?: string; address: string }): { lat?: number; lng?: number } => {
+  const at = resolveBranchPlace(b)
+  return at ? { lat: at.lat, lng: at.lng } : {}
+}
+
 export const DEFAULT_STOCKS = [
   { faceValueAgorot: 10000, priceAgorot: 8900 }, // -11%
   { faceValueAgorot: 15000, priceAgorot: 13200 }, // -12%
@@ -295,7 +302,7 @@ export async function syncRaayonitCatalog(db: Firestore, input: { brands: Snapsh
         chainsCount: new Set(chains).size,
         kosherBranchCount,
         // The clean branch list (city and street for each), for the branch strip and the location filter.
-        branches: general ? [] : brand.branches.slice(0, MAX_OFFER_BRANCHES).map((b, bi) => ({ name: b.name, city: b.city ?? '', address: b.address, phone: b.phone, kosher: b.kosher === true, ...(b.bookingChannel ? { bookingChannel: b.bookingChannel } : {}), ...(desc?.notes[bi] ? { note: desc.notes[bi] } : b.note && !desc?.checked ? { note: b.note } : {}), i18n: branchI18n({ name: b.name, city: b.city ?? '', address: b.address }, brand.nameHe) })),
+        branches: general ? [] : brand.branches.slice(0, MAX_OFFER_BRANCHES).map((b, bi) => ({ name: b.name, city: b.city ?? '', address: b.address, ...branchCoords(b), phone: b.phone, kosher: b.kosher === true, ...(b.bookingChannel ? { bookingChannel: b.bookingChannel } : {}), ...(desc?.notes[bi] ? { note: desc.notes[bi] } : b.note && !desc?.checked ? { note: b.note } : {}), i18n: branchI18n({ name: b.name, city: b.city ?? '', address: b.address }, brand.nameHe) })),
         isNationwide: true,
         fulfillmentType: 'raayonit_pool',
         businessName: brandName,
@@ -355,7 +362,7 @@ export async function syncRaayonitCatalog(db: Firestore, input: { brands: Snapsh
     const batch = db.batch()
     for (const w of writes.slice(start, start + CHUNK)) {
       const now = current.get(w.ref.id)
-      const built = await buildOfferTranslations(w.text, reusableTranslations(parseOfferTranslations(now?.translations), now?.descriptionGlossaryV), w.overrides as never, null)
+      const built = await buildOfferTranslations(w.text, reusableTranslations(parseOfferTranslations(now?.translations), now?.descriptionGlossaryV, now?.descriptionReviewed), w.overrides as never, null)
       if (now && w.desc && !w.desc.checked && Array.isArray(w.data.branches)) {
         const held = new Map((Array.isArray(now.branches) ? (now.branches as { name?: string; address?: string; note?: string }[]) : []).map((b) => [`${b.name}|${b.address}`, b.note]))
         w.data.branches = (w.data.branches as { name: string; address: string }[]).map((b) => (held.get(`${b.name}|${b.address}`) ? { ...b, note: held.get(`${b.name}|${b.address}`) } : b))
@@ -392,7 +399,7 @@ export async function syncRaayonitCatalog(db: Firestore, input: { brands: Snapsh
         // The venue's paragraphs are the only free text the sync translates: names in them are protected, and a text whose Hebrew did not change is never sent again.
         const held = (await w.ref.get()).data() as Record<string, unknown> | undefined
         const report = newReport()
-        const translated = await translationsForSave(w.text, reusableTranslations(parseOfferTranslations(held?.translations), held?.descriptionGlossaryV), mergeOverrides(w.overrides, titleOverrides({ general: w.meta.general, names: Object.fromEntries(OTHER_LANGS.map((l) => [l, nameIn(l, w.meta.nameHe)])), fallback: w.meta.nameHe })), (t) => protectedTranslator(t, report))
+        const translated = await translationsForSave(w.text, reusableTranslations(parseOfferTranslations(held?.translations), held?.descriptionGlossaryV, held?.descriptionReviewed), mergeOverrides(w.overrides, titleOverrides({ general: w.meta.general, names: Object.fromEntries(OTHER_LANGS.map((l) => [l, nameIn(l, w.meta.nameHe)])), fallback: w.meta.nameHe })), (t) => protectedTranslator(t, report))
         const notes = w.desc?.checked ? await translateNotes(w.desc.notes, held?.noteTranslations as NoteTranslations | undefined, activeTranslator(), report) : null
         if (report.unmapped.size > 0) console.warn('Raayonit description names not in the glossary (left in Hebrew):', [...report.unmapped].join(', '))
         if (translated.ok) await w.ref.update({

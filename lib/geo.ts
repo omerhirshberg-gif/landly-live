@@ -175,17 +175,10 @@ export function roundCoordinates({ lat, lng }: Coordinates, decimals = 2): Coord
 export function formatDistance(km: number, lang: Lang): string {
   const meters = km < 1
   const value = meters ? Math.max(50, Math.round((km * 1000) / 50) * 50) : km < 10 ? Math.round(km * 10) / 10 : Math.round(km)
-  try {
-    return new Intl.NumberFormat(lang, {
-      style: 'unit',
-      unit: meters ? 'meter' : 'kilometer',
-      unitDisplay: 'short',
-      maximumFractionDigits: 1,
-    }).format(value)
-  } catch {
-    // An engine without unit formatting (older Hermes builds).
-    return `${value} ${meters ? 'm' : 'km'}`
-  }
+  // Written out, not through Intl's unit style: Hermes (the iOS and Android engine) ignores the unit and digit options and printed "1.429mi" for 1.4 km.
+  const unit = lang === 'he' ? (meters ? 'מ׳' : 'ק״מ') : lang === 'ru' ? (meters ? 'м' : 'км') : meters ? 'm' : 'km'
+  const number = lang === 'en' || lang === 'he' ? String(value) : String(value).replace('.', ',')
+  return `${number}\u00A0${unit}`
 }
 
 /** A city with perks in it, for the "Choose area" picker when location is off. */

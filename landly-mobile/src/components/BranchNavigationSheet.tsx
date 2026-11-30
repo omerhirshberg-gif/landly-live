@@ -20,7 +20,7 @@ export interface BranchTarget {
 // "Open in Waze / Google Maps" for one branch of a chain, as a bottom sheet (web: components/offers/BranchNavigationModal.tsx).
 // Text only: the branch name on top, the two apps as rows, Cancel. A chosen app opens straight away and the sheet closes.
 export default function BranchNavigationSheet({ branch, onClose }: { branch: BranchTarget | null; onClose: () => void }) {
-  const { t } = useLang()
+  const { t, lang } = useLang()
   const urls = branch ? buildBranchNavigationUrls(branch.name, branch.brand, Platform.OS, branch.point) : null
   const rows = urls
     ? [
@@ -32,7 +32,7 @@ export default function BranchNavigationSheet({ branch, onClose }: { branch: Bra
     <SwipeSheet visible={!!branch} onClose={onClose} scrimLabel={t('avatar_cancel')} style={styles.sheet}>
       <View style={styles.handle} />
       <View style={styles.header}>
-        <AppText autoDir accessibilityRole="header" style={styles.title} numberOfLines={2}>{branch?.label}</AppText>
+        <AppText autoDir={lang === 'he'} ltr={lang !== 'he'} accessibilityRole="header" style={styles.title} numberOfLines={2}>{branch?.label}</AppText>
         <AppText style={styles.caption}>{t('offer_nav_heading')}</AppText>
       </View>
       {rows.map((row) => (

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Check, LocateFixed, MapPin, Search, X } from 'lucide-react'
+import { Check, LoaderCircle, LocateFixed, MapPin, Search, X } from 'lucide-react'
 import { useLang } from '@/lib/i18n/useLang'
 import { citiesOfRegion, cityLabel, ISRAEL_REGIONS } from '@/lib/israelCities'
 import { useBodyScrollLock } from '@/lib/useBodyScrollLock'
@@ -82,14 +82,15 @@ export default function LocationSheet() {
       <div className="max-h-[min(70dvh,38rem)] overflow-y-auto overscroll-contain pb-1">
         <section aria-labelledby={`${titleId}-near`} className="py-2">
           <h3 id={`${titleId}-near`} className={heading}>{t('loc_near_me_title')}</h3>
-          <button type="button" role="radio" aria-checked={!!draft.coords} onClick={nearMe} disabled={requesting} className="filter-chip filter-chip-sm disabled:opacity-60">
-            <LocateFixed aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />
-            {t('geo_near_me_current')}
+          <button type="button" role="radio" aria-checked={!!draft.coords} onClick={nearMe} disabled={requesting} className={`flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-start text-[15px] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand [@media(hover:hover)]:hover:bg-slate-50 disabled:opacity-60 ${draft.coords ? 'bg-brandTint font-bold text-brand' : 'font-medium text-ink'}`}>
+            {requesting ? <LoaderCircle aria-hidden="true" className="h-[18px] w-[18px] shrink-0 animate-spin motion-reduce:animate-none" strokeWidth={1.75} /> : <LocateFixed aria-hidden="true" className="h-[18px] w-[18px] shrink-0" strokeWidth={1.75} />}
+            <span className="min-w-0 flex-1">{t('geo_near_me_current')}</span>
+            {draft.coords && <Check aria-hidden="true" className="h-5 w-5 shrink-0" strokeWidth={2.4} />}
           </button>
           {draft.coords && (
-            <div role="toolbar" className="mt-3 flex flex-wrap gap-2">
+            <div role="toolbar" className="mx-3 mt-2 grid grid-cols-3 gap-1 rounded-[14px] bg-slate-100 p-1">
               {RADII_KM.map((r) => (
-                <button key={r} type="button" aria-pressed={draft.radiusKm === r} aria-label={`${t('loc_radius_label')} ${r}`} onClick={() => setDraft((d) => ({ ...d, radiusKm: r }))} className={`inline-flex min-h-9 items-center rounded-full border px-4 text-[13px] font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${draft.radiusKm === r ? 'border-brand bg-brand text-white' : 'border-slate-200 bg-white text-ink hover:border-slate-300'}`}>
+                <button key={r} type="button" aria-pressed={draft.radiusKm === r} aria-label={`${t('loc_radius_label')} ${r}`} onClick={() => setDraft((d) => ({ ...d, radiusKm: r }))} className={`min-h-10 rounded-[10px] px-2 text-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${draft.radiusKm === r ? 'bg-white font-bold text-brand shadow-sm' : 'font-semibold text-slate-600 [@media(hover:hover)]:hover:text-ink'}`}>
                   <bdi dir="ltr">{km(r)}</bdi>
                 </button>
               ))}
@@ -99,13 +100,17 @@ export default function LocationSheet() {
         </section>
         <section aria-labelledby={`${titleId}-area`} className="border-t border-slate-100 py-3">
           <h3 id={`${titleId}-area`} className={heading}>{t('loc_choose_region_city')}</h3>
-          <div role="radiogroup" aria-labelledby={`${titleId}-area`} className="flex flex-wrap gap-2">
-            {ISRAEL_REGIONS.map((r) => (
-              <button key={r.id} type="button" role="radio" aria-checked={draft.area?.region === r.id && !draft.area.city} onClick={() => pickArea({ kind: 'area', region: r.id, city: null })} className="filter-chip filter-chip-sm">
-                <MapPin aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={1.75} />
-                {r.names[lang]}
-              </button>
-            ))}
+          <div role="radiogroup" aria-labelledby={`${titleId}-area`} className="flex flex-col">
+            {ISRAEL_REGIONS.map((r) => {
+              const on = draft.area?.region === r.id && !draft.area.city
+              return (
+                <button key={r.id} type="button" role="radio" aria-checked={on} onClick={() => pickArea({ kind: 'area', region: r.id, city: null })} className={`flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-start text-[15px] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand [@media(hover:hover)]:hover:bg-slate-50 disabled:opacity-60 ${on ? 'bg-brandTint font-bold text-brand' : 'font-medium text-ink'}`}>
+                  <MapPin aria-hidden="true" className="h-[18px] w-[18px] shrink-0 text-slate-400" strokeWidth={1.75} />
+                  <span className="min-w-0 flex-1">{r.names[lang]}</span>
+                  {on && <Check aria-hidden="true" className="h-5 w-5 shrink-0" strokeWidth={2.4} />}
+                </button>
+              )
+            })}
           </div>
           <label className="mt-3 flex min-h-11 items-center gap-2 rounded-xl bg-slate-100 px-3">
             <Search aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-400" strokeWidth={2} />

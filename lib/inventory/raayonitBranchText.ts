@@ -3,7 +3,7 @@
 // writes the result into each offer's `branches[].i18n`, and the shared offer parser (lib/offers/branches.ts) applies the same rules when an offer is read,
 // so a card written by an older sync reads cleanly at once.
 import { officialBrandName, type BrandLang } from './raayonitBrandNames'
-import { cleanLatin, hebrewQuotes, HOUSE_NUMBER, splitStreetType, STREET_TYPE_WORDS, streetPair, VENUE_WORD } from './raayonitAddressFormat'
+import { cleanLatin, hebrewQuotes, HOUSE_NUMBER, houseLatin, joinHouseLetter, splitStreetType, STREET_TYPE_WORDS, streetPair, VENUE_WORD } from './raayonitAddressFormat'
 import { cityName, localizePlace } from './raayonitPlaceNames'
 
 export type BranchLang = 'he' | BrandLang
@@ -11,21 +11,44 @@ export interface BranchTextIn { name: string; city: string; address: string }
 
 const norm = (s: string) => s.replace(/\s+/g, ' ').trim()
 
-/** One address part with a house number ("אצ״ל 54", "שדרות רוטשילד 22") in a language; null when the part is not a street and number. */
+/** The name of a street (no type word, no number) in a language. */
+function streetName(name: string, lang: BrandLang): string {
+  const pair = streetPair(name)
+  return pair ? (lang === 'ru' ? pair[1] : pair[0]) : localizePlace(name, lang)
+}
+
+/** One street with its type word and house number in the language's own order: "25 Bograshov St", "ул. Бограшов, 25", "25 rue Bograshov", "Calle Bograshov 25". */
+function streetWithNumber(streetHe: string, number: string, lang: BrandLang): string | null {
+  const { kind, name } = splitStreetType(streetHe)
+  if (!name) return null
+  const street = streetName(name, lang)
+  const type = STREET_TYPE_WORDS[kind][lang]
+  const n = houseLatin(number)
+  if (lang === 'ru') return `${type} ${street}, ${n}`
+  if (lang === 'es') return `${type} ${street} ${n}`
+  if (lang === 'fr') return `${n} ${type} ${street}`
+  return `${n} ${street} ${type}`
+}
+
+/** One address part with a house number ("אצ״ל 54", "שדרות רוטשילד 22", "הלל 41 פינת בן סירא") in a language; null when the part is not a street and number. */
 function streetLine(part: string, lang: BrandLang): string | null {
-  const words = norm(part).split(' ')
+  const words = norm(joinHouseLetter(norm(part))).split(' ')
+  // "<street> <number> פינת <street>": the number belongs to the first street, the second is only the corner.
+  const corner = norm(joinHouseLetter(norm(part))).match(/^(.+?)\s+(\d+[א-ת]?)\s+פינת\s+(.+)$/)
+  if (corner && !VENUE_WORD.test(corner[1]!.split(' ')[0] ?? '')) {
+    const main = streetWithNumber(corner[1]!, corner[2]!, lang)
+    const other = splitStreetType(corner[3]!)
+    if (main && other.name) {
+      const t = STREET_TYPE_WORDS[other.kind][lang]
+      const o = streetName(other.name, lang)
+      const cornerOf = { en: 'corner of', ru: 'угол', fr: 'angle de', es: 'esquina con' }[lang]
+      return `${main}, ${cornerOf} ${lang === 'ru' ? `${t} ${o}` : lang === 'es' ? `${t} ${o}` : lang === 'fr' ? `${t} ${o}` : `${o} ${t}`}`
+    }
+  }
   const last = words[words.length - 1] ?? ''
   const first = words[0] ?? ''
   if (words.length < 2 || !HOUSE_NUMBER.test(last) || VENUE_WORD.test(first)) return null
-  const { kind, name } = splitStreetType(words.slice(0, -1).join(' '))
-  if (!name) return null
-  const pair = streetPair(name)
-  const street = pair ? (lang === 'ru' ? pair[1] : pair[0]) : localizePlace(name, lang)
-  const type = STREET_TYPE_WORDS[kind][lang]
-  if (lang === 'ru') return `${type} ${street}, ${last}`
-  if (lang === 'es') return `${type} ${street} ${last}`
-  if (lang === 'fr') return `${last} ${type} ${street}`
-  return `${last} ${street} ${type}`
+  return streetWithNumber(words.slice(0, -1).join(' '), last, lang)
 }
 
 /** A street address in a language: house number and street in the local order, the rest (mall, city) from the place dictionary. */

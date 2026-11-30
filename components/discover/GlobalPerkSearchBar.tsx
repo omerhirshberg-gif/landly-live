@@ -1,12 +1,13 @@
 'use client'
 
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import LocationSheet from '@/components/discover/LocationSheet'
 import PerksFilterMenu from '@/components/perks/PerksFilterMenu'
 import PerksSearchBar from '@/components/perks/PerksSearchBar'
 import { usePerksUrlContext } from '@/components/perks/PerksUrlStateContext'
 import type { OfferKind } from '@/lib/offers/offerKind'
+import { setHomeQuery } from '@/lib/perks/homeQueryStore'
 import { DEFAULT_PERK_SORT, type CategoryFilter, type PerkMethodFilter, type PerkMinDiscount, type PerkSort } from '@/lib/perks/perksFilter'
 
 interface ViewProps {
@@ -74,6 +75,8 @@ function NavigatingBar() {
   const [kind, setKind] = useState<OfferKind | 'all'>('all')
   const [brand, setBrand] = useState('')
   const [category, setCategory] = useState<CategoryFilter>('all')
+  // Home shows what is typed as it is typed (components/home/HomeSearchResults.tsx).
+  useEffect(() => { setHomeQuery(query); return () => setHomeQuery('') }, [query])
 
   const go = () => {
     const params = new URLSearchParams()

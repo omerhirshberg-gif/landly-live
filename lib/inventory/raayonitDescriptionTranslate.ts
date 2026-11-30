@@ -42,9 +42,9 @@ export async function translateNotes(notes: readonly string[], existing: NoteTra
   return out
 }
 
-/** A card's stored translations without its description when that was made with an older name list (so it is translated again). */
-export function reusableTranslations<T extends { fields: Record<string, Record<string, unknown> | undefined> } | null | undefined>(translations: T, glossaryV: unknown): T {
-  if (!translations || glossaryV === NAME_GLOSSARY_VERSION) return translations
+/** A card's stored translations without its description when that was made with an older name list (so it is translated again). A card whose description was reviewed (`descriptionReviewed`) keeps it. */
+export function reusableTranslations<T extends { fields: Record<string, Record<string, unknown> | undefined> } | null | undefined>(translations: T, glossaryV: unknown, reviewed: unknown = false): T {
+  if (!translations || glossaryV === NAME_GLOSSARY_VERSION || reviewed === true) return translations
   const fields = Object.fromEntries(Object.entries(translations.fields).map(([lang, byField]) => {
     const { description: _drop, ...rest } = (byField ?? {}) as Record<string, unknown>
     return [lang, rest]
