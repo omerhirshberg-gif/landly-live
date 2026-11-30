@@ -32,7 +32,7 @@ export async function GET(request: Request) {
   try {
     const translateBatch = isTranslationEnabled() ? async (texts: string[], lang: string) => cloudTranslator.translate(texts, lang, 'he') : undefined
     const report = await runDailySync(getAdminDb(), { dry, guarded: true }, { origin: url.origin, translateBatch })
-    if (!dry && report.status === 'ok' && (report.counts.added + report.counts.reactivated + report.counts.archived > 0)) revalidateGuestHome()
+    if (!dry && report.status === 'ok' && (report.counts.added + report.counts.reactivated + report.counts.archived + (report.counts.autoApplied ?? 0) > 0)) revalidateGuestHome()
     return NextResponse.json({ ok: report.status === 'ok' || report.status === 'skipped', ...report }, { headers: { 'Cache-Control': 'no-store' } })
   } catch (error) {
     console.error('[raayonit-sync] run failed', error)

@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import { Timestamp } from 'firebase-admin/firestore'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { publicOfferData } from '@/lib/offers/availability'
 import { officialBrandName } from '@/lib/inventory/raayonitBrandNames'
@@ -13,6 +14,7 @@ import { finalizeCatalog } from '@/lib/inventory/raayonitSanitize'
 // stored cards built from the bundled catalogue: today's page and that catalogue agree, so every case below is one deliberate change.
 
 const HTML = readFileSync(fileURLToPath(new URL('../fixtures/raayonit-253.html', import.meta.url)), 'utf8')
+const PRINT_HTML = readFileSync(fileURLToPath(new URL('../fixtures/raayonitPrintList.html', import.meta.url)), 'utf8')
 
 type Doc = Record<string, unknown>
 class FakeDb {
@@ -24,12 +26,14 @@ class FakeDb {
   offerWrites() { return this.writes.filter((w) => w.path.startsWith('offers/')) }
   changes() { return [...this.col('businessChanges')].map(([id, d]) => ({ id, ...d }) as { id: string; kind: string; status: string; key: string; nameHe: string; before: unknown; payload: Record<string, unknown> }) }
   private ref(name: string, id: string) {
-    return { id, path: `${name}/${id}`, get: async () => { const d = this.col(name).get(id); return { exists: !!d, data: () => d } }, create: async (d: Doc) => { if (this.col(name).has(id)) throw new Error('exists'); this.writes.push({ op: 'set', path: `${name}/${id}`, data: d }); this.col(name).set(id, d) }, set: async (d: Doc) => { this.writes.push({ op: 'set', path: `${name}/${id}`, data: d }); this.col(name).set(id, d) }, update: async (d: Doc) => { this.writes.push({ op: 'update', path: `${name}/${id}`, data: d }); this.col(name).set(id, { ...this.col(name).get(id), ...d }) } }
+    return { id, path: `${name}/${id}`, get: async () => { const d = this.col(name).get(id); return { id, exists: !!d, data: () => d, ref: this.ref(name, id) } }, create: async (d: Doc) => { if (this.col(name).has(id)) throw new Error('exists'); this.writes.push({ op: 'set', path: `${name}/${id}`, data: d }); this.col(name).set(id, d) }, set: async (d: Doc) => { this.writes.push({ op: 'set', path: `${name}/${id}`, data: d }); this.col(name).set(id, d) }, update: async (d: Doc) => { this.writes.push({ op: 'update', path: `${name}/${id}`, data: d }); this.col(name).set(id, { ...this.col(name).get(id), ...d }) } }
   }
   collection(name: string) {
     const self = this
     const query = (filters: [string, unknown][]) => ({
       where(field: string, _op: string, value: unknown) { return query([...filters, [field, value]]) },
+      orderBy() { return query(filters) },
+      limit() { return query(filters) },
       async get() {
         const docs = [...self.col(name)].filter(([, d]) => filters.every(([f, v]) => d[f] === v)).map(([id, d]) => ({ id, data: () => d, ref: self.ref(name, id) }))
         return { docs }
@@ -38,6 +42,7 @@ class FakeDb {
     let n = 0
     return { ...query([]), doc: (id?: string) => self.ref(name, id ?? `auto${++n}${self.col(name).size}`) }
   }
+  async getAll(...refs: { get: () => Promise<unknown> }[]) { return Promise.all(refs.map((r) => r.get())) }
   batch() {
     const ops: (() => Promise<void>)[] = []
     return {
@@ -63,7 +68,7 @@ const seedCards = (fake: FakeDb, skip: (b: SnapshotBrand) => boolean = () => fal
   fake.seed('couponPools', 'p150', { kind: 'shared', faceValueAgorot: 15000, priceAgorot: 12900, status: 'active' })
 }
 const reply = (html: string) => new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8' } })
-const fetcherOf = (page: string): typeof fetch => (async (url: RequestInfo | URL) => (String(url).includes('SupplierVoucherInfo') ? reply('<img src="https://www.raayonit.co.il/data/x.jpg">') : reply(page))) as typeof fetch
+const fetcherOf = (page: string): typeof fetch => (async (url: RequestInfo | URL) => (String(url).includes('SupplierVoucherInfo') ? reply('<img src="https://www.raayonit.co.il/data/x.jpg">') : String(url).includes('printPriceListVoucher') ? reply(PRINT_HTML) : reply(page))) as typeof fetch
 const NOW = new Date('2026-11-18T02:00:00Z') // 04:00 in Jerusalem (UTC+2)
 const noMail: DailySyncDeps['notify'] = async () => 'none'
 // A single-business listing brand that is fully known: a category rule, an official name and its own bundled image.
@@ -165,6 +170,25 @@ describe('a brand back after removal', () => {
     const r = await run()
     expect(r.counts).toMatchObject({ added: 0, reactivated: 1 })
     expect(fake.changes().find((c) => c.kind === 'added')).toMatchObject({ payload: { reuseOfferId: 'old1' } })
+  })
+  it('revives it by itself from the live page: back on its canonical key, live for a known brand, recorded as already decided', async () => {
+    fake = new FakeDb(); seedCards(fake, (b) => b.key === KNOWN.key)
+    fake.seed('offers', 'old1', { fulfillmentType: 'raayonit_pool', sourceKey: 'retired:old1', brandName: KNOWN.nameHe, published: false, archivedReason: 'removed_from_raayonit_catalog', archivedSourceKey: `raayonit:${KNOWN.key}` })
+    await run()
+    expect(fake.doc('offers', 'old1')).toMatchObject({ sourceKey: `raayonit:${KNOWN.key}`, published: true, raayonitSyncPending: false })
+    expect(fake.doc('offers', 'old1')!.archivedReason).not.toBe('removed_from_raayonit_catalog')
+    expect(fake.changes().find((c) => c.kind === 'added')).toMatchObject({ status: 'approved', decidedBy: 'auto-revive', payload: { revived: true } })
+  })
+  it('also revives a card the sync itself retired (no archive reason), but never one an admin rejected', async () => {
+    fake = new FakeDb(); seedCards(fake, (b) => b.key === KNOWN.key)
+    fake.seed('offers', 'old2', { fulfillmentType: 'raayonit_pool', sourceKey: 'retired:old2', brandName: KNOWN.nameHe, published: false, retiredReason: 'not in the Raayonit catalogue', archivedSourceKey: `raayonit:${KNOWN.key}` })
+    await run()
+    expect(fake.doc('offers', 'old2')).toMatchObject({ sourceKey: `raayonit:${KNOWN.key}`, published: true })
+    fake = new FakeDb(); seedCards(fake, (b) => b.key === KNOWN.key)
+    fake.seed('offers', 'old3', { fulfillmentType: 'raayonit_pool', sourceKey: 'retired:old3', brandName: KNOWN.nameHe, published: false, retiredReason: 'not in the Raayonit catalogue', archivedSourceKey: `raayonit:${KNOWN.key}`, reviewRejectedAt: Timestamp.now() })
+    const r = await run()
+    expect(r.counts.reactivated).toBe(0)
+    expect(fake.doc('offers', 'old3')).toMatchObject({ sourceKey: 'retired:old3', published: false })
   })
 })
 

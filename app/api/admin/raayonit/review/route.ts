@@ -6,6 +6,7 @@ import { revalidateGuestHome } from '@/lib/admin/revalidateHome'
 import { BUSINESS_CATEGORIES } from '@/lib/categories'
 import { getAdminDb } from '@/lib/firebase/admin'
 import { LOG_COLLECTION } from '@/lib/inventory/raayonitDailySync'
+import { mirrorCards, mirrorInfo } from '@/lib/inventory/raayonitMirrorBridge'
 
 // The Raayonit review queue: partners the daily sync found that no rule knows yet. They sit as drafts (published:false,
 // raayonitSyncPending:true) and reach no member until approved here.
@@ -63,5 +64,5 @@ export async function POST(request: Request) {
     revalidateGuestHome()
     await writeAudit(db, request, { action: action === 'approve' ? 'raayonit.review.approve' : 'raayonit.review.reject', targetType: 'batch', targetId: 'raayonit', after: { changed: targets.length, category: category ?? null } })
   }
-  return NextResponse.json({ changed: targets.length })
+  return NextResponse.json({ changed: targets.length, ...mirrorInfo(await mirrorCards(db, targets.map((d) => d.id), 'state')) })
 }

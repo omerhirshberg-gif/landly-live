@@ -345,7 +345,7 @@ export async function syncRaayonitCatalog(db: Firestore, input: { brands: Snapsh
   const gone = partial ? [] : [...existing].filter(([key]) => !wanted.has(key))
   for (let i = 0; i < gone.length; i += CHUNK) {
     const batch = db.batch()
-    for (const [, id] of gone.slice(i, i + CHUNK)) batch.update(db.collection('offers').doc(id), { published: false, raayonitSyncPending: false, pendingSince: FieldValue.delete(), sourceKey: `retired:${id}`, retiredAt: Timestamp.now(), retiredReason: 'not in the Raayonit catalogue' })
+    for (const [key, id] of gone.slice(i, i + CHUNK)) batch.update(db.collection('offers').doc(id), { published: false, raayonitSyncPending: false, pendingSince: FieldValue.delete(), sourceKey: `retired:${id}`, retiredAt: Timestamp.now(), retiredReason: 'not in the Raayonit catalogue', archivedSourceKey: key })
     await batch.commit()
   }
 

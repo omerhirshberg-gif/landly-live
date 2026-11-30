@@ -2,7 +2,7 @@ import 'server-only'
 import { FieldValue, Timestamp, type Firestore } from 'firebase-admin/firestore'
 import { officialBrandName } from './raayonitBrandNames'
 import { indexUrl, networkUrl, parseNetworkIndex, parseNetworkPage, RAAYONIT_BASE, RAAYONIT_VOUCHER_NUM, type RaayonitBrand } from './raayonitCatalog'
-import { bundledCatalog, type SnapshotBrand, type TranslateBatch } from './raayonitCatalogSync'
+import { bundledCatalog, syncRaayonitCatalog, type SnapshotBrand, type TranslateBatch } from './raayonitCatalogSync'
 import { classifyAdded, diffCatalog, identitiesOf, parseLiveDirectory, type AddedKind, type CatalogDiff, type ExistingCard, type LiveDirectory, type LiveEntry } from './raayonitLiveDiff'
 import { brandOfRow, groupListing, isSuspended, parseSupplierInfo, type SupplierInfo } from './raayonitListing'
 import { finalizeCatalog } from './raayonitSanitize'
@@ -10,7 +10,8 @@ import { parsePrintList, printIdentitySet, printListUrl, printProblem } from './
 import { applyPrintReconcile, planPrintReconcile, readReconCards } from './raayonitPrintReconcile'
 import { sendSyncAlert, type AlertOutcome } from './raayonitSyncAlert'
 import { brandSourceKey } from './raayonitMigration'
-import { branchDrift, driftChange, type DriftReport } from './raayonitBranchDrift'
+import { branchDrift, type DriftReport } from './raayonitBranchDrift'
+import { applySafeToCards, driftRecords } from './raayonitDriftApply'
 import { parseStructuredChanges, type StructuredChange } from './raayonitChangeLabels'
 import { methodChanges, methodFingerprint, methodStructured, recordBusinessChanges, snapshotOf, SNAPSHOT_DOC, type ChangeSource, type MethodSnapshot, type RecordedChange } from './ledger/businessChanges'
 
@@ -54,7 +55,7 @@ export interface SyncReport {
   skipped?: 'already-ran' | 'in-progress'
   startedAt: string
   finishedAt: string
-  counts: { rows: number; liveBrands: number; existing: number; added: number; addedKnown: number; pendingReview: number; reactivated: number; archived: number; unchanged: number; changesRecorded?: number; updated?: number }
+  counts: { rows: number; liveBrands: number; existing: number; added: number; addedKnown: number; pendingReview: number; reactivated: number; archived: number; unchanged: number; changesRecorded?: number; updated?: number; /** Cards whose phones, kosher flags or new branches the sync applied itself. */ autoApplied?: number; /** Changes recorded this run that wait for an admin's approval (removals). */ needsApproval?: number }
   added: { key: string; nameHe: string; nameEn: string; kind: AddedKind; category: string; branchCount?: number }[]
   reactivated: { key: string; nameHe: string; kind: AddedKind; category?: string; branchCount?: number }[]
   archived: { id: string; nameHe: string }[]
@@ -100,6 +101,11 @@ const cardOf = (id: string, d: FirebaseFirestore.DocumentData): ExistingCard => 
   archivedReason: typeof d.archivedReason === 'string' ? d.archivedReason : undefined,
   archivedSourceKey: typeof d.archivedSourceKey === 'string' ? d.archivedSourceKey : undefined,
   restored: !!d.restoredAt,
+  retiredReason: typeof d.retiredReason === 'string' ? d.retiredReason : undefined,
+  superseded: typeof d.supersededBy === 'string' && d.supersededBy !== '',
+  rejected: d.reviewRejectedAt instanceof Timestamp,
+  branchLocks: d.branchLocks && typeof d.branchLocks === 'object' ? (d.branchLocks as Record<string, 'keep' | 'removed'>) : undefined,
+  reviewedHashes: Array.isArray(d.reviewedHashes) ? d.reviewedHashes.filter((h: unknown): h is string => typeof h === 'string') : undefined,
   branches: Array.isArray(d.branches) ? d.branches.filter((b: unknown): b is Record<string, unknown> => !!b && typeof b === 'object').map((b: Record<string, unknown>) => ({ name: String(b.name ?? ''), address: String(b.address ?? ''), phone: String(b.phone ?? ''), kosher: b.kosher === true })) : undefined,
 })
 
@@ -118,7 +124,7 @@ async function getText(fetcher: typeof fetch, url: string, init?: RequestInit): 
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       if (fetcher === globalThis.fetch) await politely()
-      const res = await fetcher(url, { ...init, headers: { 'user-agent': UA, ...(init?.headers ?? {}) }, signal: AbortSignal.timeout(30_000) })
+      const res = await fetcher(url, { cache: 'no-store', ...init, headers: { 'user-agent': UA, ...(init?.headers ?? {}) }, signal: AbortSignal.timeout(30_000) })
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
       return { text: await res.text(), contentType: res.headers.get('content-type') ?? '' }
     } catch (err) {
@@ -305,6 +311,19 @@ export async function runDailySync(db: Firestore, options: DailySyncOptions = {}
     report.counts.archived = diff.removed.length
     if (dry) return finish(report)
 
+    // 3b. Raayonit lists a business we had archived or retired: it comes back on its own card by itself (a known brand live, an unknown one staged for an
+    // admin), with its branches, phones and kosher flags as the live page has them now.
+    const revivedKeys = new Set(report.reactivated.map((r) => r.key))
+    const revived = built.filter((b) => revivedKeys.has(b.key))
+    if (revived.length > 0) {
+      const later: (() => Promise<void>)[] = []
+      await syncRaayonitCatalog(db, {
+        brands: revived, origin: deps.origin ?? 'https://golandly.com', translateBatch: deps.translateBatch, after: (t) => { later.push(t) },
+        partial: { decide: (b) => (kinds.get(b.key) === 'known' ? { published: true, pending: false } : { published: false, pending: true }), reuse },
+      })
+      for (const t of later) await t()
+    }
+
     // 4. Record the difference; publish nothing. Every change waits in businessChanges for an admin's approval
     // (lib/inventory/ledger/businessChanges.ts), and approval itself needs isRaayonitDisplayEnabled().
     // A restored partner Raayonit lists again no longer needs its protection: a later removal archives it as usual.
@@ -317,13 +336,16 @@ export async function runDailySync(db: Firestore, options: DailySyncOptions = {}
     const nextSnapshot = snapshotOf(entries, (e) => methodFingerprint(e, live, rowsOf))
     const snapRef = db.collection(SNAPSHOT_DOC[0]).doc(SNAPSHOT_DOC[1])
     const previous = (await snapRef.get()).data()?.entries as MethodSnapshot | undefined
+    // Phones, kosher flags and new branches go straight onto the cards; removals only wait for an admin. A change an admin already reviewed is not recorded again.
+    const driftPlan = driftRecords(drift?.brands ?? [], new Map(existing.map((c) => [c.id, new Set(c.reviewedHashes ?? [])])))
+    report.counts.autoApplied = await applySafeToCards(db, driftPlan.safe)
     const recorded: RecordedChange[] = [
       ...built.flatMap((b) => {
         const entry = [...diff.added, ...diff.reactivated.map((r) => r.entry)].find((e) => e.key === b.key)
-        return entry ? [{ kind: 'added' as const, key: b.key, nameHe: b.nameHe, nameEn: b.nameEn, after: kinds.get(b.key) ?? 'unknown', payload: { brand: JSON.parse(JSON.stringify(b)), reuseOfferId: reuse.get(b.key) ?? null, known: kinds.get(b.key) === 'known' } }] : []
+        return entry ? [{ kind: 'added' as const, key: b.key, nameHe: b.nameHe, nameEn: b.nameEn, after: kinds.get(b.key) ?? 'unknown', autoDecided: revivedKeys.has(b.key), payload: { brand: JSON.parse(JSON.stringify(b)), reuseOfferId: reuse.get(b.key) ?? null, known: kinds.get(b.key) === 'known', ...(revivedKeys.has(b.key) ? { revived: true } : {}) } }] : []
       }),
       ...diff.removed.map((c) => ({ kind: 'removed' as const, key: c.sourceKey, nameHe: c.brandName, nameEn: c.nameEn ?? '', payload: { offerId: c.id, sourceKey: c.sourceKey } })),
-      ...(drift?.brands ?? []).map((e) => { const c = driftChange(e); return { kind: 'updated' as const, key: `raayonit:${e.key}`, nameHe: e.nameHe, after: c.summary, payload: { details: c.details, changes: c.changes } } }),
+      ...driftPlan.records,
       ...methodChanges(previous ?? null, nextSnapshot).map((m) => ({ kind: 'method_changed' as const, key: m.key, nameHe: m.nameHe, before: m.before, after: m.after, payload: { changes: [methodStructured(m)] } })),
     ]
     const result = await recordBusinessChanges(db, date, recorded, Timestamp.now(), 'raayonit', options.source ?? (options.guarded ? 'nightly' : 'manual'))
@@ -332,7 +354,8 @@ export async function runDailySync(db: Firestore, options: DailySyncOptions = {}
     report.added = report.added.filter((a) => result.fresh.some((f) => f.kind === 'added' && f.key === a.key))
     report.archived = report.archived.filter((a) => result.fresh.some((f) => f.kind === 'removed' && (f.payload as { offerId?: string } | null)?.offerId === a.id))
     // A redemption-method change is an update too: the email shows it in the same table.
-    report.updated = result.fresh.filter((f) => f.kind === 'updated' || f.kind === 'method_changed').map((f) => ({
+    report.counts.needsApproval = result.fresh.filter((f) => f.kind === 'branches_removed' || f.kind === 'removed' || f.kind === 'added').length
+    report.updated = result.fresh.filter((f) => f.kind === 'updated' || f.kind === 'method_changed' || f.kind === 'branches_removed').map((f) => ({
       key: f.key, nameHe: f.nameHe, summary: f.kind === 'method_changed' ? 'redemption method' : f.after ?? '', details: ((f.payload as { details?: string[] } | null)?.details) ?? [],
       changes: parseStructuredChanges((f.payload as { changes?: unknown } | null)?.changes),
     }))

@@ -6,6 +6,7 @@ import { getAdminDb } from '@/lib/firebase/admin'
 import { parseBrandsSheet } from '@/lib/inventory/raayonitCatalog'
 import { bundledCatalog, scrapeRaayonitCatalog, syncRaayonitCatalog } from '@/lib/inventory/raayonitCatalogSync'
 import { runDailySync } from '@/lib/inventory/raayonitDailySync'
+import { mirrorInfo, mirrorSyncResult } from '@/lib/inventory/raayonitMirrorBridge'
 import { cloudTranslator, isTranslationEnabled } from '@/lib/translate/cloudTranslate'
 
 export const maxDuration = 300
@@ -30,7 +31,9 @@ export async function POST(request: Request) {
       revalidateGuestHome()
       await writeAudit(db, request, { action: 'raayonit.sync.diff', targetType: 'batch', targetId: 'raayonit', after: report.counts })
     }
-    return NextResponse.json(report)
+    // The manual run's result goes to the peer too (the nightly runs stand alone in each environment).
+    const mirror = apply && report.status === 'ok' ? await mirrorSyncResult(db, report) : undefined
+    return NextResponse.json({ ...report, ...mirrorInfo(mirror) })
   }
   const source = body?.source === 'sheet' ? 'sheet' : body?.source === 'bundled' ? 'bundled' : 'web'
 

@@ -8,7 +8,44 @@ export type ChangedSource = 'nightly' | 'manual'
 /** The three groups the tab shows. A redemption-method change counts as an update. */
 export const changedGroupOf = (kind: string): ChangedGroup => (kind === 'added' ? 'added' : kind === 'removed' ? 'removed' : 'updated')
 
+/**
+ * The one state a change is in, so a card shows ONE badge and its actions follow from it.
+ *   new_business     a business Raayonit lists that we hold no card for: waits for an approval to publish or stage it
+ *   business_closed  a business Raayonit dropped: waits for an approval to archive the card
+ *   branch_removal   branches Raayonit dropped: the card keeps them until approved (or kept for good)
+ *   auto_applied     a phone, kosher flag or new branch the sync already wrote to the live card: only "Mark reviewed" is left
+ *   method_changed   how the business is redeemed changed: noted, "Mark reviewed" is left
+ *   noted            an update recorded before the sync applied changes itself: the card was not touched, "Mark reviewed" is left
+ *   reviewed         approved or dismissed: out of the review list
+ */
+export type ReviewState = 'new_business' | 'business_closed' | 'branch_removal' | 'auto_applied' | 'method_changed' | 'noted' | 'reviewed'
+/** States that need an explicit decision (approve or keep); the others only need to be marked reviewed. */
+export const DECISION_STATES: readonly ReviewState[] = ['new_business', 'business_closed', 'branch_removal']
+export const isDecisionState = (s: ReviewState) => DECISION_STATES.includes(s)
+
+export function reviewStateOf(kind: string, status: 'pending' | 'approved' | 'dismissed', autoApplied: boolean): ReviewState {
+  if (status !== 'pending') return 'reviewed'
+  if (kind === 'added') return 'new_business'
+  if (kind === 'removed') return 'business_closed'
+  if (kind === 'branches_removed') return 'branch_removal'
+  if (kind === 'method_changed') return 'method_changed'
+  return autoApplied ? 'auto_applied' : 'noted'
+}
+
+export type ReviewFilter = 'all' | 'applied' | 'approval' | 'noted'
+export const REVIEW_FILTERS: readonly ReviewFilter[] = ['all', 'approval', 'applied', 'noted']
+export const filterOfState = (s: ReviewState): ReviewFilter => (isDecisionState(s) ? 'approval' : s === 'auto_applied' ? 'applied' : 'noted')
+
+export interface ChangedChain { parent: string; parentEn: string; role: 'parent' | 'child'; others: string[] }
+
 export interface ChangedRow {
+  /** One state, one badge (see ReviewState). */
+  state: ReviewState
+  /** The sync already wrote this change to the live card. */
+  autoApplied: boolean
+  /** Set by the API: the group this business belongs to (ADAM HOTELS and its hotels), and the ids of the group's other changes waiting for the same decision. */
+  chain?: ChangedChain
+  linkedIds?: string[]
   id: string
   group: ChangedGroup
   kind: string
@@ -30,23 +67,26 @@ export interface ChangedRow {
 /** One businessChanges document as a row. The source of an old change that predates the field reads as nightly (the only run that recorded then). */
 export function changedRowOf(id: string, d: Record<string, unknown>, at: string | null): ChangedRow {
   const kind = String(d.kind ?? '')
-  const payload = (d.payload && typeof d.payload === 'object' ? d.payload : {}) as { details?: unknown; known?: unknown; changes?: unknown }
+  const payload = (d.payload && typeof d.payload === 'object' ? d.payload : {}) as { details?: unknown; known?: unknown; changes?: unknown; autoApplied?: unknown }
   const group = changedGroupOf(kind)
   const details = Array.isArray(payload.details) ? payload.details.filter((x): x is string => typeof x === 'string') : []
   const after = typeof d.after === 'string' ? d.after : ''
   const before = typeof d.before === 'string' ? d.before : ''
   const stored = parseStructuredChanges(payload.changes)
   // A row recorded before structured records existed is read back from its English detail lines (no migration).
-  const legacy = group === 'updated' && stored.length === 0 && kind !== 'method_changed' ? legacyChanges({ key: String(d.key ?? ''), nameHe: String(d.nameHe ?? ''), details }) : []
+  const legacy = group === 'updated' && stored.length === 0 && kind !== 'method_changed' && kind !== 'branches_removed' ? legacyChanges({ key: String(d.key ?? ''), nameHe: String(d.nameHe ?? ''), details }) : []
   const methodChange: StructuredChange[] = kind === 'method_changed' ? [{ businessId: String(d.key ?? ''), businessName: String(d.nameHe ?? ''), changeType: 'redemption_method', branch: '', before: before === '-' ? '' : before, after: after === '-' ? '' : after }] : []
+  const status: ChangedRow['status'] = d.status === 'approved' || d.status === 'dismissed' ? d.status : 'pending'
+  const autoApplied = payload.autoApplied === true
   return {
+    state: reviewStateOf(kind, status, autoApplied), autoApplied,
     id, group, kind, nameHe: String(d.nameHe ?? ''), nameEn: String(d.nameEn ?? ''),
     details: kind === 'method_changed' ? [`redemption: ${before || '-'} -> ${after || '-'}`] : details,
     changes: stored.length ? stored : legacy.length ? legacy : methodChange,
     omitted: legacy.length ? Math.max(0, summaryCount(after) - legacy.length) : 0,
-    summary: group === 'updated' && kind === 'updated' ? after : group === 'added' ? (payload.known === true ? 'known' : 'review') : '',
+    summary: group === 'updated' && (kind === 'updated' || kind === 'branches_removed') ? after : group === 'added' ? (payload.known === true ? 'known' : 'review') : '',
     source: d.source === 'manual' ? 'manual' : 'nightly',
-    status: d.status === 'approved' || d.status === 'dismissed' ? d.status : 'pending',
+    status,
     at,
   }
 }

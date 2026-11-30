@@ -9,9 +9,11 @@ import type { StructuredChange } from '../raayonitChangeLabels'
 //   added            a business now listed that we hold no card for (or an archived one that came back)
 //   removed          a card whose business the directory no longer lists
 //   method_changed   the business's redemption fingerprint changed (in store / online / by phone, or listing <-> network)
-//   updated          branches, phones or kosher status drifted from the live directory (raayonitBranchDrift.ts); `after` is the summary
+//   updated          a new branch, a phone or a kosher flag drifted from the live directory (raayonitBranchDrift.ts). The sync APPLIES it to the card
+//                    (payload.autoApplied) and the row only waits for an admin to mark it reviewed; `after` is the summary
+//   branches_removed branches Raayonit no longer lists: the card keeps them until an admin approves the removal (or keeps them for good)
 
-export type ChangeKind = 'added' | 'removed' | 'method_changed' | 'updated'
+export type ChangeKind = 'added' | 'removed' | 'method_changed' | 'updated' | 'branches_removed'
 /** Who found it: the 04:00 run or an admin's manual one. */
 export type ChangeSource = 'nightly' | 'manual'
 export type ChangeStatus = 'pending' | 'approved' | 'dismissed'
@@ -32,6 +34,8 @@ export interface BusinessChange {
   decidedAt: Timestamp | null
   decidedBy: string | null
   source?: ChangeSource
+  /** Stable hash of what changed (raayonitChangeHash.ts): a decided hash is never recorded again. */
+  contentHash?: string
 }
 
 export type MethodSnapshot = Record<string, { nameHe: string; method: string }>
@@ -59,7 +63,7 @@ export function methodChanges(prev: MethodSnapshot | null, next: MethodSnapshot)
   return Object.entries(next).flatMap(([key, v]) => (prev[key] && prev[key]!.method !== v.method ? [{ key, nameHe: v.nameHe || prev[key]!.nameHe, before: prev[key]!.method, after: v.method }] : []))
 }
 
-export interface RecordedChange { kind: ChangeKind; key: string; nameHe: string; nameEn?: string; before?: string | null; after?: string | null; payload?: Record<string, unknown> | null }
+export interface RecordedChange { /** Already carried out by the sync itself (a business that came back on Raayonit's page): recorded as approved. */ autoDecided?: boolean; /** Set for branch-level changes: the dedupe key that outlives an admin's decision. */ contentHash?: string; kind: ChangeKind; key: string; nameHe: string; nameEn?: string; before?: string | null; after?: string | null; payload?: Record<string, unknown> | null }
 
 const safeId = (s: string) => s.replace(/[^A-Za-z0-9_-]+/g, '_').slice(0, 80)
 
@@ -69,18 +73,21 @@ export async function recordBusinessChanges(db: Firestore, day: string, changes:
   // and an identical "updated" summary is recorded once.
   const known = await db.collection(BUSINESS_CHANGES_COLLECTION).orderBy('detectedAt', 'desc').limit(1000).get()
   const seen = new Set(known.docs.filter((d) => d.data().supplierId === supplierId && (d.data().status === 'pending' || d.data().kind === 'updated')).map((d) => `${d.data().kind}|${d.data().key}|${d.data().kind === 'updated' ? d.data().after : ''}`))
+  // A branch-level change is identified by its hash, whatever its status: once an admin approved or dismissed it, it is not recorded again.
+  const hashSeen = new Set(known.docs.filter((d) => d.data().supplierId === supplierId && typeof d.data().contentHash === 'string').map((d) => `${d.data().kind}|${d.data().key}|${d.data().contentHash}`))
   let created = 0
   const fresh: RecordedChange[] = []
   for (const c of changes) {
-    if (seen.has(`${c.kind}|${c.key}|${c.kind === 'updated' ? (c.after ?? '') : ''}`)) continue
+    if (c.contentHash ? hashSeen.has(`${c.kind}|${c.key}|${c.contentHash}`) : seen.has(`${c.kind}|${c.key}|${c.kind === 'updated' ? (c.after ?? '') : ''}`)) continue
     const ref = db.collection(BUSINESS_CHANGES_COLLECTION).doc(`${day}_${c.kind}_${safeId(c.key)}`)
     try {
       await ref.create({
         supplierId, kind: c.kind, key: c.key, nameHe: c.nameHe, nameEn: c.nameEn ?? '', before: c.before ?? null, after: c.after ?? null, payload: c.payload ?? null,
-        day, status: 'pending', detectedAt: now, decidedAt: null, decidedBy: null, source,
+        day, status: c.autoDecided ? 'approved' : 'pending', detectedAt: now, decidedAt: c.autoDecided ? now : null, decidedBy: c.autoDecided ? 'auto-revive' : null, source, ...(c.contentHash ? { contentHash: c.contentHash } : {}),
       } satisfies BusinessChange)
       created++
       fresh.push(c)
+      if (c.contentHash) hashSeen.add(`${c.kind}|${c.key}|${c.contentHash}`)
     } catch { /* already recorded today */ }
   }
   return { created, fresh }
