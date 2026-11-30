@@ -8,13 +8,22 @@ import { knownCategory } from '@/lib/inventory/raayonitCatalog'
 import { bundledCatalog, type SnapshotBrand } from '@/lib/inventory/raayonitCatalogSync'
 import { changeProblem, jerusalemClock, pageProblem, runDailySync, type DailySyncDeps } from '@/lib/inventory/raayonitDailySync'
 import { classifyAdded, diffCatalog, parseLiveDirectory, type LiveEntry } from '@/lib/inventory/raayonitLiveDiff'
+import { parsePrintList } from '@/lib/inventory/raayonitPrintList'
+import { planPrintReconcile, reconCardOf } from '@/lib/inventory/raayonitPrintReconcile'
 import { finalizeCatalog } from '@/lib/inventory/raayonitSanitize'
 
 // The daily diff against a real capture of the live directory page (tests/fixtures/raayonit-253.html, VoucherNum=253), with the
 // stored cards built from the bundled catalogue: today's page and that catalogue agree, so every case below is one deliberate change.
 
 const HTML = readFileSync(fileURLToPath(new URL('../fixtures/raayonit-253.html', import.meta.url)), 'utf8')
-const PRINT_HTML = readFileSync(fileURLToPath(new URL('../fixtures/raayonitPrintList.html', import.meta.url)), 'utf8')
+// The print capture predates two brands of the bundled catalogue (and of the live capture); they are added to it as rows of the section of "mood",
+// so the print page and the live page agree and the sync has nothing to hide.
+const printRow = (name: string, where: string, phone: string) => `<tr><td class="grid_cell" style="font-weight:bold;"><div style=" padding-right:13px;">${name}&nbsp;</div></td><td class="grid_cell" style="padding-right:10px;">${where}&nbsp;</td><td class="grid_cell" dir="ltr" style="text-align:center;">${phone}&nbsp;</td></tr>`
+const PRINT_RAW = readFileSync(fileURLToPath(new URL('../fixtures/raayonitPrintList.html', import.meta.url)), 'utf8')
+const PRINT_AT = PRINT_RAW.indexOf('</tr>', PRINT_RAW.indexOf('050-6007368&nbsp;</td>')) + '</tr>'.length
+// The print page with these extra businesses listed (the two above, and whatever a case adds: the print page is what says a business is still listed).
+const printWith = (names: readonly string[] = []): string => `${PRINT_RAW.slice(0, PRINT_AT)}${printRow('ADAM HOTELS', 'אילת', '08-6300000')}${printRow('Torta Loca', 'תל אביב', '03-5000000')}${names.map((n, i) => printRow(n, 'תל אביב', `03-6${String(i).padStart(6, '0')}`)).join('')}${PRINT_RAW.slice(PRINT_AT)}`
+const PRINT_HTML = printWith()
 
 type Doc = Record<string, unknown>
 class FakeDb {
@@ -61,14 +70,24 @@ class FakeDb {
 
 const dbOf = (fake: FakeDb) => fake as unknown as Parameters<typeof runDailySync>[0]
 const BRANDS = finalizeCatalog(bundledCatalog())
+// The sync also files every card under the Raayonit sections the print page lists it in; cards start already filed that way, so a run that
+// changes nothing writes nothing.
+const fileCards = (fake: FakeDb, print: string) => {
+  const stored = fake.collections.get('offers')!
+  const plan = planPrintReconcile([...stored].map(([id, d]) => reconCardOf(id, d)), parsePrintList(print))
+  for (const u of plan.updates) Object.assign(stored.get(u.id)!, { ...(u.category ? { category: u.category.to } : {}), ...(u.raayonitCategory ? { raayonitCategory: u.raayonitCategory.to } : {}), ...(u.raayonitCategories ? { raayonitCategories: u.raayonitCategories.to } : {}) })
+}
+// A run whose print page lists these extra businesses (cards just seeded for them are filed first).
+const printed = (names: readonly string[]): DailySyncDeps => { const print = printWith(names); fileCards(fake, print); return { fetcher: fetcherOf(HTML, print) } }
 const seedCards = (fake: FakeDb, skip: (b: SnapshotBrand) => boolean = () => false) => {
   fake.seed('offers', 'general', { fulfillmentType: 'raayonit_pool', sourceKey: 'raayonit:general', brandName: 'תו על רב-רשתי', published: true })
   for (const b of BRANDS) if (!skip(b)) fake.seed('offers', `o-${b.key}`, { fulfillmentType: 'raayonit_pool', sourceKey: `raayonit:${b.key}`, brandName: b.nameHe, published: true })
+  fileCards(fake, PRINT_HTML)
   fake.seed('couponPools', 'p100', { kind: 'shared', faceValueAgorot: 10000, priceAgorot: 8900, status: 'active' })
   fake.seed('couponPools', 'p150', { kind: 'shared', faceValueAgorot: 15000, priceAgorot: 12900, status: 'active' })
 }
 const reply = (html: string) => new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8' } })
-const fetcherOf = (page: string): typeof fetch => (async (url: RequestInfo | URL) => (String(url).includes('SupplierVoucherInfo') ? reply('<img src="https://www.raayonit.co.il/data/x.jpg">') : String(url).includes('printPriceListVoucher') ? reply(PRINT_HTML) : reply(page))) as typeof fetch
+const fetcherOf = (page: string, print: string = PRINT_HTML): typeof fetch => (async (url: RequestInfo | URL) => (String(url).includes('SupplierVoucherInfo') ? reply('<img src="https://www.raayonit.co.il/data/x.jpg">') : String(url).includes('printPriceListVoucher') ? reply(print) : reply(page))) as typeof fetch
 const NOW = new Date('2026-11-18T02:00:00Z') // 04:00 in Jerusalem (UTC+2)
 const noMail: DailySyncDeps['notify'] = async () => 'none'
 // A single-business listing brand that is fully known: a category rule, an official name and its own bundled image.
@@ -123,7 +142,7 @@ describe('a brand added', () => {
     // A business Raayonit lists under a name no rule knows, with no card of ours yet (its row is renamed; matching is by Raayonit's own key).
     fake = new FakeDb(); seedCards(fake, (b) => b.nameHe === 'קפה פולה')
     const page = HTML.replaceAll('קפה פולה', 'מסעדת הניסוי')
-    const r = await runDailySync(dbOf(fake), {}, { fetcher: fetcherOf(page), now: () => NOW, notify: noMail })
+    const r = await runDailySync(dbOf(fake), {}, { fetcher: fetcherOf(page, printWith(['מסעדת הניסוי'])), now: () => NOW, notify: noMail })
     expect(r.counts).toMatchObject({ added: 1, addedKnown: 0, pendingReview: 1, archived: 0 })
     expect(fake.offerWrites()).toHaveLength(0)
     expect(fake.changes().find((c) => c.kind === 'added')).toMatchObject({ status: 'pending', nameHe: 'מסעדת הניסוי', payload: { known: false } })
@@ -133,7 +152,7 @@ describe('a brand added', () => {
 describe('a brand removed', () => {
   it('is recorded as a pending removal; the card stays live until an admin approves', async () => {
     fake.seed('offers', 'gone1', { fulfillmentType: 'raayonit_pool', sourceKey: 'raayonit:l-99999', brandName: 'עסק שנסגר', published: true })
-    const r = await run()
+    const r = await run({}, HTML, printed(['עסק שנסגר']))
     expect(r.counts.archived).toBe(1)
     expect(fake.doc('offers', 'gone1')).toMatchObject({ published: true, sourceKey: 'raayonit:l-99999' })
     expect(fake.changes().find((c) => c.kind === 'removed')).toMatchObject({ status: 'pending', payload: { offerId: 'gone1' } })
@@ -142,7 +161,7 @@ describe('a brand removed', () => {
   it('approving it archives the card (never deletes), but only while the display flag is on', async () => {
     const { approveBusinessChange } = await import('@/lib/inventory/ledger/businessChangeApproval')
     fake.seed('offers', 'gone1', { fulfillmentType: 'raayonit_pool', sourceKey: 'raayonit:l-99999', brandName: 'עסק שנסגר', published: true })
-    await run()
+    await run({}, HTML, printed(['עסק שנסגר']))
     const id = fake.changes().find((c) => c.kind === 'removed')!.id
     await expect(approveBusinessChange(dbOf(fake) as never, id, 'admin', false)).rejects.toThrow(/switched off/)
     expect(fake.doc('offers', 'gone1')).toMatchObject({ published: true })
@@ -195,12 +214,12 @@ describe('a brand back after removal', () => {
 describe('a manually restored brand', () => {
   it('is not archived while Raayonit omits it, and its protection is cleared once Raayonit lists it', async () => {
     fake.seed('offers', 'gone2', { fulfillmentType: 'raayonit_pool', sourceKey: 'raayonit:l-99995', brandName: 'עסק שהוחזר', published: true, restoredAt: new Date() })
-    const r = await run()
+    const r = await run({}, HTML, printed(['עסק שהוחזר']))
     expect(r.counts.archived).toBe(0)
     expect(fake.offerWrites()).toHaveLength(0)
     const listed = BRANDS.find((b) => b.key.startsWith('l-') && !b.key.startsWith('l-s'))!
     fake.seed('offers', `o-${listed.key}`, { fulfillmentType: 'raayonit_pool', sourceKey: `raayonit:${listed.key}`, brandName: listed.nameHe, published: true, restoredAt: new Date() })
-    await run()
+    await run({}, HTML, printed([]))
     expect(fake.offerWrites().map((w) => w.path)).toEqual([`offers/o-${listed.key}`])
     expect(Object.keys(fake.offerWrites()[0]!.data!)).toEqual(['restoredAt', 'restoredBy'])
   })
@@ -226,12 +245,12 @@ describe('safety guards', () => {
   })
   it('a mass-removal spike archives nothing unless forced', async () => {
     for (let i = 0; i < 30; i++) fake.seed('offers', `x${i}`, { fulfillmentType: 'raayonit_pool', sourceKey: `raayonit:l-9${i}`, brandName: `נעלם ${i}`, published: true })
-    const r = await run()
+    const r = await run({}, HTML, printed(Array.from({ length: 30 }, (_, i) => `נעלם ${i}`)))
     expect(r.status).toBe('aborted_guard')
     expect(r.abortReason).toMatch(/archived/)
     expect(fake.offerWrites()).toHaveLength(0)
     expect(changeProblem({ removed: new Array(2).fill({}), added: [], reactivated: [] }, 230)).toBeNull()
-    const forced = await run({ force: true })
+    const forced = await run({ force: true }, HTML, printed(Array.from({ length: 30 }, (_, i) => `נעלם ${i}`)))
     expect(forced.status).toBe('ok')
     expect(forced.counts.archived).toBe(30)
     expect(fake.offerWrites()).toHaveLength(0) // 30 pending removals, none applied
