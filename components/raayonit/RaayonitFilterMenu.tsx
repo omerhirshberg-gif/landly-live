@@ -2,32 +2,25 @@
 
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Check, MapPin, Navigation, SlidersHorizontal, X } from 'lucide-react'
+import { Check, ChevronLeft, ChevronRight, LayoutGrid, SlidersHorizontal, X } from 'lucide-react'
 import { useLang } from '@/lib/i18n/useLang'
 import { useBodyScrollLock } from '@/lib/useBodyScrollLock'
 import { useSheetDrag } from '@/lib/useSheetDrag'
 import { useIsSheet } from '@/lib/useIsSheet'
 import type { RaayonitCategoryId } from '@/lib/offers/raayonitCategories'
-import type { Coordinates } from '@/lib/geo'
-import { RAAYONIT_REGION_LABEL_KEYS, type RaayonitRegionFilter } from '@/lib/offers/raayonitRegions'
-import { useGeolocation, type GeoStatus } from '@/lib/useGeolocation'
-import type { TranslationKey } from '@/lib/i18n/translations'
+import { REDEMPTION_MODE_FILTERS, REDEMPTION_MODE_LABEL_KEYS, type RedemptionModeFilter } from '@/lib/offers/raayonitRegions'
 
 export interface RaayonitFilterValues {
   category: RaayonitCategoryId | 'all'
-  region: RaayonitRegionFilter
-  /** "Near me": the member's position, which limits the hub to venues within 5 km (nearest first). Replaces the region. */
-  near: Coordinates | null
+  /** Redemption mode: everything, redeemed in the branches, or online. */
+  mode: RedemptionModeFilter
 }
-export const NO_RAAYONIT_FILTERS: RaayonitFilterValues = { category: 'all', region: 'all', near: null }
-export const raayonitFilterCount = (v: RaayonitFilterValues): number => Number(v.category !== 'all') + Number(v.region !== 'all' || !!v.near)
-/** Which group a button holds: the Filter button has the categories, the Location button the regions. */
-export type RaayonitFilterMode = 'category' | 'region'
+export const NO_RAAYONIT_FILTERS: RaayonitFilterValues = { category: 'all', mode: 'all' }
+export const raayonitFilterCount = (v: RaayonitFilterValues): number => Number(v.category !== 'all') + Number(v.mode !== 'all')
 
 // The Raayonit hub's "Filter" button beside the search field (native: landly-mobile/src/components/RaayonitFilterSheet.tsx): a count badge
 // when filters are on, and one panel with two groups, Category and Region, as selectable tiles. From 768px it is a popover under the
 // button's end edge; on phones the same panel rises as a bottom sheet. The picks are a draft until "Apply"; "Reset" clears the draft.
-const GEO_MESSAGES: Partial<Record<GeoStatus, TranslationKey>> = { denied: 'geo_denied', unavailable: 'geo_off', timeout: 'geo_timeout', unsupported: 'geo_unsupported' }
 
 const POPOVER_WIDTH = 400
 const EDGE = 12
@@ -53,44 +46,36 @@ export default function RaayonitFilterMenu({
   values,
   onApply,
   categories,
-  regions,
-  mode = 'category',
 }: {
   values: RaayonitFilterValues
   onApply: (next: RaayonitFilterValues) => void
   categories: { id: RaayonitCategoryId; label: string }[]
-  regions: RaayonitRegionFilter[]
-  mode?: RaayonitFilterMode
 }) {
   const { t } = useLang()
-  const label = t(mode === 'region' ? 'raayonit_location_btn' : 'raayonit_filter_btn')
-  const Icon = mode === 'region' ? MapPin : SlidersHorizontal
+  const label = t('raayonit_filter_btn')
+  const Icon = SlidersHorizontal
   const isSheet = useIsSheet()
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState<RaayonitFilterValues>(values)
-  const geo = useGeolocation()
-  const nearMe = async () => {
-    // The button itself turns location on and applies: the hub shows the venues within 5 km, nearest first.
-    const coords = await geo.locate()
-    if (coords) { onApply({ ...values, region: 'all', near: coords }); close(false) }
-  }
+  // Progressive disclosure: the main view is Redemption mode plus one Categories row; the row drills into the full list.
+  const [view, setView] = useState<'main' | 'categories'>('main')
   const triggerRef = useRef<HTMLButtonElement>(null)
   const panelRef = useRef<HTMLDivElement>(null)
   const [box, setBox] = useState<PopoverBox | null>(null)
   const panelId = useId()
   const titleId = useId()
-  const count = mode === 'region' ? Number(values.region !== 'all' || !!values.near) : Number(values.category !== 'all')
+  const count = Number(values.category !== 'all') + Number(values.mode !== 'all')
 
   const close = useCallback((returnFocus = true) => {
     setOpen(false)
     if (returnFocus) triggerRef.current?.focus()
   }, [])
-  const openMenu = () => { setDraft(values); setOpen(true) }
+  const openMenu = () => { setDraft(values); setView('main'); setOpen(true) }
 
   useEffect(() => {
     if (!open) return
     panelRef.current?.querySelector<HTMLButtonElement>('[aria-checked="true"]')?.focus()
-  }, [open, isSheet, box !== null])
+  }, [open, isSheet, box !== null, view])
 
   useEffect(() => {
     if (!open || isSheet) return
@@ -116,41 +101,55 @@ export default function RaayonitFilterMenu({
   useBodyScrollLock(open && isSheet)
   useSheetDrag(panelRef, open && isSheet, close)
 
-  const tile = (key: string, label: string, selected: boolean, onPick: () => void) => (
-    <button key={key} type="button" role="radio" aria-checked={selected} onClick={onPick}
-      className={`flex min-h-12 items-center justify-between gap-2 rounded-xl border px-3 py-2 text-start text-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${selected ? 'border-brand bg-brandTint font-bold text-brand' : 'border-slate-200 bg-white font-medium text-ink [@media(hover:hover)]:hover:border-slate-300'}`}>
-      <bdi dir="auto" className="min-w-0 flex-1 leading-snug">{label}</bdi>
-      {selected && <Check aria-hidden="true" className="h-4 w-4 shrink-0" strokeWidth={2.4} />}
-    </button>
-  )
+  const categoryLabel = draft.category === 'all' ? t('raayonit_filter_all') : categories.find((c) => c.id === draft.category)?.label ?? t('raayonit_filter_all')
   const body = (
     <>
       <div className={isSheet ? 'max-h-[min(68dvh,560px)] overflow-y-auto pe-1' : 'min-h-0 flex-1 overflow-y-auto overscroll-contain pe-1'}>
-        {mode === 'category' && <div role="radiogroup" aria-label={t('filter_category')} className="py-2">
-          <div className="mb-2 text-sm font-bold text-ink">{t('filter_category')}</div>
-          <div className="grid grid-cols-2 gap-2">
-            {tile('all', t('raayonit_filter_all'), draft.category === 'all', () => setDraft((d) => ({ ...d, category: 'all' })))}
-            {categories.map((c) => tile(c.id, c.label, draft.category === c.id, () => setDraft((d) => ({ ...d, category: c.id }))))}
-          </div>
-        </div>}
-        {mode === 'region' && regions.length > 1 && (
-          <div role="radiogroup" aria-label={t('raayonit_region_label')} className="py-2">
-            <div className="mb-2 text-sm font-bold text-ink">{t('raayonit_region_label')}</div>
-            <div className="grid grid-cols-2 gap-2">
-              <button type="button" onClick={nearMe} disabled={geo.status === 'requesting'}
-                className="col-span-2 flex min-h-12 items-center gap-2 rounded-xl border border-dashed border-brand/50 bg-brandTint px-3 py-2 text-start text-sm font-semibold text-brand transition-colors disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
-                <Navigation aria-hidden="true" className="h-4 w-4 shrink-0" strokeWidth={1.75} />
-                <span className="min-w-0 flex-1">{t('geo_near_me_current')}</span>
-                {values.near && <Check aria-hidden="true" className="h-4 w-4 shrink-0" strokeWidth={2.4} />}
-              </button>
-              {GEO_MESSAGES[geo.status] && <p role="status" className="col-span-2 text-xs text-slate-600">{t(GEO_MESSAGES[geo.status]!)}</p>}
-              {regions.map((r) => tile(r, t(RAAYONIT_REGION_LABEL_KEYS[r]), draft.region === r && !draft.near, () => setDraft((d) => ({ ...d, region: r, near: null }))))}
+        {view === 'main' ? (
+          <>
+            <div role="radiogroup" aria-label={t('raayonit_redemption_mode')} className="py-2">
+              <div className="mb-2 text-sm font-bold text-ink">{t('raayonit_redemption_mode')}</div>
+              <div className="flex gap-1 rounded-[14px] bg-slate-100 p-1">
+                {REDEMPTION_MODE_FILTERS.map((m) => {
+                  const on = draft.mode === m
+                  return (
+                    <button key={m} type="button" role="radio" aria-checked={on} onClick={() => setDraft((d) => ({ ...d, mode: m }))}
+                      className={`min-h-11 min-w-0 flex-1 truncate rounded-[10px] px-2 text-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${on ? 'bg-white font-bold text-brand shadow-sm' : 'font-semibold text-slate-600 [@media(hover:hover)]:hover:text-ink'}`}>
+                      {t(REDEMPTION_MODE_LABEL_KEYS[m])}
+                    </button>
+                  )
+                })}
+              </div>
             </div>
+            <button type="button" onClick={() => setView('categories')} aria-label={`${t('raayonit_categories')}: ${categoryLabel}`}
+              className="mt-2 mb-1 flex min-h-12 w-full items-center gap-2.5 rounded-[14px] border border-slate-200 bg-white px-3.5 text-start transition-colors [@media(hover:hover)]:hover:border-slate-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
+              <LayoutGrid aria-hidden="true" className="h-[18px] w-[18px] shrink-0 text-slate-500" strokeWidth={1.75} />
+              <span className="min-w-0 flex-1 text-[15px] font-semibold text-ink">{t('raayonit_categories')}</span>
+              <bdi dir="auto" className={`min-w-0 max-w-[50%] truncate text-sm ${draft.category === 'all' ? 'text-slate-500' : 'font-bold text-brand'}`}>{categoryLabel}</bdi>
+              <ChevronRight aria-hidden="true" className="h-[18px] w-[18px] shrink-0 text-slate-500 rtl:-scale-x-100" strokeWidth={2} />
+            </button>
+          </>
+        ) : (
+          <div role="radiogroup" aria-label={t('raayonit_categories')}>
+            <button type="button" onClick={() => setView('main')} className="-ms-1 flex min-h-12 items-center gap-1.5 rounded-xl pe-3 text-start focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand [@media(hover:hover)]:hover:bg-slate-50">
+              <ChevronLeft aria-hidden="true" className="h-5 w-5 shrink-0 text-ink rtl:-scale-x-100" strokeWidth={2} />
+              <span className="text-[17px] font-bold text-ink">{t('raayonit_categories')}</span>
+            </button>
+            {[{ id: 'all' as const, label: t('raayonit_filter_all') }, ...categories].map((c) => {
+              const on = draft.category === c.id
+              return (
+                <button key={c.id} type="button" role="radio" aria-checked={on} onClick={() => { setDraft((d) => ({ ...d, category: c.id })); setView('main') }}
+                  className={`flex min-h-[52px] w-full items-center justify-between gap-3 rounded-xl px-2 text-start text-base transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand [@media(hover:hover)]:hover:bg-slate-50 ${on ? 'font-bold text-brand' : 'font-medium text-ink'}`}>
+                  <bdi dir="auto" className="min-w-0 flex-1 leading-snug">{c.label}</bdi>
+                  {on && <Check aria-hidden="true" className="h-5 w-5 shrink-0" strokeWidth={2.4} />}
+                </button>
+              )
+            })}
           </div>
         )}
       </div>
       <div className="mt-2 flex shrink-0 items-center justify-between gap-3 border-t border-slate-100 pt-3">
-        <button type="button" onClick={() => setDraft((d) => (mode === 'region' ? { ...d, region: 'all', near: null } : { ...d, category: 'all' }))} className="min-h-11 rounded-xl px-3 text-sm font-semibold text-slate-600 underline [@media(hover:hover)]:hover:bg-slate-100">
+        <button type="button" onClick={() => setDraft((d) => ({ ...d, category: 'all', mode: 'all' }))} className="min-h-11 rounded-xl px-3 text-sm font-semibold text-slate-600 underline [@media(hover:hover)]:hover:bg-slate-100">
           {t('raayonit_filter_reset')}
         </button>
         <button type="button" onClick={() => { onApply(draft); close(false) }} className="min-h-11 flex-1 rounded-full bg-ink px-6 text-sm font-bold text-white transition-opacity [@media(hover:hover)]:hover:opacity-90 sm:flex-none">

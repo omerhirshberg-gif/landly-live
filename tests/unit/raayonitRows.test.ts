@@ -38,7 +38,8 @@ describe('Raayonit hub dividers and Location filter', () => {
     for (const path of ['components/raayonit/RaayonitCategoryRail.tsx', 'landly-mobile/src/components/RaayonitCategoryRail.tsx']) expect(readFileSync(path, 'utf8'), path).toContain('divider')
     for (const path of ['components/raayonit/RaayonitTab.tsx', 'landly-mobile/src/components/RaayonitTab.tsx']) {
       const src = readFileSync(path, 'utf8')
-      expect(src, path).toContain('mode="region"')
+      // The Location button is the shared LocationSheet (web: its own button; native: the Raayonit Location button that opens it).
+      expect(src, path).toMatch(/<LocationSheet \/>|mode="region"/)
       expect(src, path).toContain('divider={i > 0}')
     }
     for (const lang of ['he', 'en', 'ru', 'fr', 'es'] as const) expect(translations[lang].raayonit_location_btn).toBeTruthy()
@@ -56,12 +57,21 @@ describe('Location filter: near me (5 km)', () => {
     expect(distanceToNearestBranchKm(venues[0]!, tlv)).toBeGreaterThan(70)
     expect(distanceToNearestBranchKm(venues[3]!, tlv)).toBeNull()
   })
-  it('is applied by the Near me button itself, on both platforms, and replaces the region', () => {
+  it('is chosen in the shared LocationSheet (draft + Apply), never applied-and-closed by a bespoke Near me row', () => {
     for (const path of ['components/raayonit/RaayonitFilterMenu.tsx', 'landly-mobile/src/components/RaayonitFilterSheet.tsx']) {
       const src = readFileSync(path, 'utf8')
-      expect(src, path).toContain("region: 'all', near: coords")
-      expect(src, path).not.toContain('regionFilterNear')
+      expect(src, path).not.toContain('near: coords')
+      expect(src, path).not.toContain('useNearMe')
+      expect(src, path).not.toContain('useGeolocation')
     }
-    for (const path of ['components/raayonit/RaayonitTab.tsx', 'landly-mobile/src/components/RaayonitTab.tsx']) expect(readFileSync(path, 'utf8'), path).toContain('nearMe(offers, near)')
+    expect(readFileSync('landly-mobile/src/components/RaayonitFilterSheet.tsx', 'utf8')).toContain('<LocationSheet')
+    for (const path of ['components/raayonit/RaayonitTab.tsx', 'landly-mobile/src/components/RaayonitTab.tsx']) {
+      // The hub reads the one shared location filter (radius / city / region), answered by every branch, nearest first.
+      const src = readFileSync(path, 'utf8')
+      expect(src, path).toContain('matchesLocation(o, loc)')
+      expect(src, path).toContain('sortByLocation(')
+      expect(src, path).toContain('nearestBranchLabel(o, loc, lang)')
+      expect(src, path).not.toContain('nearMe(offers, near)')
+    }
   })
 })

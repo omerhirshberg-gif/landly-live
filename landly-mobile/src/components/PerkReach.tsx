@@ -58,7 +58,7 @@ export function ParticipatingChains({ offer, guide = true }: { offer: ReachOffer
             onPress={() => setPicked({ label: branch.label, name: branch.name, brand, point: branch.point })}
             style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
           >
-            <AppText autoDir style={styles.cardText} numberOfLines={2}>{branch.label}</AppText>
+            <AppText autoDir={lang === 'he'} ltr={lang !== 'he'} style={styles.cardText} numberOfLines={2}>{branch.label}</AppText>
           </Pressable>
         ))}
       </ScrollView>

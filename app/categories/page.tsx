@@ -22,7 +22,7 @@ import SectionDivider from '@/components/ui/SectionDivider'
 import { OfferGridSkeleton } from '@/components/ui/Skeleton'
 import MemberPageShell, { MemberColumn, PAGE_TITLE_GAP, PageTitle } from '@/components/layout/MemberPageShell'
 import { PerksUrlStateProvider, usePerksUrlContext } from '@/components/perks/PerksUrlStateContext'
-import RaayonitReferralCard from '@/components/perks/RaayonitReferralCard'
+import HomeSearchResults from '@/components/home/HomeSearchResults'
 import { matchRaayonitChains } from '@/lib/perks/raayonitReferral'
 import { usePerksSearch } from '@/lib/perks/PerksSearchProvider'
 import BackButton from '@/components/navigation/BackButton'
@@ -79,6 +79,9 @@ function PerksBrowser() {
   const normalizedQuery = normalizeQuery(listQuery)
   // A search that names a business honouring the Raayonit Card; shown only while it finds no direct perk (below).
   const referralMatches = useMemo(() => (showRaayonit && normalizedQuery ? matchRaayonitChains(raayonitOffers, listQuery) : []), [showRaayonit, normalizedQuery, raayonitOffers, listQuery])
+
+  // The Raayonit Card businesses the search names ("Via Raayonit Card"), under the same location filter, after GoLandly's own results.
+  const raayonitSearch = showRaayonit && normalizedQuery && allOffers ? <HomeSearchResults only offers={allOffers} query={listQuery} filter={filter} /> : null
 
   const originCoords = origin?.coords ?? null
   // Near me / a picked area narrows every list on the page (lib/perks/locationFilter.ts).
@@ -182,11 +185,12 @@ function PerksBrowser() {
                   </div>
                 </>
               )}
+              {raayonitSearch}
               <ShareFriendButton className="mt-8" />
             </section>
           ) : (
             <>
-              {referralMatches.length > 0 && <RaayonitReferralCard matches={referralMatches} query={listQuery} chainCount={chainCount} />}
+              {raayonitSearch}
               {referralMatches.length === 0 && matchingTiles.length === 0 && !normalizedQuery && selectedTile && <CategoryEmptyState category={selectedTile.category} label={t(selectedTile.labelKey)} />}
               {referralMatches.length === 0 && matchingTiles.length === 0 && !(!normalizedQuery && selectedTile) && (
               <div aria-live="polite" className="dash-empty-state bg-white border border-slate-100 rounded-2xl">

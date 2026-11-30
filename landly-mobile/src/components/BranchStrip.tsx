@@ -69,8 +69,8 @@ export default function BranchStrip({ branches, brand, showChannel = false }: { 
             const phone = phones[0] ?? null
             return (
               <View key={`${b.name}-${i}`} style={[styles.card, styles.accent, column && styles.cardColumn]}>
-                <AppText autoDir numberOfLines={2} style={styles.name}>{text.name}</AppText>
-                <AppText autoDir numberOfLines={2} style={styles.where}>{[text.address, text.city && !text.address.includes(text.city) ? text.city : ''].filter(Boolean).join(', ')}</AppText>
+                <AppText autoDir={lang === 'he'} ltr={lang !== 'he'} numberOfLines={2} style={styles.name}>{text.name}</AppText>
+                <AppText autoDir={lang === 'he'} ltr={lang !== 'he'} numberOfLines={2} style={styles.where}>{[text.address, text.city && !text.address.includes(text.city) ? text.city : ''].filter(Boolean).join(', ')}</AppText>
                 <BranchNote branch={b} />
                 {showChannel && b.bookingChannel && (
                   <View style={styles.channel}>

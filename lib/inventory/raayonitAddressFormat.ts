@@ -28,7 +28,7 @@ export const streetPair = (hebrew: string): Pair | undefined => STREETS[streetKe
 
 type Kind = 'st' | 'blvd' | 'road' | 'square' | 'alley' | 'path' | 'ascent'
 /** A street-type word before the name, in each language. */
-const TYPES: Record<string, Kind> = { 'רחוב': 'st', 'רח': 'st', 'שדרות': 'blvd', 'שד': 'blvd', 'דרך': 'road', 'כיכר': 'square', 'סמטת': 'alley', 'שביל': 'path', 'מעלה': 'ascent' }
+const TYPES: Record<string, Kind> = { 'רחוב': 'st', 'רח': 'st', 'שדרות': 'blvd', 'שדרת': 'blvd', 'שד': 'blvd', 'דרך': 'road', 'כיכר': 'square', 'סמטת': 'alley', 'שביל': 'path', 'מעלה': 'ascent' }
 export const STREET_TYPE_WORDS: Record<Kind, { en: string; ru: string; fr: string; es: string }> = {
   st: { en: 'St', ru: 'ул.', fr: 'rue', es: 'Calle' }, blvd: { en: 'Blvd', ru: 'бул.', fr: 'boulevard', es: 'Avenida' }, road: { en: 'Rd', ru: 'ш.', fr: 'route', es: 'Ruta' },
   square: { en: 'Sq', ru: 'пл.', fr: 'place', es: 'Plaza' }, alley: { en: 'Alley', ru: 'пер.', fr: 'passage', es: 'Callejón' }, path: { en: 'Path', ru: 'тропа', fr: 'sentier', es: 'Sendero' }, ascent: { en: 'Ascent', ru: 'подъём', fr: 'montée', es: 'Subida' },
@@ -41,10 +41,16 @@ export function splitStreetType(street: string): { kind: Kind; name: string } {
   return kind ? { kind, name: words.slice(1).join(' ') } : { kind: 'st', name: words.join(' ') }
 }
 
+/** A house-number letter in Latin: 2א -> 2A. */
+const HOUSE_LETTERS: Record<string, string> = { 'א': 'A', 'ב': 'B', 'ג': 'C', 'ד': 'D', 'ה': 'E', 'ו': 'F' }
+export const houseLatin = (num: string): string => num.replace(/[א-ו]/g, (c) => HOUSE_LETTERS[c] ?? c)
+/** "2 א'" / "2 א" at the end of an address part is the house number 2א (one number, not a number and a stray letter). */
+export const joinHouseLetter = (part: string): string => part.replace(/(\d+)\s+([א-ו])['׳]?$/, '$1$2')
+
 /** A house number: 54, 12א, 10-12, 3/5. */
 export const HOUSE_NUMBER = /^\d+[א-ת]?(?:[-/]\d+[א-ת]?)?$/
 /** A first word that makes a part a venue (mall, hotel, complex) and not a street with a number. */
-export const VENUE_WORD = /^(?:קניון|מתחם|מרכז|מלון|חוצות|פארק|בית|נמל|מגדל|מגדלי|סנטר|גן|קריית|קרית|מפלס|טיילת|כפר|קיבוץ|מושב)$/
+export const VENUE_WORD = /^(?:קניון|מתחם|מרכז|מלון|חוצות|פארק|בית|נמל|מגדל|מגדלי|סנטר|גן|קריית|קרית|מפלס|קומה|טיילת|כפר|קיבוץ|מושב)$/
 
 /** Cleans a Latin-letter string: the machine transliterations that carried a straight quote (Atz"l) and any quote left inside a word. */
 export function cleanLatin(text: string): string {

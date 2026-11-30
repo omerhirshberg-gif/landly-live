@@ -2,7 +2,8 @@
 // translation: known cities and mall/street words come from a dictionary, the brand part of a branch name from the brand
 // glossary, and anything left is spelled out phonetically. Pure; shared by the sync and the tests.
 import { officialBrandName, type BrandLang } from './raayonitBrandNames'
-import { cleanLatin, hebrewQuotes, streetPair } from './raayonitAddressFormat'
+import { cleanLatin, hebrewQuotes, streetKey, streetPair } from './raayonitAddressFormat'
+import { GLOSSARY_ROWS } from './raayonitGlossary'
 
 type Pair = readonly [string, string] // [English, Russian]; French and Spanish use the English spelling
 
@@ -79,6 +80,9 @@ const CYR: [string, string][] = [['shch', 'щ'], ['tz', 'ц'], ['sh', 'ш'], ['c
 /** English (Latin) text spelled in Cyrillic, for names that only have an English spelling here. */
 export function latinToCyrillic(text: string): string {
   return text.replace(/[A-Za-z]+/g, (word) => {
+    // A Hebrew article or preposition glued to a capitalised name (HaOrgim, BaTachana, VeEsrim) reads "ха-Оргим".
+    const prefix = word.match(/^(Ha|Ba|Ve|Le)(?=[A-Z])/)
+    if (prefix) return `${{ Ha: 'ха', Ba: 'ба', Ve: 'ве', Le: 'ле' }[prefix[1]!]}-${latinToCyrillic(word.slice(2))}`
     let out = ''
     const low = word.toLowerCase()
     for (let i = 0; i < low.length;) {
@@ -116,12 +120,46 @@ export function transliterate(word: string, lang: 'en' | 'ru'): string {
 
 const norm = (s: string) => s.replace(/\s+/g, ' ').trim()
 
+/** The curated glossary (hotels, malls, streets, venue words), by its quote-free key; Russian falls back to the English spelling in Cyrillic. */
+const GLOSS: Record<string, Pair> = Object.fromEntries(GLOSSARY_ROWS.map(([he, en, ru]) => [streetKey(he), [en, ru ?? latinToCyrillic(en)] as Pair]))
+
+/** Hebrew words the last resort had to spell phonetically; collected only while `unmappedWords` runs. */
+let unmapped: Set<string> | null = null
+/** The Hebrew words of a text that no dictionary knows (so they would be spelled phonetically); empty when the text is fully covered. */
+export function unmappedWords(text: string, lang: BrandLang = 'en', brandHe?: string): string[] {
+  return collectUnmapped(() => localizePlace(text, lang, brandHe))[1]
+}
+/** Runs a localizer and returns its result with the Hebrew words it had to spell phonetically. */
+export function collectUnmapped<T>(run: () => T): [T, string[]] {
+  unmapped = new Set()
+  try { const result = run(); return [result, [...unmapped]] } finally { unmapped = null }
+}
+
+// A venue word before its name in Hebrew ("מלון דן כרמל", "קניון ארנה", "חוף ביאנקיני") follows the name in English ("Dan Carmel Hotel", "Arena Mall", "Bianchini Beach").
+const VENUE_AFTER: Record<string, { en: string; ru: string }> = { 'מלון': { en: 'Hotel', ru: 'Отель' }, 'קניון': { en: 'Mall', ru: 'ТЦ' }, 'חוף': { en: 'Beach', ru: 'Пляж' }, 'מתחם': { en: 'Complex', ru: 'Комплекс' }, 'מרכז': { en: 'Center', ru: 'Центр' }, 'שוק': { en: 'Market', ru: 'Рынок' }, 'מועדון': { en: 'Club', ru: 'Клуб' } }
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
 /** A place's text (city, street, mall, branch label) in a language, longest dictionary phrase first. */
 export function localizePlace(text: string, lang: BrandLang, brandHe?: string): string {
   let rest = norm(hebrewQuotes(text))
   if (!rest) return ''
   const pick = (pair: Pair) => (lang === 'ru' ? pair[1] : pair[0])
   const out: string[] = []
+  // A branch named "<place> - <Latin brand>" ("דן ירושלים - ShareSpa"): the place is translated alone and the brand stays as written.
+  if (brandHe && !HEB.test(brandHe)) {
+    const tail = rest.match(new RegExp(`^(.+?)\\s*[-–]\\s*${escapeRe(norm(brandHe))}$`, 'i'))
+    if (tail && HEB.test(tail[1]!)) return cleanLatin(`${localizePlace(tail[1]!, lang)} - ${brandHe}`)
+  }
+  // A whole text the glossary or the city list knows, or a venue word ("מלון", "קניון", "חוף") before its name.
+  const whole = GLOSS[streetKey(rest)] ?? CITIES[rest] ?? PHRASES[rest]
+  if (whole && !(brandHe && rest.startsWith(norm(brandHe)))) return pick(whole)
+  const venue = rest.match(/^(מלון|קניון|חוף|מתחם|מרכז|שוק|מועדון)\s+([^,]+)$/)
+  if (venue && !(brandHe && rest.startsWith(norm(brandHe)))) {
+    const name = localizePlace(venue[2]!, lang)
+    const word = VENUE_AFTER[venue[1]!]!
+    if (lang !== 'ru' && new RegExp(`${word.en}$`, 'i').test(name)) return cleanLatin(name) // "Cinemall" already says mall
+    return cleanLatin(lang === 'ru' ? `${word.ru} ${name}` : `${name} ${word.en}`)
+  }
   // The brand part of a branch name is the brand's commercial name, not a translation.
   if (brandHe && rest.startsWith(norm(brandHe))) {
     const name = officialBrandName(brandHe, lang)
@@ -142,10 +180,10 @@ export function localizePlace(text: string, lang: BrandLang, brandHe?: string): 
       // A phrase of n words with their single spaces.
       const span = tokens.slice(i, i + n * 2 - 1).join('')
       if (n * 2 - 1 > tokens.length - i) continue
-      const hit = CITIES[span] ?? PHRASES[span] ?? streetPair(span) ?? (n === 1 ? WORDS[span] ?? (EXTRA[span] ? ([EXTRA[span]!, latinToCyrillic(EXTRA[span]!)] as Pair) : undefined) : undefined)
+      const hit = GLOSS[streetKey(span)] ?? CITIES[span] ?? PHRASES[span] ?? streetPair(span) ?? (n === 1 ? WORDS[span] ?? (EXTRA[span] ? ([EXTRA[span]!, latinToCyrillic(EXTRA[span]!)] as Pair) : undefined) : undefined)
       if (hit) { out.push(pick(hit)); i += n * 2 - 2; matched = true }
     }
-    if (!matched) out.push(transliterate(t, lang === 'ru' ? 'ru' : 'en'))
+    if (!matched) { unmapped?.add(t); out.push(transliterate(t, lang === 'ru' ? 'ru' : 'en')) }
   }
   return cleanLatin(norm(out.join('').replace(/\s+,/g, ',').replace(/Mall\s+Mall/g, 'Mall')))
 }

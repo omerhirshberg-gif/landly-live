@@ -47,7 +47,7 @@ export function useGeolocation() {
         (position) => settle('granted', { lat: position.coords.latitude, lng: position.coords.longitude }),
         (error) =>
           settle(error.code === error.PERMISSION_DENIED ? 'denied' : error.code === error.TIMEOUT ? 'timeout' : 'unavailable', null),
-        { enableHighAccuracy: false, maximumAge: 5 * 60_000, timeout: 12_000 }
+        { enableHighAccuracy: false, maximumAge: 5 * 60_000, timeout: 10_000 }
       )
     })
   }, [])

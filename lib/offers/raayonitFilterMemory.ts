@@ -1,8 +1,8 @@
-import type { Coordinates } from '../geo'
 
 /** The hub's filters survive opening a business and coming back (the page remounts): kept for the tab session only, nothing leaves the device. */
 const KEY = 'landly_raayonit_filters'
-export interface RememberedFilters { category: string; region: string; near: Coordinates | null }
+/** The hub's own filters (category, Nationwide / Online). Never the location: that lives in PerksSearchProvider only, so a restored page can't overwrite or revert a place the member just applied (and coordinates are never written to storage). */
+export interface RememberedFilters { category: string; /** Redemption mode ('all' | 'in_store' | 'online'). */ mode?: string }
 
 export function clearFilters(): void {
   try { sessionStorage.removeItem(KEY) } catch { /* nothing to clear */ }
@@ -77,9 +77,8 @@ export function readFilters(): RememberedFilters | null {
     const raw = JSON.parse(sessionStorage.getItem(KEY) ?? 'null') as (Partial<RememberedFilters> & { doc?: number }) | null
     // Only the filters are dropped here: the "Show all" ticket is read right after, and a refresh must not take it with it (see readModal).
     if (raw && raw.doc !== pageLoadId() && isReloadNavigation()) { sessionStorage.removeItem(KEY); return null }
-    if (!raw || typeof raw.category !== 'string' || typeof raw.region !== 'string') return null
-    const n = raw.near
-    return { category: raw.category, region: raw.region, near: n && Number.isFinite(n.lat) && Number.isFinite(n.lng) ? { lat: n.lat, lng: n.lng } : null }
+    if (!raw || typeof raw.category !== 'string') return null
+    return { category: raw.category, mode: typeof raw.mode === 'string' ? raw.mode : 'all' }
   } catch { return null }
 }
 

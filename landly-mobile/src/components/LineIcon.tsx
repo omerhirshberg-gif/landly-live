@@ -13,6 +13,7 @@ import ChevronLeft from 'lucide-react-native/icons/chevron-left'
 import ChevronRight from 'lucide-react-native/icons/chevron-right'
 import CircleCheck from 'lucide-react-native/icons/circle-check'
 import Clock from 'lucide-react-native/icons/clock'
+import CreditCard from 'lucide-react-native/icons/credit-card'
 import Copy from 'lucide-react-native/icons/copy'
 import FileText from 'lucide-react-native/icons/file-text'
 import Fingerprint from 'lucide-react-native/icons/fingerprint-pattern'
@@ -83,6 +84,7 @@ const ICONS = {
   plus: Plus,
   close: X,
   copy: Copy,
+  creditCard: CreditCard,
   calendar: Calendar,
   qrCode: QrCode,
   tag: Tag,

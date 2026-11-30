@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearFiltersOnUnload, isReloadNavigation, readFilters, readModal, rememberModal, writeFilters } from '@/lib/offers/raayonitFilterMemory'
 
-const saved = { category: 'food', region: 'all', near: null }
+const saved = { category: 'food', mode: 'online' }
 
 function stubStorage() {
   const store = new Map<string, string>()

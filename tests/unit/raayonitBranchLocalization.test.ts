@@ -53,11 +53,11 @@ describe('street addresses', () => {
     expect(localizeAddress('שדרות ויצמן 4, כפר סבא', 'ru')).toBe('бул. Вайцман, 4, Кфар-Саба')
   })
   it('a mall or venue part is not read as a street with a number', () => {
-    expect(localizeAddress('קניון ביאליק, רמת גן', 'en')).toBe('Mall Bialik, Ramat Gan')
+    expect(localizeAddress('קניון ביאליק, רמת גן', 'en')).toBe('Bialik Mall, Ramat Gan')
     expect(localizeAddress('קניון ביאליק, רמת גן', 'he')).toBe('קניון ביאליק, רמת גן')
   })
   it('numbers with a letter or a range stay attached', () => {
-    expect(localizeAddress('הרצל 12א, חיפה', 'en')).toBe('12א Herzl St, Haifa')
+    expect(localizeAddress('הרצל 12א, חיפה', 'en')).toBe('12A Herzl St, Haifa')
     expect(localizeAddress('הרצל 10-12, חיפה', 'en')).toBe('10-12 Herzl St, Haifa')
   })
 })

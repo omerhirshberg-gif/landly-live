@@ -59,8 +59,8 @@ export default function BranchStrip({ branches, brand, showChannel = false }: { 
             const where = [text.address, text.city && !text.address.includes(text.city) ? text.city : ''].filter(Boolean).join(', ')
             return (
               <li key={`${b.name}-${i}`} className="flex min-h-[140px] w-[248px] min-w-[200px] shrink-0 snap-start flex-col lg:min-h-0 lg:w-full gap-1.5 rounded-2xl border border-slate-200/90 border-s-4 border-s-brand bg-white p-3.5">
-                <bdi className="line-clamp-2 text-[15px] font-bold leading-tight text-ink" dir="auto">{text.name}</bdi>
-                {where && <bdi className="line-clamp-2 text-[13px] leading-snug text-muted" dir="auto">{where}</bdi>}
+                <bdi className="line-clamp-2 text-[15px] font-bold leading-tight text-ink" dir={lang === 'he' ? 'auto' : 'ltr'}>{text.name}</bdi>
+                {where && <bdi className="line-clamp-2 text-[13px] leading-snug text-muted" dir={lang === 'he' ? 'auto' : 'ltr'}>{where}</bdi>}
                 <BranchNote branch={b} />
                 {showChannel && b.bookingChannel && (
                   <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold leading-4 text-brand">

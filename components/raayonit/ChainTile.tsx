@@ -1,9 +1,9 @@
 'use client'
 
 import BrandMedia from '@/components/ui/BrandMedia'
-import { useState } from 'react'
+import { memo, useState } from 'react'
 import Link from 'next/link'
-import { ChevronRight } from 'lucide-react'
+import { ChevronRight, CreditCard, MapPin } from 'lucide-react'
 import type { OfferDocument } from '@/lib/firebase/offers'
 import { localizedBusinessName } from '@/lib/business/businessText'
 import { useLang } from '@/lib/i18n/useLang'
@@ -13,7 +13,7 @@ import { webOfferPath } from '@/lib/offers/offerRoutes'
 import { RAAYONIT_LOGO_PATH } from '@/lib/payments/issuer'
 
 // A venue as a framed white card: the picture edge to edge on top, then the name, "Category · coverage" and a quiet redemption line with "Details".
-export default function ChainTile({ offer, onOpen }: { offer: OfferDocument; /** Called as the card is tapped, before the page opens (the "Show all" list leaves a ticket to come back to). */ onOpen?: () => void }) {
+export default memo(function ChainTile({ offer, onOpen, place, via = false }: { offer: OfferDocument; /** Home search: a line saying the offer is honoured through the Raayonit Card. */ via?: boolean; /** Under a position filter: the closest branch's city and distance. */ place?: { city: string; distance: string } | null; /** Called as the card is tapped, before the page opens (the "Show all" list leaves a ticket to come back to). */ onOpen?: () => void }) {
   const { t, lang } = useLang()
   const [failed, setFailed] = useState(false)
   const label = localizedBusinessName(offer, lang).text
@@ -30,6 +30,18 @@ export default function ChainTile({ offer, onOpen }: { offer: OfferDocument; /**
         <span className="block truncate text-xs text-slate-500">
           <bdi dir="auto">{[offer.raayonitCategory ? raayonitCategoryName(offer.raayonitCategory, lang) : null, count === 0 ? t('raayonit_nationwide') : count === 1 ? t('brands_one_branch') : t('raayonit_branch_count').replace('{count}', String(count))].filter(Boolean).join(' · ')}</bdi>
         </span>
+        {place && (
+          <span className="mt-1 flex items-center gap-1 text-xs font-semibold text-brand">
+            <MapPin aria-hidden="true" className="h-3 w-3 shrink-0" strokeWidth={1.75} />
+            <span className="min-w-0 truncate">{place.city && <><bdi dir="auto">{place.city}</bdi> · </>}<bdi dir="ltr">{place.distance}</bdi></span>
+          </span>
+        )}
+        {via && (
+          <span className="mt-1 flex items-center gap-1 text-xs font-medium text-slate-500">
+            <CreditCard aria-hidden="true" className="h-3 w-3 shrink-0" strokeWidth={1.75} />
+            <span className="min-w-0 truncate">{t('home_via_raayonit')}</span>
+          </span>
+        )}
         <span className="mt-2 flex items-end justify-between gap-2 text-xs">
           <span className="line-clamp-2 min-w-0 flex-1 leading-4 text-slate-600">{t(redemptionLabelKey(offer))}</span>
           <span className="flex shrink-0 items-center gap-0.5 font-bold text-brand">
@@ -40,4 +52,4 @@ export default function ChainTile({ offer, onOpen }: { offer: OfferDocument; /**
       </span>
     </Link>
   )
-}
+})

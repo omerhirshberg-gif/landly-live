@@ -26,7 +26,14 @@ const LANDMARKS: readonly (readonly [string, string, string])[] = [
   ['נווה צדק', 'Neve Tzedek', 'Неве-Цедек'],
   ['רוטשילד', 'Rothschild', 'Ротшильд'],
   ['דיזנגוף', 'Dizengoff', 'Дизенгоф'],
-  ['הטיילת', 'the Promenade', 'набережная'],
+  ['באשר', 'Basher', 'Башер'],
+  ['עגבניה', 'Agvania', 'Агвания'],
+  ['ארמאנני', 'ARMANNI', 'ARMANNI'],
+  ['גאטוס', 'GATOS', 'GATOS'],
+  ['פיאטו', 'PIATTO', 'PIATTO'],
+  ['לוטונט', 'Lotonet', 'Lotonet'],
+  ['גבאי', 'Gabay', 'Габай'],
+  ['מעלה החמישה', "Ma'ale HaChamisha", 'Маале-ха-Хамиша'],
   ['חוצות המפרץ', 'Hutzot HaMifrats', 'Хуцот ха-Мифрац'],
   ['מול הרים', 'Mul Harim', 'Муль-Харим'],
   // Short forms of chain names, as the prose uses them.
@@ -39,6 +46,16 @@ const LANDMARKS: readonly (readonly [string, string, string])[] = [
   ['מקסיקנה', 'Mexicana', 'Мексикана'],
   ["פרנג'ליקו", 'Frangelico', 'Франджелико'],
 ]
+// Words and phrases a translator mangles (it keeps a Hebrew loanword as Hebrew, or reads "שדרות" as "Sderot"): rewritten before translation, never required in the result.
+const SOFT: readonly (readonly [RegExp, string])[] = [
+  [/(?<![\u0590-\u05FF])ה?פרומז['׳]רי(?![\u0590-\u05FF])/g, 'fromagerie'],
+  [/שדרות\s+בן[\s־-]גוריון(?![\u0590-\u05FF])/g, 'Ben-Gurion Boulevard'],
+  [/שדרות\s+הכוכבים(?![\u0590-\u05FF])/g, 'HaKochavim Boulevard'],
+  [/(?<![\u0590-\u05FF])ב?הקריון(?![\u0590-\u05FF])/g, 'HaKaryon'],
+  [/(?<![\u0590-\u05FF])ב?קריון(?![\u0590-\u05FF])/g, 'HaKaryon'],
+  [/(?<![\u0590-\u05FF])הטיילת(?![\u0590-\u05FF])/g, 'the Promenade'],
+  [/פינת\s+האהבה(?![\u0590-\u05FF])/g, 'Love Corner'],
+]
 const accent = (s: string) => s.replace(/\bCafe\b/g, 'Café')
 const norm = (s: string) => s.replace(/\s+/g, ' ').trim()
 
@@ -47,7 +64,7 @@ let cached: ProtectedName[] | null = null
 export function protectedNames(): ProtectedName[] {
   if (cached) return cached
   const out = new Map<string, ProtectedName>()
-  const add = (he: string, to: Record<BrandLang, string>) => { const k = norm(he); if (k.length >= 2 && !out.has(k)) out.set(k, { he: k, to }) }
+  const add = (he: string, to: Record<BrandLang, string>) => { const k = norm(he); if (k.length >= 3 && !out.has(k)) out.set(k, { he: k, to }) }
   for (const [he, to] of OFFICIAL_BRAND_NAMES) {
     add(he, to)
     // Raayonit prints "אצה - סושי בר" as "אצה סושי בר" in prose.
@@ -64,7 +81,7 @@ const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 // A name starts a Hebrew word, optionally after the one-letter prefixes (ב, ל, מ, ה, ו, ש, כ), and ends it.
 const alternation = (names: readonly ProtectedName[]) => names.map((n) => escape(n.he).replace(/ /g, '\\s+')).join('|')
 
-export interface Protected { text: string; /** The names the translation must contain. */ required: string[]; unmapped: string[] }
+export interface Protected { text: string; /** The names the translation must contain. */ required: string[]; /** A name's other accepted form: a Russian text may keep the brand in its Latin spelling. */ alternates?: Record<string, string>; unmapped: string[] }
 
 /**
  * A Hebrew word with a geresh (חנל'ה, ג'אפן) is often a name no list knows, but just as often a loanword (סנדוויצ'ים, גאדג'טים) that should be translated.
@@ -80,8 +97,10 @@ export function gereshCandidates(text: string): string[] {
 /** `text` with every known name written in `lang`'s official spelling, and the list of names the translation must contain. */
 export function protect(text: string, lang: BrandLang = 'en', names: readonly ProtectedName[] = protectedNames()): Protected {
   const required: string[] = []
+  const alternates: Record<string, string> = {}
   const unmapped: string[] = []
   let out = text
+  for (const [re, to] of SOFT) out = out.replace(re, to)
   if (names.length > 0) {
     const re = new RegExp(`(?<![${H}])([בלמהושכ]?)(${alternation(names)})(?![${H}])`, 'g')
     const byHe = new Map(names.map((n) => [n.he.replace(/\s+/g, ' '), n]))
@@ -90,6 +109,7 @@ export function protect(text: string, lang: BrandLang = 'en', names: readonly Pr
       if (!entry) return m
       const to = entry.to[lang]
       if (!required.includes(to)) required.push(to)
+      if (lang === 'ru' && entry.to.en !== to && /[A-Za-z]{3}/.test(entry.to.en)) alternates[to] = entry.to.en
       return `${prefix ? `${prefix}-` : ''}${to}`
     })
   }
@@ -99,15 +119,47 @@ export function protect(text: string, lang: BrandLang = 'en', names: readonly Pr
     if (!unmapped.includes(word)) unmapped.push(word)
     required.push(word)
   }
-  return { text: out, required, unmapped }
+  return { text: out, required, alternates, unmapped }
 }
 
-// A name may be declined or re-cased by the language (Russian "в Нетании"), so a name counts as present when its stem is.
-const present = (translated: string, name: string): boolean => translated.includes(name) || (/[\u0400-\u04FF]/.test(name) && name.length > 5 && translated.includes(name.slice(0, name.length - 2)))
+// A name may be declined, re-cased, quoted or accented by the language (Russian "в Нетании", «Паула», French "Jérusalem"), so a name counts as present when
+// its folded text (no accents, quotes or hyphens, one case) or, for a long name, its stem is.
+const fold = (s: string) => s.normalize('NFD').replace(/\p{M}+/gu, '').toLowerCase().replace(/ё/g, 'е').replace(/['’‘\-–—]/g, '').replace(/[«»"“”„.,:;!?()]/g, ' ').replace(/\s+/g, ' ').trim()
+/** Edit distance, capped: enough to tell "Atsa Sushi Bar" from "Atza Sushi Bar". */
+function distance(a: string, b: string): number {
+  const row = Array.from({ length: b.length + 1 }, (_, j) => j)
+  for (let i = 1; i <= a.length; i++) {
+    let prev = row[0]!; row[0] = i
+    for (let j = 1; j <= b.length; j++) {
+      const tmp = row[j]!
+      row[j] = Math.min(row[j]! + 1, row[j - 1]! + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1))
+      prev = tmp
+    }
+  }
+  return row[b.length]!
+}
+/** A name that came back spelled a letter or two differently (a translator's own transliteration) as the same number of words. */
+function nearlyPresent(text: string, wanted: string): boolean {
+  if (wanted.length < 6) return false
+  const words = text.split(' ')
+  const n = wanted.split(' ').length
+  const allowed = Math.max(1, Math.floor(wanted.length / 6))
+  for (let i = 0; i + n <= words.length; i++) if (distance(words.slice(i, i + n).join(' '), wanted) <= allowed) return true
+  return false
+}
+const present = (translated: string, name: string): boolean => {
+  if (translated.includes(name)) return true
+  const text = fold(translated)
+  const wanted = fold(name)
+  if (text.includes(wanted)) return true
+  // A Cyrillic name is declined by its ending (Хайфа / Хайфе / Хайфы); a long Latin one may lose a letter or two (Jerusalem / Jerusalén).
+  if (/[\u0400-\u04FF]/.test(wanted)) return (wanted.length >= 4 && text.includes(wanted.slice(0, wanted.length - 1))) || nearlyPresent(text, wanted)
+  return (wanted.length >= 6 && text.includes(wanted.slice(0, wanted.length - 2))) || nearlyPresent(text, wanted)
+}
 
 /** The translation when it contains every protected name; null otherwise. */
-export function verify(translated: string, p: Pick<Protected, 'required'>): string | null {
-  return translated.trim() && p.required.every((n) => present(translated, n)) ? translated : null
+export function verify(translated: string, p: Pick<Protected, 'required' | 'alternates'>): string | null {
+  return translated.trim() && p.required.every((n) => present(translated, n) || (!!p.alternates?.[n] && present(translated, p.alternates[n]!))) ? translated : null
 }
 
 /** A translator that protects names for its four target languages; other targets pass through. A result missing a name is '' (the page falls back to Hebrew). */
@@ -119,8 +171,18 @@ export function protectedTranslator(base: Translator, report?: { unmapped: Set<s
       const prepared = texts.map((t) => protect(t, targetLang as BrandLang))
       for (const p of prepared) for (const w of p.unmapped) report?.unmapped.add(w)
       const results = await base.translate(prepared.map((p) => p.text), targetLang, sourceLang)
-      return results.map((r, i) => {
-        const ok = verify(r, prepared[i]!)
+      const checked = results.map((r, i) => verify(r, prepared[i]!))
+      // A result that lost a name is tried once more a sentence at a time (a name in a short sentence survives where it did not in a long paragraph) before the language is dropped.
+      for (let i = 0; i < checked.length; i++) {
+        if (checked[i] !== null) continue
+        const sentences = prepared[i]!.text.split(/(?<=[.!?])\s+|\n+/).map((x) => x.trim()).filter(Boolean)
+        if (sentences.length < 2) continue
+        try {
+          const again = await base.translate(sentences, targetLang, sourceLang)
+          checked[i] = verify(again.map((x) => x.trim()).join(' '), prepared[i]!)
+        } catch { /* the language stays dropped */ }
+      }
+      return checked.map((ok, i) => {
         if (ok === null) report?.failed.push({ lang: targetLang, text: texts[i]!.slice(0, 60) })
         return ok ?? ''
       })

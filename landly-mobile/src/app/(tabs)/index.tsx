@@ -25,6 +25,8 @@ import RaayonitBanner from '../../components/RaayonitBanner'
 import SectionDivider from '../../components/SectionDivider'
 import RaayonitPromoStrip from '../../components/RaayonitPromoStrip'
 import { useRaayonitDisplay } from '@shared/flags/raayonitDisplayStore'
+import HomeSearchResults from '../../components/HomeSearchResults'
+import PerksSearchField from '../../components/PerksSearchField'
 import ActivePassCard from '../../components/ActivePassCard'
 import AppText from '../../components/AppText'
 import Avatar from '../../components/Avatar'
@@ -62,6 +64,7 @@ const GREETING_IN = Platform.OS === 'web' ? undefined : FadeInDown.duration(ONB.
 type HomeRow =
   | { key: 'top'; type: 'top' }
   | { key: 'banner'; type: 'banner' }
+  | { key: 'search'; type: 'search' }
   | { key: 'categories'; type: 'categories' }
   | { key: 'hero'; type: 'hero' }
   | { key: 'divider'; type: 'divider' }
@@ -92,6 +95,9 @@ export default function HomeScreen() {
   // The shared catalog (lib/offers/offersStore.ts): the saved or held copy draws on the first frame, a stale one refreshes behind it.
   const { offers, failed, refresh } = useOffers()
   const [refreshing, setRefreshing] = useState(false)
+  // A search typed on Home answers on Home: GoLandly perks, then the Raayonit Card businesses (components/HomeSearchResults.tsx).
+  const [query, setQuery] = useState('')
+  const searching = query.trim().length > 0
   const [photoOpen, setPhotoOpen] = useState(false)
   const peek = useAvatarPeek(photoURL)
 
@@ -118,6 +124,7 @@ export default function HomeScreen() {
   const categoryGroups = useMemo(() => (located ? buildHomeCategorySlots(located) : null), [located])
   const rows = useMemo<HomeRow[]>(() => {
     const list: HomeRow[] = [{ key: 'top', type: 'top' }]
+    if (searching) return [...list, { key: 'search', type: 'search' }]
     // The entry strip gives way to the live section while GoLandly has no direct perks (it would repeat the same count); it returns with the first one.
     const empty = !!categoryGroups && homeIsEmpty(categoryGroups)
     const live = empty && showBanner && chainsPreview.length > 0
@@ -138,7 +145,7 @@ export default function HomeScreen() {
     // Only categories that hold a real perk get a row, and each shows just its perks.
     for (const group of categoryGroups) if (group.slots.some((slot) => slot.kind === 'offer')) list.push({ key: `cat:${group.tile.category}`, type: 'category', group })
     return list
-  }, [categoryGroups, failed, showBanner, chainsPreview])
+  }, [categoryGroups, failed, showBanner, chainsPreview, searching])
 
   // Which rows are on screen: a rail's autoplay runs only while it is.
   const [visibleKeys, setVisibleKeys] = useState<ReadonlySet<string>>(() => new Set(['cat:Restaurants and Cafes']))
@@ -152,7 +159,7 @@ export default function HomeScreen() {
       case 'top':
         return (
           <>
-            <ActivePassCard count={activeCount} onPress={openPass} />
+            {!searching && <ActivePassCard count={activeCount} onPress={openPass} />}
             {/* Choosing an area lives in the Perks tab's Filter sheet; a location set there is not carried here, so the bar shows only when one is active. */}
             <LocationFilterBar filter={location.filter} onRadius={location.setRadiusKm} onClear={location.clear} />
             {locEmpty && (
@@ -168,6 +175,8 @@ export default function HomeScreen() {
             )}
           </>
         )
+      case 'search':
+        return offers ? <HomeSearchResults offers={offers} query={query} filter={location.filter} /> : <OfferCarouselSkeleton />
       case 'banner':
         return <View style={styles.banner}><RaayonitPromoStrip offer={flagship} count={chainCount} /></View>
       case 'hero':
@@ -239,6 +248,11 @@ export default function HomeScreen() {
       )}
     </ScreenTitleRow>
   )
+  const searchRow = (
+    <View style={styles.searchRow}>
+      <PerksSearchField value={query} onChangeText={setQuery} />
+    </View>
+  )
 
   return (
     <TabScreen>
@@ -251,7 +265,7 @@ export default function HomeScreen() {
                 extraData={visibleKeys}
         onViewableItemsChanged={onViewableItemsChanged}
         viewabilityConfig={VIEWABILITY}
-        ListHeaderComponent={listHeader}
+        ListHeaderComponent={<>{listHeader}{searchRow}</>}
         showsVerticalScrollIndicator={false}
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={[styles.content, { paddingLeft, paddingRight }]}
@@ -288,6 +302,7 @@ const styles = StyleSheet.create({
   avatarButton: { borderRadius: radius.pill, ...webOnly({ cursor: 'zoom-in' }) },
   avatarPressed: { opacity: 0.85 },
   greetingText: { flex: 1, minWidth: 0 },
+  searchRow: { flexDirection: 'row', marginBottom: 4 },
   locationRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 14 },
   locationBar: { flex: 1, minWidth: 0 },
   geoError: { fontSize: 13, lineHeight: 18, fontWeight: '600', color: colors.danger, marginTop: 6 },
