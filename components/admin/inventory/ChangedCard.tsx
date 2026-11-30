@@ -1,16 +1,38 @@
 'use client'
 
-import type { ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { scrollRevealIntoView } from '@/lib/admin/scrollReveal'
+import { isolateLtr } from '@/lib/home/superShowcase'
+import { Archive, ArrowLeftRight, Check, CircleCheck, CirclePlus, Info, Link2, MapPinOff, type LucideIcon } from 'lucide-react'
 import { formatIsraeliDateTime } from '@/lib/admin/formatDate'
 import { describeChange, type DescribedChange, type LabelLang } from '@/lib/inventory/raayonitChangeLabels'
-import type { ChangedRow } from '@/lib/inventory/raayonitChangedList'
+import { isDecisionState, type ChangedRow, type ReviewState } from '@/lib/inventory/raayonitChangedList'
 import { useAdminT } from '@/lib/admin/translations'
-import StatusBadge from '@/components/admin/StatusBadge'
+import StatusBadge, { type StatusTone } from '@/components/admin/StatusBadge'
+import { PRIMARY_BUTTON, SECONDARY_BUTTON } from '@/components/admin/formStyles'
 
 type T = ReturnType<typeof useAdminT>['t']
 
-const GROUP_TONE = { added: 'emerald', removed: 'slate', updated: 'blue' } as const
-const GROUP_ICON = { added: 'fa-circle-plus', removed: 'fa-box-archive', updated: 'fa-pen' } as const
+// One badge per change, from its single state. A reviewed change shows how it was decided (approved / dismissed).
+const STATE_BADGE: Record<ReviewState, { tone: StatusTone; Icon: LucideIcon }> = {
+  new_business: { tone: 'blue', Icon: CirclePlus },
+  business_closed: { tone: 'amber', Icon: Archive },
+  branch_removal: { tone: 'amber', Icon: MapPinOff },
+  auto_applied: { tone: 'emerald', Icon: CircleCheck },
+  method_changed: { tone: 'blue', Icon: ArrowLeftRight },
+  noted: { tone: 'slate', Icon: Info },
+  reviewed: { tone: 'slate', Icon: Check },
+}
+/** Changes shown before "Show all": a business with 20 changed branches stays one compact card. */
+export const COMPACT_LINES = 3
+
+export interface ChangedActions {
+  busy: boolean
+  /** Marks "already applied" changes reviewed (this one, plus the linked ones when the box is ticked). */
+  onReview: (ids: string[]) => void
+  /** Decides a change that needs one; `alsoIds` are the linked businesses' changes. */
+  onDecide: (row: ChangedRow, action: 'approve' | 'dismiss', alsoIds: string[]) => void
+}
 
 interface Line { what: ReactNode; before: ReactNode; after: ReactNode }
 
@@ -31,27 +53,46 @@ export function linesOf(row: ChangedRow, t: T, lang: LabelLang): Line[] {
 // One changed business as a Before / After table. From 640px it is a real four-column table (what changed, before, after, when the sync ran);
 // below that each change stacks, with Before and After side by side, so nothing scrolls sideways. Hebrew names and addresses sit in
 // <bdi dir="auto">, phone numbers, dates and English names in <bdi dir="ltr">.
-export default function ChangedCard({ row, t, locale }: { row: ChangedRow; t: T; locale: string }) {
+export default function ChangedCard({ row, t, locale, actions }: { row: ChangedRow; t: T; locale: string; actions?: ChangedActions }) {
+  const [expanded, setExpanded] = useState(false)
+  const [alsoLinked, setAlsoLinked] = useState(false)
+  const itemRef = useRef<HTMLLIElement>(null)
+  const mounted = useRef(false)
+  // A diff just expanded below the fold: scroll enough to show its end.
+  useEffect(() => {
+    if (!mounted.current) { mounted.current = true; return }
+    if (expanded) scrollRevealIntoView(itemRef.current, 'nearest')
+  }, [expanded])
   const lang: LabelLang = locale === 'he' ? 'he' : 'en'
   const dir = lang === 'he' ? 'rtl' : 'ltr'
-  const lines = linesOf(row, t, lang)
+  const all = linesOf(row, t, lang)
+  const lines = expanded ? all : all.slice(0, COMPACT_LINES)
+  const hidden = all.length - lines.length
   const name = lang === 'he' || !row.nameEn ? row.nameHe : row.nameEn
   const other = lang === 'he' ? row.nameEn : row.nameEn ? row.nameHe : ''
   const when = <>{t(row.source === 'manual' ? 'rc.changed.manual' : 'rc.changed.nightly')} {'·'} {ltr(formatIsraeliDateTime(row.at))}</>
   const th = 'bg-adm-raised px-3 py-2 text-start text-xs font-semibold text-adm-muted'
   const td = 'border-t border-adm-line px-3 py-2.5 align-top text-[13px] leading-5 text-adm-text break-words'
   return (
-    <li dir={dir} className="px-4 py-3" data-testid="changed-card">
+    <li ref={itemRef} dir={dir} className="scroll-mb-6 scroll-mt-24 px-4 py-3" data-testid="changed-card">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0 flex-1 basis-48">
           <p className="text-sm font-semibold text-adm-text"><bdi dir="auto">{name}</bdi></p>
           {other && other !== name ? <p className="text-xs text-adm-muted"><bdi dir="auto">{other}</bdi></p> : null}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <StatusBadge tone={GROUP_TONE[row.group]} icon={GROUP_ICON[row.group]}>{t(`rc.changed.${row.group}` as 'rc.changed.added')}</StatusBadge>
-          <span className="text-xs font-semibold text-adm-muted">{t(`rc.changed.status.${row.status}` as 'rc.changed.status.pending')}</span>
+          <StatusBadge tone={STATE_BADGE[row.state].tone}>
+            {(() => { const { Icon } = STATE_BADGE[row.state]; return <Icon className="size-3.5" strokeWidth={1.75} aria-hidden="true" /> })()}
+            {row.state === 'reviewed' ? t(`rc.changed.status.${row.status}` as 'rc.changed.status.approved') : t(`rc.rv.badge.${row.state}` as 'rc.rv.badge.noted')}
+          </StatusBadge>
         </div>
       </div>
+      {row.chain && (
+        <p className="mt-1.5 inline-flex items-center gap-1.5 text-xs font-semibold text-adm-info">
+          <Link2 className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
+          {t('rc.rv.linked', { parent: isolateLtr(lang === 'he' ? row.chain.parent : row.chain.parentEn || row.chain.parent) })}
+        </p>
+      )}
       <table className="mt-2.5 hidden w-full table-fixed border-collapse overflow-hidden rounded-xl border border-adm-line sm:table">
         <thead>
           <tr>
@@ -84,7 +125,47 @@ export default function ChangedCard({ row, t, locale }: { row: ChangedRow; t: T;
         ))}
         <p className="text-xs text-adm-muted">{t('rc.chg.when')}: {when}</p>
       </div>
+      {hidden > 0 || expanded ? (
+        <button type="button" aria-expanded={expanded} onClick={() => setExpanded((v) => !v)} className="mt-2 inline-flex min-h-11 items-center text-[13px] font-semibold text-adm-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-adm-accent">
+          {expanded ? t('rc.rv.showLess') : t('rc.rv.showAll', { n: all.length })}
+        </button>
+      ) : null}
+      {actions && row.state !== 'reviewed' && <Actions row={row} t={t} actions={actions} alsoLinked={alsoLinked} onAlso={setAlsoLinked} />}
       {row.omitted > 0 ? <p className="mt-1.5 text-xs text-adm-muted">{t('rc.chg.omitted', { shown: lines.length, total: lines.length + row.omitted })}</p> : null}
     </li>
+  )
+}
+
+function Actions({ row, t, actions, alsoLinked, onAlso }: { row: ChangedRow; t: T; actions: ChangedActions; alsoLinked: boolean; onAlso: (v: boolean) => void }) {
+  const linked = row.linkedIds ?? []
+  const also = alsoLinked ? linked : []
+  const decide = (action: 'approve' | 'dismiss') => actions.onDecide(row, action, also)
+  const labels: Record<'new_business' | 'business_closed' | 'branch_removal', [string, string]> = {
+    new_business: [t(row.summary === 'known' ? 'rc.rv.publish' : 'rc.rv.stage'), t('rc.rv.ignore')],
+    business_closed: [t('rc.rv.archive'), t('rc.rv.keepLive')],
+    branch_removal: [t('rc.rv.removeBranches'), t('rc.rv.keepBranches')],
+  }
+  return (
+    <div className="mt-3 flex flex-col gap-2 border-t border-adm-line pt-3">
+      {linked.length > 0 && (
+        <label className="flex min-h-11 items-center gap-2.5 text-[13px] text-adm-text-2">
+          <input type="checkbox" className="size-4 accent-[var(--adm-accent)]" checked={alsoLinked} onChange={(e) => onAlso(e.target.checked)} disabled={actions.busy} />
+          {t('rc.rv.alsoLinked', { n: linked.length })}
+        </label>
+      )}
+      <div className="flex flex-col gap-2 sm:flex-row">
+        {isDecisionState(row.state) ? (
+          <>
+            <button type="button" className={`${PRIMARY_BUTTON} w-full sm:w-auto`} disabled={actions.busy} onClick={() => decide('approve')}>{labels[row.state as keyof typeof labels][0]}</button>
+            <button type="button" className={`${SECONDARY_BUTTON} w-full sm:w-auto`} disabled={actions.busy} onClick={() => decide('dismiss')}>{labels[row.state as keyof typeof labels][1]}</button>
+          </>
+        ) : (
+          <button type="button" className={`${SECONDARY_BUTTON} w-full sm:w-auto`} disabled={actions.busy} onClick={() => actions.onReview([row.id, ...also])}>
+            <Check className="size-4" strokeWidth={1.75} aria-hidden="true" />
+            {t('rc.rv.markReviewed')}
+          </button>
+        )}
+      </div>
+    </div>
   )
 }

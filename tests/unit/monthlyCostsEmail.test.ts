@@ -27,12 +27,12 @@ describe('VAT arithmetic', () => {
     expect(totals.netIls).toBeCloseTo(64 + 5, 6)
     expect(totals.vatIls).toBeCloseTo(69 * VAT_RATE, 6)
     expect(totals.grossIls).toBeCloseTo(69 * 1.18, 6)
-    // Vercel Pro $20 x 3.2 = 64 ILS joins it in the combined outlay.
+    // Vercel Pro $20 x 3.2 = 64 ILS, Tranzila's monthly fee 245.90 and its one-time November setup fee 350 join it in the combined outlay.
     const { outlay } = report()
-    expect(outlay.fixed.netIls).toBeCloseTo(64, 6)
-    expect(outlay.total.netIls).toBeCloseTo(133, 6)
-    expect(outlay.total.vatIls).toBeCloseTo(133 * 0.18, 6)
-    expect(outlay.total.grossIls).toBeCloseTo(133 * 1.18, 6)
+    expect(outlay.fixed.netIls).toBeCloseTo(64 + 245.9 + 350, 6)
+    expect(outlay.total.netIls).toBeCloseTo(728.9, 6)
+    expect(outlay.total.vatIls).toBeCloseTo(728.9 * 0.18, 6)
+    expect(outlay.total.grossIls).toBeCloseTo(728.9 * 1.18, 6)
     expect(fixedRows(report()).map((row) => row.id)).toEqual(['vercelPro', 'resend', 'tranzila'])
   })
 
@@ -51,18 +51,18 @@ describe('CSV', () => {
     expect(csv.charCodeAt(0)).toBe(0xfeff)
     expect(Buffer.from(csv, 'utf8').subarray(0, 3)).toEqual(Buffer.from([0xef, 0xbb, 0xbf]))
     const lines = csv.trimEnd().split('\r\n')
-    expect(lines[0]).toBe('\uFEFFMonth,Kind,Vendor,Service,Unit,Used,Free allowance,Billable units,Unit rate,Rate currency,USD/ILS rate,Net ILS,VAT 18% ILS,Gross ILS,Status')
-    expect(lines.at(-3)).toBe('2026-11,total,,SUBTOTAL METERED,,,,,,,3.2,69.00,12.42,81.42,')
-    expect(lines.at(-2)).toBe('2026-11,total,,SUBTOTAL FIXED,,,,,,,3.2,64.00,11.52,75.52,')
-    expect(lines.at(-1)).toBe('2026-11,total,,TOTAL,,,,,,,3.2,133.00,23.94,156.94,')
+    expect(lines[0]).toBe('\uFEFFMonth,Kind,Vendor,Service,Unit,Used,Free allowance,Billable units,Unit rate,Rate currency,USD/ILS rate,Net ILS,VAT 18% ILS,Gross ILS,Status,PROD used,DEV used')
+    expect(lines.at(-3)).toBe('2026-11,total,,SUBTOTAL METERED,,,,,,,3.2,69.00,12.42,81.42,,,')
+    expect(lines.at(-2)).toBe('2026-11,total,,SUBTOTAL FIXED,,,,,,,3.2,659.90,118.78,778.68,,,')
+    expect(lines.at(-1)).toBe('2026-11,total,,TOTAL,,,,,,,3.2,728.90,131.20,860.10,,,')
     expect(csv.endsWith('\r\n')).toBe(true)
   })
   it('lists the fixed rows: Vercel Pro in shekels at the live rate, Resend against its free tier, Tranzila not configured', () => {
     const fixed = csv.split('\r\n').filter((line) => line.startsWith('2026-11,fixed,'))
     expect(fixed).toEqual([
-      '2026-11,fixed,Vercel,Vercel Pro,month,,,,20,USD,3.2,64.00,11.52,75.52,billed',
-      '2026-11,fixed,Resend Email,Resend,emails,200,3000,,,,,0.00,0.00,0.00,free tier',
-      '2026-11,fixed,Tranzila,Tranzila,payments,,,,,,,0.00,0.00,0.00,not configured',
+      '2026-11,fixed,Vercel,Vercel Pro,month,,,,20,USD,3.2,64.00,11.52,75.52,billed,,',
+      '2026-11,fixed,Resend Email,Resend,emails,200,3000,,,,,0.00,0.00,0.00,free tier,,',
+      '2026-11,fixed,Tranzila,Tranzila,payments,,,,,,,595.90,107.26,703.16,not configured,,',
     ])
   })
   it('prefixes cells that start like a formula and quotes commas and quotes', () => {
@@ -90,7 +90,7 @@ describe('email', () => {
     expect(email.html.replace(/<[^>]+>/g, '')).toContain('200 / 3,000 emails')
     expect(email.html).toContain('Not configured yet, infrastructure ready')
     expect(email.html).toContain('Total monthly outlay')
-    expect(email.html).toContain('₪156.94')
+    expect(email.html).toContain('₪860.10')
     expect(email.html).toContain('<bdi dir="ltr"')
     expect(email.text).toContain('Grand total')
   })

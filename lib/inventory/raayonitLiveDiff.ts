@@ -57,6 +57,16 @@ export interface ExistingCard {
   branches?: { name?: string; address?: string; phone?: string; kosher?: boolean }[]
   /** An admin restored this card by hand: the nightly sync must not archive it again until Raayonit lists it and later drops it. */
   restored?: boolean
+  /** Branches an admin settled by hand (lib/inventory/raayonitChangeHash.ts, branchLockId): 'removed' is never added back, 'keep' is never reported missing. */
+  branchLocks?: Record<string, 'keep' | 'removed'>
+  /** Hashes of branch changes an admin already reviewed on this card. */
+  reviewedHashes?: string[]
+  /** Why the sync retired the card (set when the brand left Raayonit's directory). */
+  retiredReason?: string
+  /** Replaced by another card (an old per-stock duplicate): never revived. */
+  superseded?: boolean
+  /** An admin rejected this partner in review: it stays hidden until approved by hand. */
+  rejected?: boolean
 }
 
 const norm = (s: string) => s.normalize('NFC').toLowerCase().replace(/[.‎‏'"׳״]/g, '').replace(/[\s\-–]+/g, ' ').trim()
@@ -86,13 +96,18 @@ const EXEMPT = new Set(CANONICAL_EXTRA_BRANDS.map((b) => brandSourceKey(b.key)))
 export const isArchivedCard = (c: Pick<ExistingCard, 'archivedReason' | 'published' | 'sourceKey'>): boolean => !c.published && (c.archivedReason === 'removed_from_raayonit_catalog' || c.sourceKey.startsWith('retired:'))
 const isActiveCard = (c: ExistingCard) => /^raayonit:[^:]+$/.test(c.sourceKey) && c.sourceKey !== brandSourceKey('general') && !isArchivedCard(c)
 
+/** What the sync writes on a card the directory dropped without an admin's removal (raayonitCatalogSync.ts). */
+export const RETIRED_BY_SYNC = 'not in the Raayonit catalogue'
+
 export function diffCatalog(entries: readonly LiveEntry[], existing: readonly ExistingCard[]): CatalogDiff {
   const active = existing.filter(isActiveCard)
   const byKey = new Map(active.map((c) => [c.sourceKey, c]))
   const byIdentity = new Map<string, ExistingCard>()
   for (const c of active) for (const id of identitiesOf(c.brandName, c.nameEn)) if (!byIdentity.has(id)) byIdentity.set(id, c)
-  const archived = existing.filter((c) => c.archivedReason === 'removed_from_raayonit_catalog' && c.archivedSourceKey)
-  const archivedByKey = new Map(archived.map((c) => [c.archivedSourceKey!, c]))
+  // Raayonit's live page is the source of truth: a business that is listed again comes back on its own card, whichever way it left (archived after
+  // an approved removal, or retired because the directory dropped it). Replaced duplicates and partners an admin rejected are never revived.
+  const archived = existing.filter((c) => !c.superseded && !c.rejected && (c.archivedReason === 'removed_from_raayonit_catalog' || (c.sourceKey.startsWith('retired:') && c.retiredReason === RETIRED_BY_SYNC)))
+  const archivedByKey = new Map(archived.filter((c) => c.archivedSourceKey).map((c) => [c.archivedSourceKey!, c]))
   const archivedByIdentity = new Map<string, ExistingCard>()
   for (const c of archived) for (const id of identitiesOf(c.brandName, c.nameEn)) if (!archivedByIdentity.has(id)) archivedByIdentity.set(id, c)
 

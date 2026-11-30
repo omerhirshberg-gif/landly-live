@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { formatIsraeliDateTime } from '@/lib/admin/formatDate'
-import { CARD_TABS, type CardTab } from '@/lib/inventory/raayonitCardTabs'
-import type { ChangedGroup, ChangedRow } from '@/lib/inventory/raayonitChangedList'
+import { DIRECTORY_FILTERS, WORKFLOW_TABS, workflowOf, type CardTab, type DirectoryFilter, type WorkflowTab } from '@/lib/inventory/raayonitCardTabs'
+import { filterOfState, isDecisionState, REVIEW_FILTERS, type ChangedRow, type ReviewFilter } from '@/lib/inventory/raayonitChangedList'
+import { Check, CheckCheck, Info } from 'lucide-react'
 import { adminCategoryOf, groupByRaayonitCategory, keepCategory } from '@/lib/inventory/raayonitCardGroups'
 import { isRaayonitCategoryId, raayonitCategoryName } from '@/lib/offers/raayonitCategories'
 import { isolateLtr } from '@/lib/home/superShowcase'
@@ -14,20 +15,22 @@ import { isSheetFile, MAX_SHEET_BYTES, readCodeSheetFile } from '@/lib/inventory
 import Alert from '@/components/admin/Alert'
 import RaayonitSyncPanel from '@/components/admin/inventory/RaayonitSyncPanel'
 import ChangedCard from '@/components/admin/inventory/ChangedCard'
+import { announceRaayonitReview } from '@/lib/admin/raayonitReviewCount'
+import { scrollRevealIntoView } from '@/lib/admin/scrollReveal'
 import StatusBadge from '@/components/admin/StatusBadge'
 import { BUSINESS_CATEGORIES } from '@/lib/categories'
 import { ADMIN_SELECT, PRIMARY_BUTTON, SECONDARY_BUTTON } from '@/components/admin/formStyles'
 
-type PanelTab = CardTab | 'changed'
-const PANEL_TABS: readonly PanelTab[] = [...CARD_TABS, 'changed']
+type PanelTab = WorkflowTab
+const PANEL_TABS: readonly PanelTab[] = WORKFLOW_TABS
 
 interface Card {
   id: string; title: string; brandName: string; perkScope: 'multi_chain' | 'single_business'; published: boolean; pending: boolean; tab: CardTab
   archivedAt: string | null; rejected: boolean; superseded: boolean; deletable: boolean; category: string; raayonitCategories: string[]; chainsCount: number; originalPrice: number; offerPrice: number
 }
 
-// The generated Raayonit cards in four tabs plus Changed businesses (a log of what the sync found, see ChangedList below) (active on the site, added and pending review, removed by Raayonit and archived,
-// hidden), with the daily sync summary above. Every action says what it does: publish business on site, remove from site
+// The generated Raayonit cards in three places: "Needs your review" (what the sync found: already applied, or waiting for a decision), "New businesses"
+// (not on the site yet) and the Directory (live, archived, hidden), with the one-line daily sync summary above. Every action says what it does: publish business on site, remove from site
 // (archive), restore to site, delete business permanently (archived cards with no orders or vouchers only).
 export default function RaayonitCardsPanel({ onChanged }: { onChanged: () => void }) {
   const { t, dir, locale } = useAdminT()
@@ -35,10 +38,19 @@ export default function RaayonitCardsPanel({ onChanged }: { onChanged: () => voi
   const [cards, setCards] = useState<Card[] | null>(null)
   const [busy, setBusy] = useState<'sheet' | 'publish' | null>(null)
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null)
-  const [message, setMessage] = useState<{ tone: 'success' | 'error'; text: string } | null>(null)
-  const [tab, setTab] = useState<PanelTab>('active')
+  const [message, setMessage] = useState<{ tone: 'success' | 'error' | 'warning'; text: string } | null>(null)
+  const [tab, setTab] = useState<PanelTab>('review')
+  const [dirFilter, setDirFilter] = useState<DirectoryFilter>('active')
   const [changes, setChanges] = useState<ChangedRow[] | null>(null)
-  const [changedGroup, setChangedGroup] = useState<ChangedGroup | 'all'>('all')
+  const [reviewFilter, setReviewFilter] = useState<ReviewFilter>('all')
+  const [undo, setUndo] = useState<{ ids: string[]; text: string } | null>(null)
+  const panelRef = useRef<HTMLDivElement>(null)
+  const firstPaint = useRef(true)
+  // A tab or filter changed what is shown below: bring it into view (not on the first paint).
+  useEffect(() => {
+    if (firstPaint.current) { firstPaint.current = false; return }
+    scrollRevealIntoView(panelRef.current, 'top')
+  }, [tab, dirFilter, reviewFilter])
   const [category, setCategory] = useState('all')
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set())
   const [categories, setCategories] = useState<Record<string, string>>({})
@@ -50,6 +62,7 @@ export default function RaayonitCardsPanel({ onChanged }: { onChanged: () => voi
       setCards((await res.json()).offers ?? [])
       const log = await adminFetch('/api/admin/raayonit/offers?view=changes')
       setChanges(log.ok ? ((await log.json()).changes ?? []) : [])
+      announceRaayonitReview()
     } catch {
       setMessage({ tone: 'error', text: t('rc.loadFailed') })
     }
@@ -99,6 +112,8 @@ export default function RaayonitCardsPanel({ onChanged }: { onChanged: () => voi
     return [own, ...card.raayonitCategories.filter((id) => id !== own)].filter(isRaayonitCategoryId).map((id) => raayonitCategoryName(id, locale))
   }
 
+  // The result of an admin action: success, or a non-blocking warning when the other environment did not receive it (it is queued and retried).
+  const done = (text: string, data: { mirror?: { ok?: boolean } }) => (data.mirror?.ok === false ? { tone: 'warning' as const, text: `${text} ${t('rs.mirror.warn')}` } : { tone: 'success' as const, text })
   const act = async (body: Record<string, unknown>, success: (data: Record<string, number>) => string) => {
     setBusy('publish')
     setMessage(null)
@@ -107,7 +122,7 @@ export default function RaayonitCardsPanel({ onChanged }: { onChanged: () => voi
       const res = await adminFetch('/api/admin/raayonit/offers', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
       const data = await res.json().catch(() => ({}))
       if (!res.ok) throw new Error(data.error)
-      setMessage({ tone: 'success', text: success(data) })
+      setMessage(done(success(data), data))
       await load()
       onChanged()
     } catch (err) {
@@ -120,6 +135,59 @@ export default function RaayonitCardsPanel({ onChanged }: { onChanged: () => voi
   const restore = (id: string) => act({ action: 'restore', ids: [id] }, (d) => t('rc.restored', { n: d.changed ?? 0 }))
   const remove = (id: string) => act({ action: 'delete', ids: [id] }, (d) => ((d.deleted ?? 0) > 0 ? t('rc.deleted', { n: d.deleted }) : t('rc.deleteRefused')))
 
+  // Marks "already applied" changes reviewed (one, or the whole visible list) and offers an undo.
+  const markReviewed = async (ids: string[]) => {
+    setBusy('publish')
+    setMessage(null)
+    setUndo(null)
+    try {
+      const res = await adminFetch('/api/admin/inventory/changes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'review', ids }) })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(data.error)
+      if (data.changed > 0) setUndo({ ids: data.ids ?? [], text: t('rc.rv.cleared', { n: data.changed }) })
+      if (data.mirror?.ok === false) setMessage({ tone: 'warning', text: t('rs.mirror.warn') })
+      await load()
+    } catch (err) {
+      setMessage({ tone: 'error', text: (err as Error).message || t('rs.reviewFailed') })
+    } finally {
+      setBusy(null)
+    }
+  }
+  const undoReview = async () => {
+    if (!undo) return
+    setBusy('publish')
+    try {
+      const res = await adminFetch('/api/admin/inventory/changes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'undo', ids: undo.ids }) })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(data.error)
+      setUndo(null)
+      setMessage({ tone: 'success', text: t('rc.rv.undone', { n: data.changed ?? 0 }) })
+      await load()
+    } catch (err) {
+      setMessage({ tone: 'error', text: (err as Error).message || t('rs.reviewFailed') })
+    } finally {
+      setBusy(null)
+    }
+  }
+  // Approve or keep a change that needs a decision (a new business, a closure, removed branches), for the business and, when ticked, its linked ones.
+  const decide = async (row: ChangedRow, action: 'approve' | 'dismiss', alsoIds: string[]) => {
+    setBusy('publish')
+    setMessage(null)
+    setUndo(null)
+    try {
+      const res = await adminFetch('/api/admin/inventory/changes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, id: row.id, alsoIds }) })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(data.error)
+      setMessage(done(t('rc.rv.decided', { n: data.changed ?? 1 }), data))
+      await load()
+      onChanged()
+    } catch (err) {
+      setMessage({ tone: 'error', text: (err as Error).message || t('rs.reviewFailed') })
+    } finally {
+      setBusy(null)
+    }
+  }
+
   const review = async (action: 'approve' | 'reject', id: string, category?: string) => {
     setBusy('publish')
     setMessage(null)
@@ -127,7 +195,7 @@ export default function RaayonitCardsPanel({ onChanged }: { onChanged: () => voi
       const res = await adminFetch('/api/admin/raayonit/review', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, ids: [id], ...(category ? { category } : {}) }) })
       const data = await res.json().catch(() => ({}))
       if (!res.ok) throw new Error(data.error)
-      setMessage({ tone: 'success', text: t(action === 'approve' ? 'rs.approved' : 'rs.rejected', { n: data.changed }) })
+      setMessage(done(t(action === 'approve' ? 'rs.approved' : 'rs.rejected', { n: data.changed }), data))
       await load()
       onChanged()
     } catch (err) {
@@ -197,15 +265,24 @@ export default function RaayonitCardsPanel({ onChanged }: { onChanged: () => voi
         <>
           {card.superseded ? <StatusBadge tone="slate" icon="fa-clone">{t('rc.supersededBadge')}</StatusBadge>
             : card.rejected ? <StatusBadge tone="amber" icon="fa-ban">{t('rc.rejectedBadge')}</StatusBadge>
-            : <StatusBadge tone="amber" icon="fa-pen-ruler">{t('rc.hiddenBadge')}</StatusBadge>}
+            : <StatusBadge tone="amber" icon="fa-pen-ruler">{t('rc.draftBadge')}</StatusBadge>}
           {!card.superseded && <button type="button" className={PRIMARY_BUTTON} disabled={busy !== null} onClick={() => publish(true, [card.id])}>{t('rc.publish')}</button>}
         </>
       )}
     </li>
   )
 
-  const count = (which: PanelTab) => (which === 'changed' ? changes?.length : cards?.filter((c) => c.tab === which).length) ?? 0
-  const inTab = cards?.filter((c) => c.tab === tab) ?? []
+  const workflow = (c: Card) => workflowOf(c)
+  const pendingChanges = changes?.filter((r) => r.status === 'pending') ?? []
+  const decisionPending = pendingChanges.filter((r) => isDecisionState(r.state)).length
+  const filterCounts = Object.fromEntries(REVIEW_FILTERS.map((f) => [f, f === 'all' ? pendingChanges.length : pendingChanges.filter((r) => filterOfState(r.state) === f).length])) as Record<ReviewFilter, number>
+  const reviewRows = pendingChanges.filter((r) => reviewFilter === 'all' || filterOfState(r.state) === reviewFilter)
+  const reviewable = reviewRows.filter((r) => !isDecisionState(r.state))
+  const historyRows = changes?.filter((r) => r.status !== 'pending') ?? []
+  const newCards = cards?.filter((c) => workflow(c).tab === 'new') ?? []
+  const dirCards = (f: DirectoryFilter) => cards?.filter((c) => workflow(c).filter === f) ?? []
+  const count = (which: PanelTab) => (which === 'review' ? pendingChanges.length : which === 'new' ? newCards.length : DIRECTORY_FILTERS.reduce((n, f) => n + dirCards(f).length, 0))
+  const inTab = tab === 'new' ? newCards : tab === 'directory' ? dirCards(dirFilter) : []
   const shown = cards === null ? null : inTab
   const grouped = groupByRaayonitCategory(inTab, locale)
   const activeCategory = keepCategory(category, grouped.groups)
@@ -222,9 +299,11 @@ export default function RaayonitCardsPanel({ onChanged }: { onChanged: () => voi
     document.getElementById(`rc-tab-${next}`)?.focus()
   }
 
+  const tabLabel = (id: PanelTab) => t(`rc.wf.${id}` as 'rc.wf.review')
+
   return (
     <>
-    <RaayonitSyncPanel pending={count('pending')} onChanged={() => { void load(); onChanged() }} />
+    <RaayonitSyncPanel approval={decisionPending + newCards.length} onChanged={() => { void load(); onChanged() }} />
     <section aria-labelledby="raayonit-cards" className="mb-8">
       <h2 id="raayonit-cards" className="text-base font-bold tracking-tight text-adm-text">{t('rc.title')}</h2>
       <p className="mb-4 mt-1 text-sm text-adm-muted">{t('rc.subtitle')}</p>
@@ -238,67 +317,95 @@ export default function RaayonitCardsPanel({ onChanged }: { onChanged: () => voi
           {t('rc.template')}
         </button>
         <input ref={fileRef} type="file" accept=".xlsx,.xls,.csv" className="sr-only" tabIndex={-1} aria-hidden="true" onChange={(e) => { void readSheet(e.target.files?.[0]); e.target.value = '' }} />
-        <button type="button" className={`${PRIMARY_BUTTON} w-full sm:ms-auto sm:w-auto`} onClick={() => publish(true)} disabled={busy !== null || drafts === 0}>
-          <i className="fa-solid fa-rocket text-xs" aria-hidden="true" />
-          {t('rc.publishAll')}{drafts > 0 ? <bdi dir="ltr" className="tabular-nums"> ({drafts})</bdi> : null}
-        </button>
       </div>
-      {message && <Alert tone={message.tone === 'success' ? 'success' : undefined} className="mb-4">{message.text}</Alert>}
+      {message && <Alert tone={message.tone === 'success' ? 'success' : message.tone === 'warning' ? 'warning' : undefined} className="mb-4">{message.text}</Alert>}
+      {undo && (
+        <div role="status" className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-adm-ok-line bg-adm-ok-soft px-4 py-3 text-sm font-medium text-adm-ok">
+          <CheckCheck className="size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+          <span className="min-w-0 flex-1">{undo.text}</span>
+          <button type="button" className={`${SECONDARY_BUTTON} min-h-11`} onClick={() => void undoReview()} disabled={busy !== null}>{t('rc.rv.undo')}</button>
+        </div>
+      )}
 
-      <div role="tablist" aria-label={t('rc.tabs')} className="-mx-1 mb-3 flex snap-x gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none]">
+      <div role="tablist" aria-label={t('rc.wf.tabs')} className="-mx-1 mb-3 flex snap-x gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none]">
         {PANEL_TABS.map((id, i) => (
           <button key={id} id={`rc-tab-${id}`} type="button" role="tab" aria-selected={tab === id} aria-controls="rc-panel" tabIndex={tab === id ? 0 : -1}
-            onClick={() => { setTab(id); setConfirmDelete(null); setCollapsed(new Set()) }} onKeyDown={(e) => moveTab(e, i)}
+            onClick={() => { setTab(id); setConfirmDelete(null); setCollapsed(new Set()); setCategory('all') }} onKeyDown={(e) => moveTab(e, i)}
             className={`inline-flex min-h-11 shrink-0 snap-start items-center gap-2 whitespace-nowrap rounded-full border px-4 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-adm-accent ${tab === id ? 'border-adm-accent bg-adm-accent/10 text-adm-text' : 'border-adm-line bg-adm-surface text-adm-text-2'}`}>
-            {t(`rc.tab.${id}` as 'rc.tab.active')}
-            <bdi dir="ltr" className="tabular-nums text-adm-muted">{cards === null || (id === 'changed' && changes === null) ? '–' : count(id)}</bdi>
+            {tabLabel(id)}
+            <bdi dir="ltr" className={`tabular-nums ${id === 'review' && count(id) > 0 && tab !== id ? 'rounded-full bg-adm-accent px-1.5 text-white' : 'text-adm-muted'}`}>{cards === null || changes === null ? '–' : count(id)}</bdi>
           </button>
         ))}
       </div>
 
-      <div id="rc-panel" role="tabpanel" aria-labelledby={`rc-tab-${tab}`}>
-        {tab === 'changed' ? (
-          <ChangedList rows={changes} group={changedGroup} onGroup={setChangedGroup} />
-        ) : shown === null ? null : shown.length === 0 ? (
-          <p className="rounded-2xl border border-dashed border-adm-line px-4 py-6 text-center text-sm text-adm-muted">{t(cards?.length === 0 ? 'rc.empty' : (`rc.empty.${tab}` as 'rc.empty.active'))}</p>
-        ) : (
+      <div id="rc-panel" ref={panelRef} role="tabpanel" aria-labelledby={`rc-tab-${tab}`} className="scroll-mt-24 lg:scroll-mt-20">
+        {tab === 'review' ? (
+          <ReviewList rows={changes === null ? null : reviewRows} counts={filterCounts} filter={reviewFilter} onFilter={setReviewFilter} history={historyRows}
+            reviewable={reviewable} busy={busy !== null} onClear={(ids) => void markReviewed(ids)} onDecide={(r, a, also) => void decide(r, a, also)} onReview={(ids) => void markReviewed(ids)} />
+        ) : shown === null ? null : (
           <>
-            <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center">
-              <label className="sr-only" htmlFor="rc-category">{t('rc.categoryFilter')}</label>
-              <select id="rc-category" className={`${ADMIN_SELECT} w-full sm:w-72`} value={activeCategory} onChange={(e) => setCategory(e.target.value)}>
-                <option value="all">{t('rc.showAll')} ({isolateLtr(String(inTab.length))})</option>
-                {grouped.groups.map((g) => <option key={g.id} value={g.id} disabled={g.cards.length === 0}>{g.label} ({isolateLtr(String(g.cards.length))})</option>)}
-              </select>
-              {groups.length > 0 && (
-                <button type="button" className={`${SECONDARY_BUTTON} w-full sm:ms-auto sm:w-auto`} onClick={() => setCollapsed(allCollapsed ? new Set() : new Set(groups.map((g) => g.id)))}>
-                  <i className={`fa-solid ${allCollapsed ? 'fa-angles-down' : 'fa-angles-up'} text-xs`} aria-hidden="true" />
-                  {t(allCollapsed ? 'rc.expandAll' : 'rc.collapseAll')}
+            {tab === 'new' && (
+              <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center">
+                <p className="flex min-w-0 flex-1 items-start gap-2 text-sm text-adm-muted"><Info className="mt-0.5 size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />{t('rc.new.banner')}</p>
+                <button type="button" className={`${PRIMARY_BUTTON} w-full sm:w-auto`} onClick={() => publish(true)} disabled={busy !== null || drafts === 0}>
+                  <i className="fa-solid fa-rocket text-xs" aria-hidden="true" />
+                  {t('rc.publishNew')}{drafts > 0 ? <bdi dir="ltr" className="tabular-nums"> ({drafts})</bdi> : null}
                 </button>
-              )}
-            </div>
-            {pinned.length > 0 && (
-              <section aria-label={t('rc.pinned')} className="mb-4">
-                <h3 className="mb-1.5 px-1 text-xs font-bold uppercase tracking-wide text-adm-muted">{t('rc.pinned')}</h3>
-                <ul className="divide-y divide-adm-line overflow-hidden rounded-2xl border border-adm-line bg-adm-surface">{pinned.map(renderRow)}</ul>
-              </section>
+              </div>
             )}
-            {groups.map((g) => {
-              const open = !collapsed.has(g.id)
-              const panelId = `rc-group-${g.id}`
-              return (
-                <section key={g.id} aria-label={g.label} className="mb-4">
-                  <h3 className="sticky top-[72px] z-10 lg:top-16">
-                    <button type="button" aria-expanded={open} aria-controls={panelId} onClick={() => setCollapsed((c) => { const n = new Set(c); if (open) n.add(g.id); else n.delete(g.id); return n })}
-                      className={`flex min-h-11 w-full items-center gap-3 border border-adm-line bg-adm-surface px-4 text-start text-sm font-bold text-adm-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-adm-accent ${open ? 'rounded-t-2xl' : 'rounded-2xl'}`}>
-                      <i className={`fa-solid fa-chevron-down text-[10px] text-adm-muted transition-transform ${open ? '' : dir === 'rtl' ? 'rotate-90' : '-rotate-90'}`} aria-hidden="true" />
-                      <span className="min-w-0 flex-1 truncate">{g.label}</span>
-                      <bdi dir="ltr" className="shrink-0 tabular-nums font-semibold text-adm-muted">{g.cards.length}</bdi>
+            {tab === 'directory' && (
+              <div role="group" aria-label={t('rc.dir.filter')} className="mb-3 flex flex-wrap gap-2">
+                {DIRECTORY_FILTERS.map((f) => (
+                  <button key={f} type="button" aria-pressed={dirFilter === f} onClick={() => { setDirFilter(f); setConfirmDelete(null); setCollapsed(new Set()); setCategory('all') }}
+                    className={`inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3.5 text-[13px] font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-adm-accent ${dirFilter === f ? 'border-adm-accent bg-adm-accent/10 text-adm-text' : 'border-adm-line bg-adm-surface text-adm-muted'}`}>
+                    {t(`rc.tab.${f}` as 'rc.tab.active')}
+                    <bdi dir="ltr" className="tabular-nums">{dirCards(f).length}</bdi>
+                  </button>
+                ))}
+              </div>
+            )}
+            {shown.length === 0 ? (
+              <p className="rounded-2xl border border-dashed border-adm-line px-4 py-6 text-center text-sm text-adm-muted">{t(cards?.length === 0 ? 'rc.empty' : tab === 'new' ? 'rc.empty.pending' : (`rc.empty.${dirFilter}` as 'rc.empty.active'))}</p>
+            ) : (
+              <>
+                <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center">
+                  <label className="sr-only" htmlFor="rc-category">{t('rc.categoryFilter')}</label>
+                  <select id="rc-category" className={`${ADMIN_SELECT} w-full sm:w-72`} value={activeCategory} onChange={(e) => setCategory(e.target.value)}>
+                    <option value="all">{t('rc.showAll')} ({isolateLtr(String(inTab.length))})</option>
+                    {grouped.groups.map((g) => <option key={g.id} value={g.id} disabled={g.cards.length === 0}>{g.label} ({isolateLtr(String(g.cards.length))})</option>)}
+                  </select>
+                  {groups.length > 0 && (
+                    <button type="button" className={`${SECONDARY_BUTTON} w-full sm:ms-auto sm:w-auto`} onClick={() => setCollapsed(allCollapsed ? new Set() : new Set(groups.map((g) => g.id)))}>
+                      <i className={`fa-solid ${allCollapsed ? 'fa-angles-down' : 'fa-angles-up'} text-xs`} aria-hidden="true" />
+                      {t(allCollapsed ? 'rc.expandAll' : 'rc.collapseAll')}
                     </button>
-                  </h3>
-                  {open && <ul id={panelId} className="divide-y divide-adm-line overflow-hidden rounded-b-2xl border border-t-0 border-adm-line bg-adm-surface">{g.cards.map(renderRow)}</ul>}
-                </section>
-              )
-            })}
+                  )}
+                </div>
+                {pinned.length > 0 && (
+                  <section aria-label={t('rc.pinned')} className="mb-4">
+                    <h3 className="mb-1.5 px-1 text-xs font-bold uppercase tracking-wide text-adm-muted">{t('rc.pinned')}</h3>
+                    <ul className="divide-y divide-adm-line overflow-hidden rounded-2xl border border-adm-line bg-adm-surface">{pinned.map(renderRow)}</ul>
+                  </section>
+                )}
+                {groups.map((g) => {
+                  const open = !collapsed.has(g.id)
+                  const panelId = `rc-group-${g.id}`
+                  return (
+                    <section key={g.id} aria-label={g.label} className="mb-4">
+                      <h3 className="sticky top-[72px] z-10 lg:top-16">
+                        <button type="button" aria-expanded={open} aria-controls={panelId} onClick={(e) => { const sec = e.currentTarget.closest('section'); setCollapsed((c) => { const n = new Set(c); if (open) n.add(g.id); else n.delete(g.id); return n }); if (!open) scrollRevealIntoView(sec) }}
+                          className={`flex min-h-11 w-full items-center gap-3 border border-adm-line bg-adm-surface px-4 text-start text-sm font-bold text-adm-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-adm-accent ${open ? 'rounded-t-2xl' : 'rounded-2xl'}`}>
+                          <i className={`fa-solid fa-chevron-down text-[10px] text-adm-muted transition-transform ${open ? '' : dir === 'rtl' ? 'rotate-90' : '-rotate-90'}`} aria-hidden="true" />
+                          <span className="min-w-0 flex-1 truncate">{g.label}</span>
+                          <bdi dir="ltr" className="shrink-0 tabular-nums font-semibold text-adm-muted">{g.cards.length}</bdi>
+                        </button>
+                      </h3>
+                      {open && <ul id={panelId} className="divide-y divide-adm-line overflow-hidden rounded-b-2xl border border-t-0 border-adm-line bg-adm-surface">{g.cards.map(renderRow)}</ul>}
+                    </section>
+                  )
+                })}
+              </>
+            )}
           </>
         )}
       </div>
@@ -307,28 +414,47 @@ export default function RaayonitCardsPanel({ onChanged }: { onChanged: () => voi
   )
 }
 
-// Changed businesses: every business the sync found Added, Removed or Updated, newest first, with what changed, who ran the sync and when.
-function ChangedList({ rows, group, onGroup }: { rows: ChangedRow[] | null; group: ChangedGroup | 'all'; onGroup: (g: ChangedGroup | 'all') => void }) {
+// Needs your review: the changes the sync recorded and nobody has settled. A sticky filter bar with counts, one badge and its action(s) per business,
+// "Clear all" for what the sync already applied (with an undo), and what was already reviewed folded away below.
+function ReviewList({ rows, counts, filter, onFilter, history, reviewable, busy, onClear, onDecide, onReview }: {
+  rows: ChangedRow[] | null; counts: Record<ReviewFilter, number>; filter: ReviewFilter; onFilter: (f: ReviewFilter) => void; history: ChangedRow[]
+  reviewable: ChangedRow[]; busy: boolean; onClear: (ids: string[]) => void; onDecide: (r: ChangedRow, a: 'approve' | 'dismiss', also: string[]) => void; onReview: (ids: string[]) => void
+}) {
   const { t, locale } = useAdminT()
   if (rows === null) return null
-  const shown = group === 'all' ? rows : rows.filter((r) => r.group === group)
+  const actions = { busy, onReview, onDecide }
   return (
     <div>
-      <div role="group" aria-label={t('rc.changed.filter')} className="mb-3 flex flex-wrap gap-2">
-        {(['all', 'added', 'removed', 'updated'] as const).map((g) => (
-          <button key={g} type="button" aria-pressed={group === g} onClick={() => onGroup(g)}
-            className={`inline-flex min-h-11 items-center rounded-full border px-3.5 text-[13px] font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-adm-accent ${group === g ? 'border-adm-accent bg-adm-accent/10 text-adm-text' : 'border-adm-line bg-adm-surface text-adm-muted'}`}>
-            {g === 'all' ? t('rc.changed.all') : t(`rc.changed.${g}` as 'rc.changed.added')}
-            <bdi dir="ltr" className="ms-1.5 tabular-nums">{g === 'all' ? rows.length : rows.filter((r) => r.group === g).length}</bdi>
-          </button>
-        ))}
+      <p className="mb-3 flex items-start gap-2 text-sm text-adm-muted"><Info className="mt-0.5 size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />{t('rc.rv.banner')}</p>
+      <div className="sticky top-[72px] z-10 -mx-1 mb-3 flex flex-col gap-2 bg-adm-canvas px-1 py-2 sm:flex-row sm:items-center lg:top-16">
+        <div role="group" aria-label={t('rc.rv.filter')} className="flex min-w-0 flex-1 gap-2 overflow-x-auto pb-0.5 [scrollbar-width:none]">
+          {REVIEW_FILTERS.map((f) => (
+            <button key={f} type="button" aria-pressed={filter === f} onClick={() => onFilter(f)}
+              className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 text-[13px] font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-adm-accent ${filter === f ? 'border-adm-accent bg-adm-accent/10 text-adm-text' : 'border-adm-line bg-adm-surface text-adm-muted'}`}>
+              {t(`rc.rv.f.${f}` as 'rc.rv.f.all')}
+              <bdi dir="ltr" className="tabular-nums">{counts[f]}</bdi>
+            </button>
+          ))}
+        </div>
+        <button type="button" className={`${PRIMARY_BUTTON} w-full shrink-0 sm:w-auto`} disabled={busy || reviewable.length === 0} onClick={() => onClear(reviewable.map((r) => r.id))}>
+          <CheckCheck className="size-4" strokeWidth={1.75} aria-hidden="true" />
+          {t('rc.rv.clearAll')}{reviewable.length > 0 ? <bdi dir="ltr" className="tabular-nums"> ({reviewable.length})</bdi> : null}
+        </button>
       </div>
-      {shown.length === 0 ? (
-        <p className="rounded-2xl border border-dashed border-adm-line px-4 py-6 text-center text-sm text-adm-muted">{t('rc.empty.changed')}</p>
+      {rows.length === 0 ? (
+        <p className="flex items-center justify-center gap-2 rounded-2xl border border-dashed border-adm-line px-4 py-6 text-center text-sm text-adm-muted"><Check className="size-4" strokeWidth={1.75} aria-hidden="true" />{t('rc.rv.empty')}</p>
       ) : (
         <ul className="divide-y divide-adm-line overflow-hidden rounded-2xl border border-adm-line bg-adm-surface">
-          {shown.map((r) => <ChangedCard key={r.id} row={r} t={t} locale={locale} />)}
+          {rows.map((r) => <ChangedCard key={r.id} row={r} t={t} locale={locale} actions={actions} />)}
         </ul>
+      )}
+      {history.length > 0 && (
+        <details className="mt-4 scroll-mb-6 rounded-2xl border border-adm-line bg-adm-surface" onToggle={(e) => { if (e.currentTarget.open) scrollRevealIntoView(e.currentTarget) }}>
+          <summary className="flex min-h-11 cursor-pointer items-center gap-1.5 px-4 text-sm font-semibold text-adm-text-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-adm-accent">{t('rc.rv.history')}<bdi dir="ltr" className="tabular-nums text-adm-muted">{history.length}</bdi></summary>
+          <ul className="divide-y divide-adm-line border-t border-adm-line">
+            {history.map((r) => <ChangedCard key={r.id} row={r} t={t} locale={locale} />)}
+          </ul>
+        </details>
       )}
     </div>
   )

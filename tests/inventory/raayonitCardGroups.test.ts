@@ -96,7 +96,7 @@ describe('the card panel', () => {
     expect(src).not.toContain("t('rc.sync')")
     expect(src).toContain("t('rc.uploadSheet')")
     expect(src).toContain("t('rc.template')")
-    expect(src).toContain("t('rc.publishAll')")
+    expect(src).toContain("t('rc.publishNew')")
   })
   it('sticky category headers use the approved offsets', () => {
     expect(src).toContain('sticky top-[72px] z-10 lg:top-16')

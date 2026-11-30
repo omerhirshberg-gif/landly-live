@@ -86,7 +86,7 @@ function Editor({ line, report, onSaved, onClose }: { line: FixedLine; report: U
   )
 }
 
-function Row({ line, report, onSaved }: { line: FixedLine; report: UsageReport; onSaved: (service: string) => void }) {
+function Row({ line, report, onSaved, readOnly }: { line: FixedLine; report: UsageReport; onSaved: (service: string) => void; readOnly: boolean }) {
   const { t } = useAdminT()
   const [editing, setEditing] = useState(false)
   const money = (value: number) => formatIls(value)
@@ -106,7 +106,7 @@ function Row({ line, report, onSaved }: { line: FixedLine; report: UsageReport; 
       </>
     )
   } else {
-    detail =
+    const status =
       line.status === 'notConfigured' ? (
         t('usage.fixed.tranzilaNone')
       ) : line.unavailable ? (
@@ -114,6 +114,15 @@ function Row({ line, report, onSaved }: { line: FixedLine; report: UsageReport; 
       ) : (
         <bdi dir="ltr">{t('usage.fixed.tranzilaOn', { n: formatCount(line.transactions ?? 0), volume: formatIls(line.volumeIls ?? 0) })}</bdi>
       )
+    // The contract fees: the flat monthly fee, and the one-time setup fee in the month it was charged.
+    const amount = (value: number) => `\u2066${formatIls(value)}\u2069`
+    detail = (
+      <>
+        <span className="block">{status}</span>
+        {(line.monthlyIls ?? 0) > 0 && <span className="block">{t('usage.fixed.tranzilaMonthly', { amount: amount(line.monthlyIls!) })}</span>}
+        {(line.setupIls ?? 0) > 0 && <span className="block">{t('usage.fixed.tranzilaSetup', { amount: amount(line.setupIls!) })}</span>}
+      </>
+    )
   }
 
   return (
@@ -140,7 +149,7 @@ function Row({ line, report, onSaved }: { line: FixedLine; report: UsageReport; 
             </p>
           </div>
           <div className="mt-1 text-xs text-adm-muted">{detail}</div>
-          {line.kind === 'subscription' && !editing && (
+          {line.kind === 'subscription' && !editing && !readOnly && (
             <button type="button" className={`${SECONDARY_BUTTON} mt-3 min-h-11 px-4 text-sm`} aria-label={t('usage.fixed.editAria', { service: line.label })} onClick={() => setEditing(true)}>
               <i className="fa-solid fa-pen" aria-hidden="true" />
               {t('usage.fixed.edit')}
@@ -165,13 +174,22 @@ function Row({ line, report, onSaved }: { line: FixedLine; report: UsageReport; 
 
 export default function FixedSubscriptions({ report, onSaved }: { report: UsageReport; onSaved: (service: string) => void }) {
   const { t } = useAdminT()
+  // Plan fees are edited on Production only (its list is the one the combined view counts).
+  const readOnly = report.environment !== 'prod'
   return (
     <Card className="p-4 sm:p-6">
       <h2 className="text-base font-bold text-adm-text">{t('usage.fixed.title')}</h2>
       <p className="mt-1 text-sm text-adm-text-2">{t('usage.fixed.subtitle')}</p>
+      {readOnly && (
+        <p className="mt-3 flex items-start gap-2 text-xs text-adm-muted">
+          <i className="fa-solid fa-lock mt-0.5 shrink-0" aria-hidden="true" />
+          <span className="min-w-0">{t('usage.manageOnProdHint')}</span>
+        </p>
+      )}
+      {report.scope === 'dev' && <p className="mt-3 text-xs text-adm-muted">{t('usage.scope.devFixed')}</p>}
       <ul className="mt-4 divide-y divide-adm-line/80">
         {report.fixed.lines.map((line) => (
-          <Row key={line.id} line={line} report={report} onSaved={onSaved} />
+          <Row key={line.id} line={line} report={report} onSaved={onSaved} readOnly={readOnly} />
         ))}
       </ul>
     </Card>

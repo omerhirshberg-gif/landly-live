@@ -5,6 +5,7 @@ import { useEffect, useRef } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import WhatsAppBadge from './WhatsAppBadge'
+import { useRaayonitReviewCount } from '@/lib/admin/raayonitReviewCount'
 import { useAdminT, type AdminKey } from '@/lib/admin/translations'
 
 // The admin navigation in its two forms, never both on one screen:
@@ -75,6 +76,7 @@ interface NavProps {
 function NavContent({ onNavigate, onClose, needsReply }: NavProps) {
   const pathname = usePathname()
   const { t } = useAdminT()
+  const reviewCount = useRaayonitReviewCount()
   const isActive = (item: NavItem) => (item.exact ? pathname === item.href : pathname.startsWith(item.href))
 
   return (
@@ -118,6 +120,12 @@ function NavContent({ onNavigate, onClose, needsReply }: NavProps) {
                       <i className={`fa-solid ${item.icon} w-5 text-center text-sm`} aria-hidden="true" />
                       {t(item.label)}
                       {item.href === '/admin/support' && <WhatsAppBadge count={needsReply} className="ms-auto" />}
+                      {item.href === '/admin/inventory' && reviewCount > 0 && (
+                        <span className="ms-auto flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-adm-accent px-1.5 text-[11px] font-bold leading-none text-white tabular-nums">
+                          <span aria-hidden="true">{reviewCount > 99 ? '99+' : reviewCount}</span>
+                          <span className="sr-only">{t('nav.reviewCount', { n: reviewCount })}</span>
+                        </span>
+                      )}
                     </Link>
                   </li>
                 )

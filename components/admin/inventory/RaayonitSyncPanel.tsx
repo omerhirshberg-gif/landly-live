@@ -4,11 +4,13 @@ import { useCallback, useEffect, useState } from 'react'
 import { adminFetch } from '@/lib/admin/adminSession'
 import { formatIsraeliDateTime } from '@/lib/admin/formatDate'
 import { useAdminT } from '@/lib/admin/translations'
+import { isolateLtr } from '@/lib/home/superShowcase'
 import Alert from '@/components/admin/Alert'
 import StatusBadge, { type StatusTone } from '@/components/admin/StatusBadge'
 import { PRIMARY_BUTTON, SECONDARY_BUTTON } from '@/components/admin/formStyles'
+import { ArrowLeftRight, RefreshCw } from 'lucide-react'
 
-interface Counts { rows: number; liveBrands: number; existing: number; added: number; addedKnown: number; pendingReview: number; reactivated: number; archived: number; unchanged: number }
+interface Counts { rows: number; liveBrands: number; existing: number; added: number; addedKnown: number; pendingReview: number; reactivated: number; archived: number; unchanged: number; autoApplied?: number; needsApproval?: number }
 interface Report {
   date: string
   status: 'ok' | 'aborted_guard' | 'error' | 'skipped'
@@ -21,16 +23,21 @@ interface Report {
   archived: { id: string; nameHe: string }[]
 }
 
+interface MirrorState { configured: boolean; peerHost: string | null; origin: 'dev' | 'prod'; at: string | null; ok: boolean | null; error: string | null; queued: number }
+
 const STATUS_TONE: Record<Report['status'], StatusTone> = { ok: 'emerald', aborted_guard: 'amber', error: 'rose', skipped: 'slate' }
 
 // The daily Raayonit sync at a glance (the run the 04:00 cron did, from raayonit_sync_logs) and the manual path: preview the
 // difference first (nothing is written), then confirm to apply it. New partners no rule knows yet wait in "Pending review".
-export default function RaayonitSyncPanel({ pending, onChanged }: { pending: number; onChanged: () => void }) {
+export default function RaayonitSyncPanel({ approval, onChanged }: { /** Changes and new businesses waiting for an admin's decision right now. */ approval: number; onChanged: () => void }) {
   const { t } = useAdminT()
   const [last, setLast] = useState<Report | null | undefined>(undefined)
   const [preview, setPreview] = useState<Report | null>(null)
   const [busy, setBusy] = useState<'preview' | 'apply' | null>(null)
   const [message, setMessage] = useState<{ tone: 'success' | 'error'; text: string } | null>(null)
+  const [mirror, setMirror] = useState<MirrorState | null>(null)
+  const [mirrorBusy, setMirrorBusy] = useState<'reconcile' | 'retry' | null>(null)
+  const [mirrorNote, setMirrorNote] = useState<{ tone: 'success' | 'error'; text: string } | null>(null)
 
   const load = useCallback(async () => {
     try {
@@ -43,6 +50,29 @@ export default function RaayonitSyncPanel({ pending, onChanged }: { pending: num
     }
   }, [])
   useEffect(() => { void load() }, [load])
+  const loadMirror = useCallback(async () => {
+    try {
+      const res = await adminFetch('/api/admin/raayonit/mirror')
+      if (res.ok) setMirror(await res.json())
+    } catch { /* the bar just stays hidden */ }
+  }, [])
+  useEffect(() => { void loadMirror() }, [loadMirror])
+  const mirrorAction = async (action: 'reconcile' | 'retry') => {
+    setMirrorBusy(action)
+    setMirrorNote(null)
+    try {
+      const res = await adminFetch('/api/admin/raayonit/mirror/sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action }) })
+      const data = await res.json().catch(() => ({}))
+      if (data.status) setMirror(data.status)
+      if (action === 'retry') setMirrorNote({ tone: data.failed ? 'error' : 'success', text: data.failed ? t('rs.mirror.failed') : t('rs.mirror.retried', { n: data.sent ?? 0 }) })
+      else if (!res.ok) throw new Error(data.error)
+      else { setMirrorNote({ tone: 'success', text: t('rs.mirror.reconciled', { pushed: data.summary?.pushed ?? 0, pulled: data.summary?.pulled ?? 0 }) }); onChanged() }
+    } catch (err) {
+      setMirrorNote({ tone: 'error', text: (err as Error).message || t('rs.mirror.failed') })
+    } finally {
+      setMirrorBusy(null)
+    }
+  }
 
   const run = async (apply: boolean, force = false) => {
     setBusy(apply ? 'apply' : 'preview')
@@ -67,12 +97,6 @@ export default function RaayonitSyncPanel({ pending, onChanged }: { pending: num
   }
 
   const counts = last?.counts
-  const stats: { key: string; label: string; value: number | null }[] = [
-    { key: 'added', label: t('rs.added'), value: counts?.added ?? null },
-    { key: 'archived', label: t('rs.archived'), value: counts?.archived ?? null },
-    { key: 'pending', label: t('rs.pending'), value: pending },
-    { key: 'unchanged', label: t('rs.unchanged'), value: counts?.unchanged ?? null },
-  ]
   const changes = preview ? preview.added.length + preview.reactivated.length + preview.archived.length : 0
 
   return (
@@ -86,18 +110,50 @@ export default function RaayonitSyncPanel({ pending, onChanged }: { pending: num
       </div>
 
       <p className="mt-3 text-sm text-adm-text-2">
-        {last === undefined ? t('rs.loading') : last ? <>{t('rs.lastRun')}: <bdi dir="ltr" className="tabular-nums font-semibold">{formatIsraeliDateTime(last.finishedAt)}</bdi></> : t('rs.never')}
+        {last === undefined ? t('rs.loading') : last ? t('rs.summary', { date: isolateLtr(formatIsraeliDateTime(last.finishedAt)), applied: isolateLtr(String(last.counts?.autoApplied ?? 0)), approval: isolateLtr(String(approval)), unchanged: isolateLtr(String(last.counts?.unchanged ?? 0)) }) : t('rs.summaryNone')}
       </p>
       {last?.abortReason && <Alert tone="warning" className="mt-3">{t('rs.stopped', { reason: last.abortReason })}</Alert>}
 
-      <dl className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
-        {stats.map((s) => (
-          <div key={s.key} className="rounded-xl border border-adm-line bg-adm-sunken px-3 py-3">
-            <dt className="text-xs font-semibold text-adm-muted">{s.label}</dt>
-            <dd className="mt-1 text-2xl font-bold tabular-nums text-adm-text"><bdi dir="ltr">{s.value ?? '—'}</bdi></dd>
+      {mirror && (
+        <div className="mt-4 rounded-xl border border-adm-line bg-adm-sunken p-3.5" data-testid="mirror-bar">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <p className="flex min-w-0 flex-1 basis-56 items-center gap-2 text-sm font-semibold text-adm-text">
+              <RefreshCw className="size-4 shrink-0 text-adm-muted" strokeWidth={1.75} aria-hidden="true" />
+              {mirror.configured ? t('rs.mirror.title') : t('rs.mirror.titleOff')}
+              {mirror.configured && (
+                <bdi dir="ltr" className="inline-flex items-center gap-1.5 rounded-md bg-adm-raised px-2 py-0.5 text-xs font-bold tracking-wide text-adm-text-2">
+                  DEV<ArrowLeftRight className="size-3.5" strokeWidth={1.75} aria-hidden="true" />PROD
+                </bdi>
+              )}
+            </p>
+            {mirror.configured && (
+              <>
+                <StatusBadge tone={mirror.ok === false ? 'amber' : mirror.ok ? 'emerald' : 'slate'}>{mirror.ok === false ? t('rs.mirror.failed') : mirror.ok ? t('rs.mirror.ok') : t('rs.mirror.never')}</StatusBadge>
+                {mirror.queued > 0 && <StatusBadge tone="amber"><bdi dir="ltr" className="tabular-nums">{mirror.queued}</bdi>{t('rs.mirror.queued', { n: '' }).trim()}</StatusBadge>}
+              </>
+            )}
           </div>
-        ))}
-      </dl>
+          {mirror.configured ? (
+            <>
+              <p className="mt-1.5 text-xs text-adm-muted">
+                {t('rs.mirror.peer', { host: isolateLtr(mirror.peerHost ?? '') })}
+                {mirror.at ? <> {'·'} {t('rs.mirror.last', { date: isolateLtr(formatIsraeliDateTime(mirror.at)) })}</> : null}
+              </p>
+              {mirror.ok === false && mirror.error ? <p className="mt-1 text-xs text-adm-danger"><bdi dir="ltr">{mirror.error}</bdi></p> : null}
+              <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+                <button type="button" className={`${PRIMARY_BUTTON} w-full sm:w-auto`} onClick={() => void mirrorAction('reconcile')} disabled={mirrorBusy !== null}>
+                  <RefreshCw className={`size-4 ${mirrorBusy === 'reconcile' ? 'animate-spin motion-reduce:animate-none' : ''}`} strokeWidth={1.75} aria-hidden="true" />
+                  {mirrorBusy === 'reconcile' ? t('rs.mirror.reconciling') : t('rs.mirror.reconcile')}
+                </button>
+                {mirror.queued > 0 && <button type="button" className={`${SECONDARY_BUTTON} w-full sm:w-auto`} onClick={() => void mirrorAction('retry')} disabled={mirrorBusy !== null}>{t('rs.mirror.retry')}</button>}
+              </div>
+            </>
+          ) : (
+            <p className="mt-1.5 text-xs text-adm-muted">{t('rs.mirror.off')}</p>
+          )}
+          {mirrorNote && <Alert tone={mirrorNote.tone === 'success' ? 'success' : undefined} className="mt-3">{mirrorNote.text}</Alert>}
+        </div>
+      )}
 
       <div className="mt-4 flex flex-col gap-2 sm:flex-row">
         <button type="button" className={`${SECONDARY_BUTTON} w-full sm:w-auto`} onClick={() => void run(false)} disabled={busy !== null}>

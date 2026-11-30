@@ -96,10 +96,10 @@ describe('the Changed businesses tab', () => {
     expect(c.changes.map((x) => x.changeType)).toEqual(['branch_added', 'branch_removed', 'kosher', 'phone'])
   })
   it('is wired: API view, panel tab, he and en labels, other tabs untouched', () => {
-    expect(readFileSync('app/api/admin/raayonit/offers/route.ts', 'utf8')).toContain("searchParams.get('view') === 'changes'")
+    expect(readFileSync('app/api/admin/raayonit/offers/route.ts', 'utf8')).toContain("view === 'changes'")
     const panel = readFileSync('components/admin/inventory/RaayonitCardsPanel.tsx', 'utf8')
-    expect(panel).toContain("[...CARD_TABS, 'changed']")
-    expect(panel).toContain('<ChangedList')
+    expect(panel).toContain('WORKFLOW_TABS')
+    expect(panel).toContain('<ReviewList')
     expect(readFileSync('lib/admin/translations/he.ts', 'utf8')).toContain("'rc.tab.changed': 'עסקים שהשתנו'")
     expect(readFileSync('lib/admin/translations/en.ts', 'utf8')).toContain("'rc.tab.changed': 'Changed businesses'")
   })

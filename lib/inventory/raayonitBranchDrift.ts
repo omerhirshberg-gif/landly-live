@@ -11,10 +11,12 @@ import { identitiesOf, type ExistingCard, type LiveDirectory } from './raayonitL
 import { brandSourceKey } from './raayonitMigration'
 import { CLOSURE_PATTERN } from './raayonitClosure'
 import type { StructuredChange } from './raayonitChangeLabels'
+import { branchLockId } from './raayonitChangeHash'
 
-export interface BranchRef { address: string; phone: string }
+/** A branch as the live directory lists it; name, city and kosher are there so an added branch can be written to the card as it is. */
+export interface BranchRef { address: string; phone: string; name?: string; city?: string; kosher?: boolean }
 export interface BranchChange { address: string; field: 'phone' | 'kosher'; before: string; after: string }
-export interface BranchDriftEntry { key: string; nameHe: string; cardBranches: number; liveBranches: number; added: BranchRef[]; missing: BranchRef[]; changed: BranchChange[] }
+export interface BranchDriftEntry { key: string; /** The offer the drift was measured on. */ offerId?: string; nameHe: string; cardBranches: number; liveBranches: number; added: BranchRef[]; missing: BranchRef[]; changed: BranchChange[] }
 /** A business that still has live branches while Raayonit marks some others as not honouring vouchers. */
 export interface PartialClosure { key: string; nameHe: string; closed: string[]; liveBranches: number }
 export interface DriftReport {
@@ -28,6 +30,8 @@ export interface DriftReport {
 const norm = (s: string) => s.normalize('NFC').toLowerCase().replace(/[.‎‏'"׳״,]/g, '').replace(/[\s\-–]+/g, ' ').trim()
 const digits = (s: string) => s.replace(/\D/g, '')
 const addrKey = (b: { address?: string; name?: string }) => norm(b.address || '') || norm(b.name || '')
+/** The normalised address a branch is matched and locked by. */
+export const branchKey = addrKey
 /** Same phone when one number's digits contain the other's (formatting and a second number never count as a change); two empty phones match. */
 const samePhone = (a: string, b: string): boolean => { const x = digits(a); const y = digits(b); return x === y || (!!x && !!y && (x.includes(y) || y.includes(x))) }
 
@@ -57,14 +61,17 @@ export function branchDrift(live: LiveDirectory, existing: readonly ExistingCard
     const networkKeyed = /^\d+$/.test(card.sourceKey.slice('raayonit:'.length))
     const cardBy = new Map(card.branches.map((b) => [addrKey(b), b]))
     const liveBy = new Map(brand.branches.map((b) => [addrKey(b), b]))
-    const entry: BranchDriftEntry = { key: card.sourceKey.slice('raayonit:'.length), nameHe: card.brandName, cardBranches: card.branches.length, liveBranches: liveBy.size, added: [], missing: [], changed: [] }
+    const locks = card.branchLocks ?? {}
+    const entry: BranchDriftEntry = { key: card.sourceKey.slice('raayonit:'.length), offerId: card.id, nameHe: card.brandName, cardBranches: card.branches.length, liveBranches: liveBy.size, added: [], missing: [], changed: [] }
     for (const [k, b] of liveBy) {
       const have = cardBy.get(k)
-      if (!have) { entry.added.push({ address: b.address, phone: b.phone }); continue }
+      // A branch an admin removed by hand stays removed, even though Raayonit still lists it.
+      if (!have && locks[branchLockId(k)] === 'removed') continue
+      if (!have) { entry.added.push({ address: b.address, phone: b.phone, name: b.name, city: b.city, kosher: b.kosher === true }); continue }
       if (!samePhone(have.phone ?? '', b.phone)) entry.changed.push({ address: b.address, field: 'phone', before: have.phone ?? '', after: b.phone })
       if ((have.kosher === true) !== (b.kosher === true)) entry.changed.push({ address: b.address, field: 'kosher', before: String(have.kosher === true), after: String(b.kosher === true) })
     }
-    if (!networkKeyed) for (const [k, b] of cardBy) if (!liveBy.has(k)) entry.missing.push({ address: b.address ?? b.name ?? '', phone: b.phone ?? '' })
+    if (!networkKeyed) for (const [k, b] of cardBy) if (!liveBy.has(k) && locks[branchLockId(k)] !== 'keep') entry.missing.push({ address: b.address ?? b.name ?? '', phone: b.phone ?? '' })
     if (entry.added.length + entry.missing.length + entry.changed.length > 0) out.brands.push(entry)
   }
 
@@ -115,4 +122,14 @@ export function driftChange(e: BranchDriftEntry): { summary: string; details: st
     ...phones.map((c) => rec('phone', c.address, c.before, c.after)),
   ]
   return { summary: parts.join(', '), details: details.slice(0, 8), changes: changes.slice(0, MAX_STRUCTURED_CHANGES) }
+}
+
+/**
+ * Splits one drifted business in two: the safe part (a phone, a kosher flag, a new branch: applied to the card automatically) and the
+ * removals (branches Raayonit no longer lists: they wait for an admin). Either side is null when it is empty.
+ */
+export function splitDrift(e: BranchDriftEntry): { safe: BranchDriftEntry | null; removal: BranchDriftEntry | null } {
+  const safe = { ...e, missing: [] }
+  const removal = { ...e, added: [], changed: [] }
+  return { safe: safe.added.length + safe.changed.length > 0 ? safe : null, removal: removal.missing.length > 0 ? removal : null }
 }
