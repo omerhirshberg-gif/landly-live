@@ -15,7 +15,7 @@ export const USAGE_PEER_NONCE_HEADER = 'x-usage-peer-nonce'
 export const USAGE_PEER_SIG_HEADER = 'x-usage-peer-sig'
 /** A usage read is a one-shot GET, so its clock window is tighter than the mirror's. */
 export const USAGE_PEER_MAX_SKEW_MS = Math.min(60_000, MAX_SKEW_MS)
-/** Replay protection reuses the mirror's nonce collection (its TTL policy already exists); usage nonces carry this id prefix. */
+/** Replay protection reuses the mirror's nonce collection (TTL on expiresAt, declared in firebase.indexes.json); usage nonces carry this id prefix. */
 export const USAGE_NONCE_PREFIX = 'usage-'
 
 export const usagePeerMessage = (from: MirrorOrigin, month: string): string => `usage-peer:v1:GET:${from}:${month}`

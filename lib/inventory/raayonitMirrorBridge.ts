@@ -12,6 +12,7 @@ import {
   type MirrorConfig, type MirrorEnvelope, type MirrorMode, type MirrorOp, type MirrorOrigin,
 } from './raayonitMirrorProtocol'
 import { BUSINESS_CHANGES_COLLECTION } from './ledger/types'
+import { resolveChangeCard } from './raayonitCardLookup'
 import type { SyncReport } from './raayonitDailySync'
 
 type Data = Record<string, unknown>
@@ -67,24 +68,58 @@ export async function sendMirror(db: Firestore, ops: MirrorOp[], mode: MirrorMod
   return { ok: false, queued: 1, error }
 }
 
-/** Retries what could not be delivered (called by the cron and the "Sync now" button). */
+/**
+ * `nextAt` of an entry that gave up (MAX_ATTEMPTS reached, or ops that cannot be read): it never matches `nextAt <= now` again, so dead entries can never
+ * fill the drain's page and starve the live ones. Kept for the record (the admin's queued count ignores them); no new index is needed.
+ */
+export const DEAD_NEXT_AT = Number.MAX_SAFE_INTEGER
+const DRAIN_PAGE = 25
+const DRAIN_PAGES = 4
+
+/** The stored ops of an outbox entry, or null when they cannot be read (never throws). */
+function parseOps(raw: unknown): MirrorOp[] | null {
+  try {
+    const ops = JSON.parse(String(raw)) as unknown
+    return Array.isArray(ops) && ops.every((op) => op && typeof op === 'object' && typeof (op as { type?: unknown }).type === 'string') ? (ops as MirrorOp[]) : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Retries what could not be delivered (called by the cron and the "Sync now" button). Each entry is handled on its own: one that throws or cannot be
+ * parsed never stops the others. A dead entry left by an older version (dead, but with a past nextAt) is moved out of the way and the page is read again.
+ */
 export async function drainOutbox(db: Firestore, deps: BridgeDeps = {}): Promise<{ sent: number; failed: number }> {
   const cfg = deps.config === undefined ? mirrorConfig() : deps.config
   if (!cfg) return { sent: 0, failed: 0 }
   const now = (deps.now ?? Date.now)()
-  const due = await db.collection(OUTBOX).where('nextAt', '<=', now).limit(25).get()
   let sent = 0
   let failed = 0
-  for (const doc of due.docs) {
-    const d = doc.data()
-    if (d.dead === true) continue
-    const res = await deliver(cfg, envelope(JSON.parse(String(d.ops)) as MirrorOp[], (d.mode as MirrorMode) ?? 'live', now), deps.fetcher)
-    if (res.ok) { await doc.ref.delete(); sent++; continue }
-    failed++
-    const attempts = Number(d.attempts ?? 0) + 1
-    await doc.ref.update({ attempts, lastError: res.error ?? 'failed', nextAt: now + Math.min(2 ** attempts * 60_000, 3_600_000), dead: attempts >= MAX_ATTEMPTS })
+  for (let page = 0; page < DRAIN_PAGES; page++) {
+    const due = await db.collection(OUTBOX).where('nextAt', '<=', now).limit(DRAIN_PAGE).get()
+    let healed = 0
+    for (const doc of due.docs) {
+      try {
+        const d = doc.data()
+        if (d.dead === true) { await doc.ref.update({ nextAt: DEAD_NEXT_AT }); healed++; continue }
+        const attempts = Number(d.attempts ?? 0) + 1
+        const ops = parseOps(d.ops)
+        if (!ops) { await doc.ref.update({ attempts, lastError: 'unreadable ops', nextAt: DEAD_NEXT_AT, dead: true }); failed++; continue }
+        const res = await deliver(cfg, envelope(ops, d.mode === 'reconcile' ? 'reconcile' : 'live', now), deps.fetcher)
+        if (res.ok) { await doc.ref.delete(); sent++; continue }
+        failed++
+        const dead = attempts >= MAX_ATTEMPTS
+        await doc.ref.update({ attempts, lastError: res.error ?? 'failed', nextAt: dead ? DEAD_NEXT_AT : now + Math.min(2 ** attempts * 60_000, 3_600_000), dead })
+      } catch (error) {
+        failed++
+        console.error('[raayonit-mirror] outbox entry failed', (error as Error)?.message ?? error)
+      }
+    }
+    // Only dead entries moved out of the way can have hidden due ones behind them; anything else retried now waits for its nextAt.
+    if (healed === 0 || due.docs.length < DRAIN_PAGE) break
   }
-  if (sent + failed > 0) await recordStatus(db, { ok: failed === 0, error: failed ? 'retry pending' : undefined }, {}, now)
+  if (sent + failed > 0) await recordStatus(db, { ok: failed === 0, error: failed ? 'retry pending' : undefined }, {}, now).catch(() => undefined)
   return { sent, failed }
 }
 
@@ -230,18 +265,38 @@ export async function reconcileWithPeer(db: Firestore, deps: BridgeDeps = {}): P
   return { ok: summary.errors.length === 0, error: summary.errors[0], summary }
 }
 
-/** The offer ids a set of businessChanges rows points at (a new business: the card its brand key became). */
+/**
+ * The cards of THIS project a set of businessChanges rows is about (a new business: the card its brand key became). Resolved like an approval
+ * (raayonitCardLookup.ts): an offerId / reuseOfferId only when that Raayonit card exists here, else the canonical sourceKey, else a unique brand name.
+ * An id recorded on the other environment therefore never hides the local card, and no id of a missing card is ever returned.
+ */
 export async function cardIdsForChanges(db: Firestore, changeIds: readonly string[]): Promise<string[]> {
   const out = new Set<string>()
-  for (const id of changeIds) {
+  for (const id of new Set(changeIds)) {
     const d = (await db.collection(BUSINESS_CHANGES_COLLECTION).doc(id).get()).data()
     if (!d || d.supplierId !== 'raayonit') continue
-    const p = (d.payload ?? {}) as Data
-    const direct = [p.offerId, p.reuseOfferId].filter((x): x is string => typeof x === 'string')
-    if (direct.length) { direct.forEach((x) => out.add(x)); continue }
-    if (d.kind === 'added') for (const s of (await db.collection('offers').where('sourceKey', '==', `raayonit:${d.key}`).get()).docs) out.add(s.id)
+    const card = await resolveChangeCard(db, d as Data)
+    if (card) out.add(card.id)
   }
   return [...out]
+}
+
+/**
+ * After an admin decided businessChanges rows: the rows and their cards (`content`, or the whole card for an approval: `upsert`) go to the peer.
+ * Never throws, so a decision already saved is never reported as failed: whatever goes wrong is `{ ok: false, error }`. Nothing decided: undefined.
+ */
+export async function mirrorDecided(db: Firestore, ids: readonly string[], kind: 'content' | 'upsert', deps: BridgeDeps = {}): Promise<MirrorResult | undefined> {
+  if (ids.length === 0) return undefined
+  try {
+    const changes = await mirrorChanges(db, ids, deps)
+    const cards = await mirrorCards(db, await cardIdsForChanges(db, ids), kind, deps)
+    if (!changes.ok) return changes
+    if (!cards.ok) return cards
+    return changes.skipped && cards.skipped ? { ok: true, skipped: true } : { ok: true }
+  } catch (error) {
+    console.error('[raayonit-mirror] decision mirror failed', (error as Error)?.message ?? error)
+    return { ok: false, error: 'The other environment was not updated.' }
+  }
 }
 
 /** The `mirror` field of an admin response: present only when something was actually sent (or queued), so an unconfigured bridge changes nothing. */

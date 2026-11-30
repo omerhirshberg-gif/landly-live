@@ -38,9 +38,9 @@ describe('nonce replay and the hop header on the receiving route', () => {
   const route = readFileSync('app/api/admin/raayonit/mirror/route.ts', 'utf8')
   it('refuses a call without the hop header, and a replayed nonce', () => {
     expect(route).toContain("request.headers.get(MIRROR_HOP_HEADER) !== '1'")
-    expect(route).toContain("'raayonit_mirror_nonces'")
-    expect(route).toMatch(/\.create\(\{ at: Timestamp\.now\(\)/)
-    expect(route).toContain("return no(409, 'Replayed request.')")
+    expect(route).toContain('await claimNonce(db,')
+    expect(readFileSync('lib/inventory/mirrorNonce.server.ts', 'utf8')).toContain("NONCE_COLLECTION = 'raayonit_mirror_nonces'")
+    expect(route).toContain("if (claim === 'replay') return no(409, 'Replayed request.')")
   })
   it('only accepts a call from the OTHER environment', () => {
     expect(route).toContain('env.from === ownOrigin()')

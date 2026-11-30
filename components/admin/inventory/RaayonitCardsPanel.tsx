@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { formatIsraeliDateTime } from '@/lib/admin/formatDate'
 import { DIRECTORY_FILTERS, WORKFLOW_TABS, workflowOf, type CardTab, type DirectoryFilter, type WorkflowTab } from '@/lib/inventory/raayonitCardTabs'
-import { filterOfState, isDecisionState, REVIEW_FILTERS, rowErrorKey, type ChangedRow, type ReviewFilter } from '@/lib/inventory/raayonitChangedList'
+import { filterOfState, isDecisionState, linkedFailures, REVIEW_FILTERS, rowErrorKey, type ChangedRow, type ReviewFilter } from '@/lib/inventory/raayonitChangedList'
 import type { RowError } from '@/components/admin/inventory/ChangedCard'
 import { Check, CheckCheck, Info } from 'lucide-react'
 import { adminCategoryOf, groupByRaayonitCategory, keepCategory } from '@/lib/inventory/raayonitCardGroups'
@@ -34,7 +34,7 @@ interface Card {
 // (not on the site yet) and the Directory (live, archived, hidden), with the one-line daily sync summary above. Every action says what it does: publish business on site, remove from site
 // (archive), restore to site, delete business permanently (archived cards with no orders or vouchers only).
 export default function RaayonitCardsPanel({ onChanged }: { onChanged: () => void }) {
-  const { t, dir, locale } = useAdminT()
+  const { t, tn, dir, locale } = useAdminT()
   const fileRef = useRef<HTMLInputElement>(null)
   const [cards, setCards] = useState<Card[] | null>(null)
   const [busy, setBusy] = useState<'sheet' | 'publish' | null>(null)
@@ -190,7 +190,17 @@ export default function RaayonitCardsPanel({ onChanged }: { onChanged: () => voi
       status = res.status
       const data = await res.json().catch(() => ({}))
       if (!res.ok) throw new Error(data.error)
-      setMessage(done(t(data.applied === 'card_missing' ? 'rc.rv.cardMissing' : 'rc.rv.decided', { n: data.changed ?? 1 }), data))
+      const result = done(data.applied === 'card_missing' ? t('rc.rv.cardMissing') : tn('rc.rv.decided', typeof data.changed === 'number' ? data.changed : 1), data)
+      // Linked changes that could not be decided: a warning here, and the reason inline on each of their own rows (with a retry for that row alone).
+      const failed = linkedFailures(data.failed)
+      setMessage(failed.length ? { tone: 'warning', text: `${result.text} ${tn('rc.rv.linkedFailed', failed.length)}` } : result)
+      if (failed.length) {
+        const known = new Map((changes ?? []).map((c) => [c.id, c]))
+        setRowErrors((all) => ({
+          ...all,
+          ...Object.fromEntries(failed.map((f) => [f.id, { text: t(rowErrorKey(f.status, f.error)), retry: () => { const r = known.get(f.id); if (r) void decide(r, action, []) } }])),
+        }))
+      }
       await load()
       onChanged()
     } catch (err) {
