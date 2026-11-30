@@ -2,6 +2,7 @@
 // translation: known cities and mall/street words come from a dictionary, the brand part of a branch name from the brand
 // glossary, and anything left is spelled out phonetically. Pure; shared by the sync and the tests.
 import { officialBrandName, type BrandLang } from './raayonitBrandNames'
+import { cleanLatin, hebrewQuotes, streetPair } from './raayonitAddressFormat'
 
 type Pair = readonly [string, string] // [English, Russian]; French and Spanish use the English spelling
 
@@ -38,7 +39,7 @@ const CITIES: Record<string, Pair> = {
 }
 
 const PHRASES: Record<string, Pair> = {
-  'יהודה הלוי': ['Yehuda HaLevi', 'Иегуда ха-Леви'], 'בן גוריון': ['Ben Gurion', 'Бен-Гурион'], 'המושבה הגרמנית': ['German Colony', 'Немецкая колония'],
+  'יהודה הלוי': ['Yehuda HaLevi', 'Иегуда ха-Леви'], 'בן גוריון': ['Ben-Gurion', 'Бен-Гурион'], 'המושבה הגרמנית': ['German Colony', 'Немецкая колония'],
   'גרנד קניון': ['Grand Canyon Mall', 'Гранд Каньон'], 'קניון עזריאלי': ['Azrieli Mall', 'ТЦ Азриэли'], 'לב המפרץ': ['Lev HaMifratz', 'Лев ха-Мифрац'],
   'מרכז מסחרי': ['Shopping Center', 'Торговый центр'], 'הרצל': ['Herzl', 'Герцль'], 'בית המילניום': ['Beit HaMillennium', 'Бейт ха-Миллениум'],
 }
@@ -66,7 +67,7 @@ const EXTRA: Record<string, string> = {
   'מלח': 'Melach', 'המלח': 'HaMelach', 'ים': 'Yam', 'טאוור': 'Tower', 'טאואר': 'Tower', 'טאון': 'Town', 'שופ': 'Shop', 'טיים': 'Time', 'מרקט': 'Market', 'קורל': 'Coral', 'פאשן': 'Fashion', 'רד': 'Red', 'סי': 'Sea',
   'ריזורט': 'Resort', 'רויאל': 'Royal', 'פאלאס': 'Palace', 'פרמייר': 'Premier', 'אולטרה': 'Ultra', 'סטאר': 'Star', 'גו': 'Go', 'נאו': 'Now', 'פיאנו': 'Piano', 'מונד': 'Mond', 'לה': 'La', 'בורסה': 'Bourse',
   'בן': 'Ben', 'דיזינגוף': 'Dizengoff', 'דיזנגוף': 'Dizengoff', 'רוטשילד': 'Rothschild', 'ארלוזרוב': 'Arlozorov', 'אבן': 'Ibn', 'גבירול': 'Gvirol', 'שינקין': 'Shenkin', 'אלנבי': 'Allenby', 'סוקולוב': 'Sokolov',
-  'ז\'בוטינסקי': 'Jabotinsky', 'זבוטינסקי': 'Jabotinsky', 'ויצמן': 'Weizmann', 'הרצל': 'Herzl', 'בן־גוריון': 'Ben Gurion', 'העצמאות': 'HaAtzmaut', 'ההסתדרות': 'HaHistadrut', 'הנמל': 'HaNamal', 'הירקון': 'HaYarkon',
+  'ז\'בוטינסקי': 'Jabotinsky', 'זבוטינסקי': 'Jabotinsky', 'ויצמן': 'Weizmann', 'הרצל': 'Herzl', 'בן־גוריון': 'Ben-Gurion', 'העצמאות': 'HaAtzmaut', 'ההסתדרות': 'HaHistadrut', 'הנמל': 'HaNamal', 'הירקון': 'HaYarkon',
   'הנביאים': 'HaNeviim', 'בלפור': 'Balfour', 'סירקין': 'Sirkin', 'קרליבך': 'Carlebach', 'לבונטין': 'Levontin', 'פלורנטין': 'Florentin', 'נורדאו': 'Nordau', 'רבין': 'Rabin', 'בגין': 'Begin', 'מנחם': 'Menachem',
   'חיים': 'Chaim', 'משה': 'Moshe', 'דוד': 'David', 'יצחק': 'Yitzhak', 'יוסף': 'Yosef', 'אליהו': 'Eliyahu', 'שמעון': 'Shimon', 'ישראל': 'Israel', 'שאול': 'Shaul', 'המלך': 'HaMelech', 'רחל': 'Rachel', 'לוי': 'Levi',
   'כהן': 'Cohen', 'הלל': 'Hillel', 'עמק': 'Emek', 'הרכס': 'HaRekes', 'הכרמל': 'HaCarmel', 'כרמל': 'Carmel', 'העמק': 'HaEmek', 'הגלבוע': 'HaGilboa', 'גלבוע': 'Gilboa', 'הים': 'HaYam', 'האורגים': 'HaOrgim',
@@ -117,7 +118,7 @@ const norm = (s: string) => s.replace(/\s+/g, ' ').trim()
 
 /** A place's text (city, street, mall, branch label) in a language, longest dictionary phrase first. */
 export function localizePlace(text: string, lang: BrandLang, brandHe?: string): string {
-  let rest = norm(text)
+  let rest = norm(hebrewQuotes(text))
   if (!rest) return ''
   const pick = (pair: Pair) => (lang === 'ru' ? pair[1] : pair[0])
   const out: string[] = []
@@ -141,12 +142,12 @@ export function localizePlace(text: string, lang: BrandLang, brandHe?: string): 
       // A phrase of n words with their single spaces.
       const span = tokens.slice(i, i + n * 2 - 1).join('')
       if (n * 2 - 1 > tokens.length - i) continue
-      const hit = CITIES[span] ?? PHRASES[span] ?? (n === 1 ? WORDS[span] ?? (EXTRA[span] ? ([EXTRA[span]!, latinToCyrillic(EXTRA[span]!)] as Pair) : undefined) : undefined)
+      const hit = CITIES[span] ?? PHRASES[span] ?? streetPair(span) ?? (n === 1 ? WORDS[span] ?? (EXTRA[span] ? ([EXTRA[span]!, latinToCyrillic(EXTRA[span]!)] as Pair) : undefined) : undefined)
       if (hit) { out.push(pick(hit)); i += n * 2 - 2; matched = true }
     }
     if (!matched) out.push(transliterate(t, lang === 'ru' ? 'ru' : 'en'))
   }
-  return norm(out.join('').replace(/\s+,/g, ',').replace(/Mall\s+Mall/g, 'Mall'))
+  return cleanLatin(norm(out.join('').replace(/\s+,/g, ',').replace(/Mall\s+Mall/g, 'Mall')))
 }
 
 export const ruPlaceCities = CITIES

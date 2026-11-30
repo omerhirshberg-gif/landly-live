@@ -1,6 +1,6 @@
 import 'server-only'
 import { activeTranslator } from './cloudTranslate'
-import { buildOfferTranslations, parseTranslationOverrides, type OfferTextSource } from './offerTranslations'
+import { buildOfferTranslations, parseTranslationOverrides, type OfferTextSource, type Translator } from './offerTranslations'
 import { parseOfferTranslations } from '@/lib/offers/offerText'
 
 /**
@@ -9,10 +9,10 @@ import { parseOfferTranslations } from '@/lib/offers/offerText'
  * A malformed request is the only failure; translation trouble comes back as
  * a warning for the admin, and the offer saves regardless.
  */
-export async function translationsForSave(source: OfferTextSource, existingRaw: unknown, rawOverrides: unknown) {
+export async function translationsForSave(source: OfferTextSource, existingRaw: unknown, rawOverrides: unknown, wrap?: (translator: Translator) => Translator) {
   const overrides = parseTranslationOverrides(rawOverrides)
   if (!overrides.ok) return overrides
-  const result = await buildOfferTranslations(source, parseOfferTranslations(existingRaw), overrides.overrides, activeTranslator())
+  const result = await buildOfferTranslations(source, parseOfferTranslations(existingRaw), overrides.overrides, ((t) => (t && wrap ? wrap(t) : t))(activeTranslator()))
   if (result.warning) console.warn(`Offer translation: ${result.warning}`)
   return { ok: true as const, translations: result.translations, warning: result.warning }
 }

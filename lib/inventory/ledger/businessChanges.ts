@@ -2,6 +2,7 @@ import 'server-only'
 import { Timestamp, type Firestore } from 'firebase-admin/firestore'
 import { BUSINESS_CHANGES_COLLECTION, type SupplierId } from './types'
 import type { LiveDirectory, LiveEntry } from '../raayonitLiveDiff'
+import type { StructuredChange } from '../raayonitChangeLabels'
 
 // The daily 04:00 Raayonit sync records what changed in the directory into businessChanges/{day_kind_key} and publishes NOTHING.
 // An admin approves each change (and only while isRaayonitDisplayEnabled()); approval is what touches the storefront.
@@ -48,6 +49,9 @@ export function methodFingerprint(entry: LiveEntry, live: Pick<LiveDirectory, 'r
 export function snapshotOf(entries: readonly LiveEntry[], fingerprint: (e: LiveEntry) => string): MethodSnapshot {
   return Object.fromEntries(entries.map((e) => [e.key, { nameHe: e.nameHe, method: fingerprint(e) }]))
 }
+
+/** A redemption-method change as the structured record the email and the admin tab share. */
+export const methodStructured = (m: { key: string; nameHe: string; before: string; after: string }): StructuredChange => ({ businessId: m.key, businessName: m.nameHe, changeType: 'redemption_method', branch: '', before: m.before, after: m.after })
 
 /** Pure: businesses whose fingerprint changed since the last snapshot (only those present in both). */
 export function methodChanges(prev: MethodSnapshot | null, next: MethodSnapshot): { key: string; nameHe: string; before: string; after: string }[] {

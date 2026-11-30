@@ -195,7 +195,7 @@ export default function VoucherPage() {
                   {/* A multi-chain pass is redeemed the same way at every chain: its one guide replaces the generic steps. */}
                   {hasGuide ? <><div className="mb-3"><RedemptionBadge method={voucher.redemptionMethod} /></div><RedemptionGuide offer={voucher} /></> : <HowToRedeem method={voucher.redemptionMethod} instructions={instructions.text} instructionsLang={instructions.lang} variant="inline" codeOnly={codeOnly} />}
                   {voucher.status === 'active' && !expired && <BusinessPageNotice offerId={voucher.offerId} voucherId={voucher.id} multiChain={multiChain} className="mt-5" />}
-                  {voucher.redemptionTerms && (
+                  {content.text('redemptionTerms').text && (
                     <div className="mt-5 border-t border-slate-100 pt-5">
                       <VoucherTerms voucher={voucher} terms={content.text('redemptionTerms')} hideExpiry />
                     </div>

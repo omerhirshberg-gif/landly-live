@@ -8,6 +8,7 @@ import { useRaayonitDisplay } from '@shared/flags/raayonitDisplayStore'
 import { isolateLtr } from '@shared/home/superShowcase'
 import { useLocalizedContent } from '@shared/i18n/useLocalizedContent'
 import { isolateNumbersNoBreak } from '@shared/inventory/raayonitRedemption'
+import { chainLayout } from '@shared/offers/chainLayout'
 import { isFlagship } from '@shared/offers/discoverTab'
 import { raayonitCategoryName, raayonitCategoryOf } from '@shared/offers/raayonitCategories'
 import { locationNoticeKind } from '@shared/offers/locationVisibility'
@@ -82,9 +83,10 @@ export default function ChainOfferView({ offer }: { offer: OfferDocument }) {
   const wide = width >= 600
   const column = width >= 720 ? { maxWidth: wide && width >= 900 ? 920 : 720, width: '100%' as const, alignSelf: 'center' as const } : null
 
-  // "How to redeem" and "Redemption terms" as one editorial card. Without a store list it spans the page; wide screens split it into two columns
+  // "How to redeem" and "Redemption terms" as one full-width editorial card; wide screens split it into two columns
   // (steps first, terms second, mirrored by the row direction in Hebrew), with a hairline between them.
-  const split = wide && !hasList && !!terms.text
+  const layout = chainLayout({ hasList, hasAbout: !!descriptionText, hasTerms: !!terms.text })
+  const split = wide && layout.redeem === 'split'
   const stepsBlock = (
     <View style={[styles.redeemCol, split && styles.flex1]}>
       <AppText accessibilityRole="header" style={styles.h2}>{t('offer_how_title')}</AppText>
@@ -111,7 +113,7 @@ export default function ChainOfferView({ offer }: { offer: OfferDocument }) {
     </View>
   ) : null
   const redeem = (
-    <View style={[styles.card, styles.redeemCard, split && styles.redeemSplit, hasList && wide && styles.pairCell]}>
+    <View style={[styles.card, styles.redeemCard, split && styles.redeemSplit]}>
       {stepsBlock}
       {termsBlock && <View style={split ? styles.vRule : styles.hRule} />}
       {termsBlock}
@@ -119,7 +121,7 @@ export default function ChainOfferView({ offer }: { offer: OfferDocument }) {
   )
 
   const listCard = hasList ? (
-    <View style={[styles.card, wide && styles.pairCell]}>
+    <View style={[styles.card, wide && layout.info === 'pair' && styles.pairCell]}>
       <AppText accessibilityRole="header" style={styles.h2}>{t(noticeKind === 'chains' ? 'perk_chains_title' : 'perk_stores_title')}</AppText>
       {offer.perkScope === 'multi_chain' && chainBrands.length > 0 ? (
         <View style={{ gap: 14 }}><BrandStrip entries={chainBrands} /><RedemptionGuide offer={offer} /></View>
@@ -128,6 +130,13 @@ export default function ChainOfferView({ offer }: { offer: OfferDocument }) {
       ) : (
         <ParticipatingChains offer={offer} />
       )}
+    </View>
+  ) : null
+
+  const aboutCard = descriptionText ? (
+    <View style={[styles.card, wide && layout.info === 'pair' && styles.pairCell]}>
+      <AppText accessibilityRole="header" style={styles.h2}>{t('offer_about_title')}</AppText>
+      <ContentText contentLang={description.lang} style={styles.body}>{descriptionText}</ContentText>
     </View>
   ) : null
 
@@ -156,16 +165,10 @@ export default function ChainOfferView({ offer }: { offer: OfferDocument }) {
 
           <RaayonitChainNotes offer={offer} />
 
-          {hasList && wide ? <View style={styles.pair}>{listCard}{redeem}</View> : hasList ? listCard : null}
+          {/* One order on every chain page: the store list beside "About the business" (either alone spans the column), then the full-width redeem card. */}
+          {layout.info === 'pair' && wide ? <View style={styles.pair}>{listCard}{aboutCard}</View> : <>{listCard}{aboutCard}</>}
 
-          {!!descriptionText && (
-            <View style={styles.card}>
-              <AppText accessibilityRole="header" style={styles.h2}>{t('offer_about_title')}</AppText>
-              <ContentText contentLang={description.lang} style={styles.body}>{descriptionText}</ContentText>
-            </View>
-          )}
-
-          {!(hasList && wide) && redeem}
+          {redeem}
 
           <Pressable accessibilityRole="link" onPress={openHub} style={({ pressed }) => [styles.seeAll, pressed && styles.pressed]}>
             <AppText style={styles.seeAllText}>{seeAll}</AppText>
@@ -199,8 +202,8 @@ const styles = StyleSheet.create({
   card: { gap: 12, padding: 16, borderRadius: 24, borderCurve: 'continuous', borderWidth: 1, borderColor: '#E2E8F0', backgroundColor: '#FFFFFF' },
   h2: { fontSize: 18, lineHeight: 24, fontWeight: '800', letterSpacing: -0.3, color: colors.heading },
   body: { fontSize: 15, lineHeight: 22, color: colors.textStrong },
-  // The redeem card: one editorial surface. Alone it spans the column and, from 600pt, splits steps | terms with a hairline (row direction mirrors in Hebrew);
-  // beside a store list on wide screens the two cards share a row and stretch to the same height.
+  // The redeem card: one editorial surface spanning the column and, from 600pt with terms, splitting steps | terms with a hairline (row direction mirrors in Hebrew);
+  // the store list and "About the business" share a row on wide screens and stretch to the same height.
   redeemCard: { gap: 16 },
   redeemSplit: { flexDirection: 'row', alignItems: 'stretch', gap: 24 },
   redeemCol: { gap: 12 },

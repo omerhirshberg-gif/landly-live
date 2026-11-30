@@ -161,6 +161,7 @@ Only the business's own website (`official_website`, or the website its Google B
 | יו | `l-u-hotels` | https://assets.fattal.co.il/24_f75f04f310.jpg | official_website |
 | קאסה דל פפה | `l-8981` | https://casadelpepetlv.maxshop.co.il/uploads/4964e6c957198dee8/17502424110464.png | google_business_listing_website |
 | מלון סטאי תל אביב | `l-10319` | https://thesetaihotels.com/wp-content/uploads/2022/11/Logo-group-en3.svg | official_website |
+| אווזי תל אביב | `l-2829` | https://raayonit.blob.core.windows.net/website/VouchersImg/2013-2-17-15-16-45-201.jpg | raayonit_directory |
 | מלון סטאי כנרת | `l-5062` | https://thesetaihotels.com/wp-content/uploads/2022/11/Logo-group-en3.svg | official_website |
 | VERT | `l-vert` | user_provided:vert.webp | user_provided |
 | capri | `l-10338` | user_provided:capri.jpg (logo supplied by the owner of the site) | user_provided |

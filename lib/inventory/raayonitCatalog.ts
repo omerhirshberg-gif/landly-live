@@ -1,3 +1,4 @@
+import { cleanBrandTerms } from './raayonitTermsCleanup'
 // Raayonit's "תו על" (VoucherNum=253) catalogue: which brands honour it, at which branches, how, and with what
 // fine print. Pure (no I/O, no Firebase), so the server sync, the Excel importer and the tests share it.
 // Sources: the public pages (parseNetworkIndex / parseNetworkPage) and a supplier sheet (parseBrandsSheet).
@@ -12,7 +13,8 @@ export type CatalogMethod = 'in_store' | 'online' | 'phone_booking'
 
 /** How a hotel or B&B takes bookings: through Raayonit's reservation line (its detail pane has the "הערות" box), or directly with the venue. */
 export type BookingChannel = 'raayonit' | 'direct'
-export interface RaayonitBranch { name: string; address: string; phone: string; kosher?: boolean; city?: string; bookingChannel?: BookingChannel }
+/** `note` is the venue's own paragraph for this branch row, exactly as Raayonit prints it ('' = the pane has none; undefined = the pane was not read). */
+export interface RaayonitBranch { name: string; address: string; phone: string; kosher?: boolean; city?: string; bookingChannel?: BookingChannel; note?: string }
 
 export interface RaayonitBrand {
   /** Stable id: Raayonit's NetworkNum, or a slug of the name for a sheet row. */
@@ -72,7 +74,7 @@ const CATEGORY_TABLE: ReadonlyArray<readonly [string, readonly string[]]> = [
     'PATRICK\'S', 'PIATTO', 'Reef Cafe',
     'SAI SUSHI BAR', 'SCUBAR', 'SHTROUDL',
     'SINTA', 'THE VIEW', 'Torta Loca', 'TORTUGA',
-    'ZETZ', 'אווז הזהב', 'אווזי', 'אווזי חיפה', 'איטלקיה בפשפשים',
+    'ZETZ', 'אווז הזהב', 'אווזי', 'אווזי חיפה', 'אווזי תל אביב', 'איטלקיה בפשפשים',
     'איטלקיה בתחנה', 'אצה - סושי בר', 'באשר פרומז\'רי', 'ביאנקיני ים המלח',
     'ביר גרדן כפר סבא', 'גרג', 'דה קרינה - בוטיק שוקולד', 
     'האגדה', 'הבוטקה', 'הטבעונית - J17',
@@ -179,7 +181,8 @@ export function parseNetworkPage(html: string, key: string, indexLogo = ''): Raa
   const nameHe = nameMatch ? text(nameMatch[1]!) : ''
   if (!nameHe) return null
   const info = html.match(/<td style="width:1px;">\s*<div>\s*<img[^>]*src="([^"]+)"[\s\S]*?<td[^>]*>\s*<div>([\s\S]*?)<\/div>\s*(?:<a href="([^"]*)"[^>]*class="network_link")?/)
-  const restrictions = (info ? info[2]!.split(/<br\s*\/?>/i) : []).map((line) => text(line).replace(/^[-–•]\s*/, '')).filter(Boolean)
+  // A network page that only repeats the category blurb has no terms of its own.
+  const restrictions = cleanBrandTerms((info ? info[2]!.split(/<br\s*\/?>/i) : []).map((line) => text(line).replace(/^[-–•]\s*/, '')).filter(Boolean))
   const branches: RaayonitBranch[] = []
   for (const row of html.split('rtype="summary"').slice(1)) {
     const name = row.match(/<b>([\s\S]*?)<\/b>/)

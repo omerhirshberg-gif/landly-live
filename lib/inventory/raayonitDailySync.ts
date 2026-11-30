@@ -11,7 +11,8 @@ import { applyPrintReconcile, planPrintReconcile, readReconCards } from './raayo
 import { sendSyncAlert, type AlertOutcome } from './raayonitSyncAlert'
 import { brandSourceKey } from './raayonitMigration'
 import { branchDrift, driftChange, type DriftReport } from './raayonitBranchDrift'
-import { methodChanges, methodFingerprint, recordBusinessChanges, snapshotOf, SNAPSHOT_DOC, type ChangeSource, type MethodSnapshot, type RecordedChange } from './ledger/businessChanges'
+import { parseStructuredChanges, type StructuredChange } from './raayonitChangeLabels'
+import { methodChanges, methodFingerprint, methodStructured, recordBusinessChanges, snapshotOf, SNAPSHOT_DOC, type ChangeSource, type MethodSnapshot, type RecordedChange } from './ledger/businessChanges'
 
 // The daily Raayonit "תו על" sync, shared by the cron route, the admin button and the CLI. It reads the one live directory page,
 // diffs it against the cards we hold, and writes ONLY the difference:
@@ -54,11 +55,11 @@ export interface SyncReport {
   startedAt: string
   finishedAt: string
   counts: { rows: number; liveBrands: number; existing: number; added: number; addedKnown: number; pendingReview: number; reactivated: number; archived: number; unchanged: number; changesRecorded?: number; updated?: number }
-  added: { key: string; nameHe: string; nameEn: string; kind: AddedKind; category: string }[]
-  reactivated: { key: string; nameHe: string; kind: AddedKind }[]
+  added: { key: string; nameHe: string; nameEn: string; kind: AddedKind; category: string; branchCount?: number }[]
+  reactivated: { key: string; nameHe: string; kind: AddedKind; category?: string; branchCount?: number }[]
   archived: { id: string; nameHe: string }[]
   /** Businesses whose branches, phones or kosher flags changed since the card was built (new this run only), for the email and the admin tab. */
-  updated?: { key: string; nameHe: string; summary: string; details: string[] }[]
+  updated?: { key: string; nameHe: string; summary: string; details: string[]; /** The same changes as language-neutral records, for the Hebrew before/after table. */ changes?: StructuredChange[] }[]
   /** What the print page changed: cards re-categorised, cards hidden because the print page no longer lists them, print rows no card matches. */
   print?: { rows: number; sections: number; updated: number; hidden: number; unlisted: number; hiddenNames: string[]; recategorised: { nameHe: string; from?: string; to: string }[] }
   alert?: AlertOutcome
@@ -292,9 +293,9 @@ export async function runDailySync(db: Firestore, options: DailySyncOptions = {}
       const kind = classifyAdded({ nameHe: final.nameHe, nameEn: final.nameEn, hasLogo: bundledLogos.get(final.key) === true, hasGlossaryName: officialBrandName(final.nameHe, 'en') !== null })
       kinds.set(final.key, kind)
       built.push(final as SnapshotBrand)
-      const row = { key: final.key, nameHe: final.nameHe, kind }
+      const row = { key: final.key, nameHe: final.nameHe, kind, category: final.category, branchCount: final.branches.length }
       if (card) { report.reactivated.push(row); reuse.set(final.key, card.id) }
-      else report.added.push({ ...row, nameEn: final.nameEn, category: final.category })
+      else report.added.push({ ...row, nameEn: final.nameEn })
     }
     report.counts.added = report.added.length
     report.counts.addedKnown = report.added.filter((a) => a.kind === 'known').length
@@ -322,15 +323,19 @@ export async function runDailySync(db: Firestore, options: DailySyncOptions = {}
         return entry ? [{ kind: 'added' as const, key: b.key, nameHe: b.nameHe, nameEn: b.nameEn, after: kinds.get(b.key) ?? 'unknown', payload: { brand: JSON.parse(JSON.stringify(b)), reuseOfferId: reuse.get(b.key) ?? null, known: kinds.get(b.key) === 'known' } }] : []
       }),
       ...diff.removed.map((c) => ({ kind: 'removed' as const, key: c.sourceKey, nameHe: c.brandName, nameEn: c.nameEn ?? '', payload: { offerId: c.id, sourceKey: c.sourceKey } })),
-      ...(drift?.brands ?? []).map((e) => { const c = driftChange(e); return { kind: 'updated' as const, key: `raayonit:${e.key}`, nameHe: e.nameHe, after: c.summary, payload: { details: c.details } } }),
-      ...methodChanges(previous ?? null, nextSnapshot).map((m) => ({ kind: 'method_changed' as const, key: m.key, nameHe: m.nameHe, before: m.before, after: m.after })),
+      ...(drift?.brands ?? []).map((e) => { const c = driftChange(e); return { kind: 'updated' as const, key: `raayonit:${e.key}`, nameHe: e.nameHe, after: c.summary, payload: { details: c.details, changes: c.changes } } }),
+      ...methodChanges(previous ?? null, nextSnapshot).map((m) => ({ kind: 'method_changed' as const, key: m.key, nameHe: m.nameHe, before: m.before, after: m.after, payload: { changes: [methodStructured(m)] } })),
     ]
     const result = await recordBusinessChanges(db, date, recorded, Timestamp.now(), 'raayonit', options.source ?? (options.guarded ? 'nightly' : 'manual'))
     report.counts.changesRecorded = result.created
     // Only what is new this run is reported: names already waiting for review (or identical updates) are not announced again.
     report.added = report.added.filter((a) => result.fresh.some((f) => f.kind === 'added' && f.key === a.key))
     report.archived = report.archived.filter((a) => result.fresh.some((f) => f.kind === 'removed' && (f.payload as { offerId?: string } | null)?.offerId === a.id))
-    report.updated = result.fresh.filter((f) => f.kind === 'updated').map((f) => ({ key: f.key, nameHe: f.nameHe, summary: f.after ?? '', details: ((f.payload as { details?: string[] } | null)?.details) ?? [] }))
+    // A redemption-method change is an update too: the email shows it in the same table.
+    report.updated = result.fresh.filter((f) => f.kind === 'updated' || f.kind === 'method_changed').map((f) => ({
+      key: f.key, nameHe: f.nameHe, summary: f.kind === 'method_changed' ? 'redemption method' : f.after ?? '', details: ((f.payload as { details?: string[] } | null)?.details) ?? [],
+      changes: parseStructuredChanges((f.payload as { changes?: unknown } | null)?.changes),
+    }))
     report.counts.updated = report.updated.length
     await snapRef.set({ entries: nextSnapshot, updatedAt: Timestamp.now() })
     return finish(report)

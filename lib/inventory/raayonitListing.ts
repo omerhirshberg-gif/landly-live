@@ -1,6 +1,8 @@
 // Raayonit's full "תו על" listing (VoucherNum=253): every business and branch by section (chef restaurants, cafes,
 // chains, spas, hotels, attractions ...), each with a detail pane (own image, blurb, notes) fetched per row.
 // Pure (no I/O): the scraper script and the tests share it. The 74 "רשתות" network pages are parsed in raayonitCatalog.ts.
+import { cleanDescription } from './raayonitDescription'
+import { dedupeTerms } from '../offers/dedupeTerms'
 import { decodeEntities, inferCategory, inferMethods, type RaayonitBrand, type RaayonitBranch } from './raayonitCatalog'
 import { isClosedText, isNamedClosure } from './raayonitClosure'
 import { aliasOf } from './raayonitSanitize'
@@ -11,7 +13,7 @@ export interface ListingRow {
   rowId: string; sid: string; sectionId: string; regionId: string
   title: string; address: string; phone: string; website: string; kosher: boolean
 }
-export interface SupplierInfo { image: string; notes: string[]; text: string }
+export interface SupplierInfo { image: string; notes: string[]; text: string; /** The venue's own paragraph under its name (the grey cell beside the logo), exactly as Raayonit prints it; '' when the pane has none. */ description?: string }
 
 const text = (html: string) => decodeEntities(html.replace(/<[^>]+>/g, ' ')).replace(/[‎‏]/g, '').replace(/\s+/g, ' ').trim()
 
@@ -48,7 +50,10 @@ export function parseSupplierInfo(html: string): SupplierInfo {
   const notes = [...html.matchAll(/<div class="bold"[^>]*>הערות<\/div>\s*<div[^>]*>([\s\S]*?)<\/div>/g)]
     .flatMap((m) => m[1]!.split(/<br\s*\/?>/i).map((line) => text(line).replace(/^[-–•]\s*/, '')))
     .filter(Boolean)
-  return { image, notes, text: text(html) }
+  // The description is the grey cell beside the logo, never the "הערות" box (those are the terms).
+  const cell = html.match(/<td[^>]*color:\s*#777[^>]*>([\s\S]*?)<\/td>/i)?.[1] ?? ''
+  const description = cleanDescription(decodeEntities(cell.replace(/\s*\n\s*/g, ' ').replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, ' ')).replace(/[‎‏]/g, ''))
+  return { image, notes, text: text(html), description }
 }
 
 // A site that does not honour vouchers for now: Raayonit's notice in the row's name or detail pane, or a property known to be closed (raayonitClosure.ts).
@@ -139,21 +144,24 @@ export function groupListing(rows: ListingRow[], sections: ListingSection[], inf
   const brands: ListingBrand[] = []
   for (const { brand, rows: list, sectionId } of groups.values()) {
     const section = sectionById.get(sectionId)
-    const restrictions: string[] = []
-    const add = (line: string) => { if (line && !restrictions.includes(line)) restrictions.push(line) }
+    // The venue's own terms: the notice in a row's name and the notes in its "הערות" box. A line Raayonit prints twice (or this code builds twice
+    // from two rows) is kept once, whatever its hyphen or spelling (lib/offers/dedupeTerms.ts).
+    const own: string[] = []
     const isHotel = SECTION_CATEGORY[sectionId] === HOTEL_CATEGORY
-    // The hotels section's blurb is about the whole page ("some hotels are booked only through Raayonit"), not about this venue: it never becomes a term.
-    if (section?.description && !isHotel) add(section.description)
     for (const r of list) {
       const notice = r.title.match(/\s-\s(התו תקף[^|]*)$/)?.[1]
-      if (notice) add(notice.replace(/\s+/g, ' ').replace('אווי', 'אוויי').trim())
-      for (const note of infos.get(r.sid)?.notes ?? []) add(note)
+      if (notice) own.push(notice.replace(/\s+/g, ' ').replace('אווי', 'אוויי').trim())
+      for (const note of infos.get(r.sid)?.notes ?? []) own.push(note)
     }
+    // The section's blurb ("not valid for business meals and deliveries, unless stated otherwise") is a heading over a whole category of
+    // businesses, not something Raayonit says about this venue. It only accompanies a venue that has terms of its own, and never stands alone
+    // (a venue with no notes box has no terms), nor for the hotels section, whose blurb is about the whole page.
+    const restrictions = dedupeTerms([...(own.length > 0 && section?.description && !isHotel ? [section.description] : []), ...own])
     const image = list.map((r) => infos.get(r.sid)?.image ?? '').find(Boolean) ?? ''
     // A hotel row's own "הערות" box decides its booking channel (read only when its pane was fetched).
     const category = SECTION_CATEGORY[sectionId] ?? inferCategory(brand.nameHe, restrictions)
     const channelOf = (r: ListingRow) => (isHotel && infos.has(r.sid) ? channelOfNotes(infos.get(r.sid)!.notes) : undefined)
-    const branches: RaayonitBranch[] = list.map((r) => ({ name: cleanTitle(r.title), address: r.address, phone: r.phone, kosher: r.kosher || undefined, city: cityOf(r.address) || undefined, bookingChannel: channelOf(r) }))
+    const branches: RaayonitBranch[] = list.map((r) => ({ name: cleanTitle(r.title), address: r.address, phone: r.phone, kosher: r.kosher || undefined, city: cityOf(r.address) || undefined, bookingChannel: channelOf(r), ...(infos.has(r.sid) ? { note: infos.get(r.sid)!.description ?? '' } : {}) }))
     brands.push({
       key: brand.key, nameHe: brand.nameHe, nameEn: brand.nameEn, category, logoUrl: image,
       siteUrl: list.map((r) => r.website).find(Boolean) ?? '', restrictions, methods: inferMethods(restrictions), branches,

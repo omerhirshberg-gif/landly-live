@@ -1,4 +1,5 @@
 import type { Lang } from './translations'
+import { cleanTermsText } from '../offers/dedupeTerms'
 
 // Admin-written content (offer titles, descriptions, terms) in the reader's
 // language. The admin types it once, usually in Hebrew; on save the admin
@@ -76,7 +77,7 @@ export function manualOverridesFrom<F extends string>(existing: ContentTranslati
  * one, else the source text (in its own language, so the page can still set
  * lang/dir for it).
  */
-export function localizeText<F extends string>(
+function localizeRaw<F extends string>(
   source: string,
   translations: ContentTranslations<F> | null | undefined,
   lang: Lang,
@@ -88,6 +89,17 @@ export function localizeText<F extends string>(
     if (entry?.text) return { text: entry.text, lang, machine: entry.machine }
   }
   return { text: source, lang: translations.sourceLang, machine: false }
+}
+
+/** `localizeRaw` with the terms cleaned: a condition repeated in the stored text (or its translation) shows once, and a terms text with nothing left is ''. */
+export function localizeText<F extends string>(
+  source: string,
+  translations: ContentTranslations<F> | null | undefined,
+  lang: Lang,
+  field: F
+): LocalizedText {
+  const out = localizeRaw(source, translations, lang, field)
+  return field === 'redemptionTerms' ? { ...out, text: cleanTermsText(out.text) } : out
 }
 
 /** Whether any of `fields` shows Google's wording in `lang` (and so needs the attribution line). */

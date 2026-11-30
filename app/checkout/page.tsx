@@ -349,7 +349,7 @@ function CheckoutContent() {
                       </span>
                       <span>{offer?.fulfillmentType === 'raayonit_pool' ? t('voucher_valid_years') : t('checkout_validity').replace('{days}', String(order.validityDays))}</span>
                     </p>
-                    {order.redemptionTerms && (
+                    {localizeText(order.redemptionTerms, order.translations, lang, 'redemptionTerms').text && (
                       <div className="mt-4 rounded-xl bg-slate-50 p-4">
                         <h3 className="text-xs font-bold text-slate-700 mb-1">{t('voucher_redemption_terms_label')}</h3>
                         <p className="text-sm text-slate-600 leading-[1.7] whitespace-pre-line" dir="auto">{localizeText(order.redemptionTerms, order.translations, lang, 'redemptionTerms').text}</p>

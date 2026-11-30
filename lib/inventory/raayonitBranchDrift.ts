@@ -10,6 +10,7 @@ import { brandOfRow, groupListing, type ListingRow } from './raayonitListing'
 import { identitiesOf, type ExistingCard, type LiveDirectory } from './raayonitLiveDiff'
 import { brandSourceKey } from './raayonitMigration'
 import { CLOSURE_PATTERN } from './raayonitClosure'
+import type { StructuredChange } from './raayonitChangeLabels'
 
 export interface BranchRef { address: string; phone: string }
 export interface BranchChange { address: string; field: 'phone' | 'kosher'; before: string; after: string }
@@ -92,7 +93,10 @@ export function branchDrift(live: LiveDirectory, existing: readonly ExistingCard
 }
 
 /** One drifted business as a recordable "updated" change: a short summary (also its dedupe key) and the field-level lines, capped. */
-export function driftChange(e: BranchDriftEntry): { summary: string; details: string[] } {
+/** At most this many structured records are kept per business (the email lists them all; the English `details` stay capped at 8). */
+export const MAX_STRUCTURED_CHANGES = 40
+
+export function driftChange(e: BranchDriftEntry): { summary: string; details: string[]; changes: StructuredChange[] } {
   const phones = e.changed.filter((c) => c.field === 'phone')
   const kosher = e.changed.filter((c) => c.field === 'kosher')
   const parts = [e.added.length ? `branches +${e.added.length}` : '', e.missing.length ? `branches -${e.missing.length}` : '', phones.length ? `phones ${phones.length}` : '', kosher.length ? `kosher ${kosher.length}` : ''].filter(Boolean)
@@ -102,5 +106,13 @@ export function driftChange(e: BranchDriftEntry): { summary: string; details: st
     ...phones.map((c) => `phone, ${c.address}: ${c.before || '-'} -> ${c.after || '-'}`),
     ...kosher.map((c) => `kosher, ${c.address}: ${c.before} -> ${c.after}`),
   ]
-  return { summary: parts.join(', '), details: details.slice(0, 8) }
+  const id = `raayonit:${e.key}`
+  const rec = (changeType: StructuredChange['changeType'], branch: string, before: string, after: string): StructuredChange => ({ businessId: id, businessName: e.nameHe, changeType, branch, before, after })
+  const changes: StructuredChange[] = [
+    ...e.added.map((b) => rec('branch_added', b.address, '', b.phone)),
+    ...e.missing.map((b) => rec('branch_removed', b.address, b.phone, '')),
+    ...kosher.map((c) => rec('kosher', c.address, c.before, c.after)),
+    ...phones.map((c) => rec('phone', c.address, c.before, c.after)),
+  ]
+  return { summary: parts.join(', '), details: details.slice(0, 8), changes: changes.slice(0, MAX_STRUCTURED_CHANGES) }
 }

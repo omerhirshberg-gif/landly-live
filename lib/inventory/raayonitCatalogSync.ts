@@ -1,15 +1,23 @@
 import 'server-only'
+import { dedupeTerms } from '../offers/dedupeTerms'
+import { cleanBrandTerms } from './raayonitTermsCleanup'
 import { FieldValue, Timestamp, type Firestore } from 'firebase-admin/firestore'
 import { DEFAULT_REDEMPTION_METHOD } from '@/lib/offers/redemption'
 import { inferRedemption, inferRedemptionModes } from './raayonitRedemption'
 import { officialBrandName } from './raayonitBrandNames'
 import { localizePlace } from './raayonitPlaceNames'
+import { branchI18n, localizeAddress, localizeBranch } from './raayonitBranchText'
 import venueGeo from './raayonitVenueGeo.json'
 import { DEFAULT_VOUCHER_VALIDITY_DAYS } from '@/lib/payments/voucherTerms'
 import { offerPlaceFields } from '@/lib/geo'
 import { buildOfferTranslations } from '@/lib/translate/offerTranslations'
 import { businessTranslationsForSave } from '@/lib/translate/translateBusinessOnSave'
 import { offerTextSource, translationsForSave } from '@/lib/translate/translateOfferOnSave'
+import { activeTranslator } from '@/lib/translate/cloudTranslate'
+import { NAME_GLOSSARY_VERSION, protectedTranslator } from '@/lib/translate/protectNames'
+import { settleDescriptions, type NoteTranslations } from './raayonitDescription'
+import { newReport, reusableTranslations, translateNotes } from './raayonitDescriptionTranslate'
+import { parseOfferTranslations } from '@/lib/offers/offerText'
 import { RAAYONIT_LOGO_PATH } from '@/lib/payments/issuer'
 import { raayonitCategoryOf } from '@/lib/offers/raayonitCategories'
 import categoryByKey from '@/lib/offers/raayonitCategoryByKey.json'
@@ -52,7 +60,7 @@ function withText(base: Overrides, plan: ReturnType<typeof inferRedemption> | nu
   for (const lang of OTHER_LANGS) {
     // The fine print is written in a language only when every line has a real translation: a half-translated block would mix Hebrew into an English page.
     const lines = inLang && brand ? brand.restrictions.map((r) => inLang(lang, r)) : []
-    const terms: Record<string, string> = lines.length > 0 && lines.every(Boolean) ? { redemptionTerms: lines.map((l) => `- ${l}`).join('\n') } : {}
+    const terms: Record<string, string> = lines.length > 0 && lines.every(Boolean) ? { redemptionTerms: dedupeTerms(lines as string[]).map((l) => `- ${l}`).join('\n') } : {}
     out[lang] = { ...(base[lang] ?? {}), ...(plan ? { redemptionInstructions: plan.instructions[lang] } : {}), ...terms }
   }
   return out
@@ -233,17 +241,17 @@ export async function syncRaayonitCatalog(db: Firestore, input: { brands: Snapsh
     const line = (l: 'he' | (typeof OTHER_LANGS)[number]) => {
       const city = (b.city ?? '').trim()
       const addr = (b.address ?? '').trim()
-      const [a, c] = l === 'he' ? [addr, city] : [localizePlace(addr, l), localizePlace(city, l)]
+      const [a, c] = l === 'he' ? [localizeAddress(addr, 'he'), localizeBranch({ name: '', city, address: '' }, undefined, 'he').city] : [localizeAddress(addr, l), localizeBranch({ name: '', city, address: '' }, undefined, l).city]
       return [a, c && a && !a.includes(c) ? c : a ? '' : c].filter(Boolean).join(', ')
     }
     const langs = ['he', ...OTHER_LANGS] as const
     const text = Object.fromEntries(langs.map((l) => [l, line(l)]).filter(([, v]) => v)) as Record<string, string>
     if (Object.keys(text).length === 0) return offerPlaceFields({})
-    const cityText = Object.fromEntries(langs.map((l) => [l, l === 'he' ? (b.city ?? '').trim() : localizePlace((b.city ?? '').trim(), l)]).filter(([, v]) => v)) as Record<string, string>
+    const cityText = Object.fromEntries(langs.map((l) => [l, localizeBranch({ name: '', city: (b.city ?? '').trim(), address: '' }, undefined, l).city]).filter(([, v]) => v)) as Record<string, string>
     const point = (venueGeo as Record<string, { lat: number; lng: number } | null>)[brand.key]
     return { location: text.he ?? '', geo: point ? { lat: point.lat, lng: point.lng } : null, city: cityText, address: { placeId: `raayonit:${brand.key}`, formatted: text, short: text } }
   }
-  const writes: { ref: FirebaseFirestore.DocumentReference; data: Record<string, unknown>; isNew: boolean; decision: { published: boolean; pending: boolean } | null; reactivate: boolean; text: ReturnType<typeof offerTextSource>; overrides: unknown; brandName: string; meta: { general: boolean; face: number; price: number; nameHe: string; nameEn: string } }[] = []
+  const writes: { ref: FirebaseFirestore.DocumentReference; data: Record<string, unknown>; isNew: boolean; decision: { published: boolean; pending: boolean } | null; reactivate: boolean; text: ReturnType<typeof offerTextSource>; overrides: unknown; brandName: string; desc: ReturnType<typeof settleDescriptions> | null; meta: { general: boolean; face: number; price: number; nameHe: string; nameEn: string } }[] = []
   const variants: OfferVariant[] = [...pools].sort((x, y) => x.faceValueAgorot - y.faceValueAgorot).map((p) => ({ faceValueAgorot: p.faceValueAgorot, priceAgorot: p.priceAgorot, poolId: p.id }))
   const first = variants[0]
   if (first) {
@@ -256,7 +264,9 @@ export async function syncRaayonitCatalog(db: Firestore, input: { brands: Snapsh
       const brandName = general ? GENERAL_BRAND_HE : brand.nameHe
       const title = general ? GENERAL_BRAND_HE : `תו על — ${brand.nameHe}`
       const meta = { general, face, price, nameHe: brandName, nameEn: brand?.nameEn ?? '' }
-      const redemptionTerms = general ? '' : brand.restrictions.map((r) => `- ${r}`).join('\n')
+      // The venue's own paragraph(s): one text for the business when every branch row prints the same, else each branch keeps its own (lib/inventory/raayonitDescription.ts).
+      const desc = brand ? settleDescriptions(brand.branches) : null
+      const redemptionTerms = general ? '' : cleanBrandTerms(brand.restrictions).map((r) => `- ${r}`).join('\n')
       const plan = general ? null : inferRedemption(brand)
       const instructions = plan ? plan.instructions.he : ''
       const modes = brand && plan ? inferRedemptionModes(brand, plan) : (['online', 'in_store'] as const)
@@ -277,7 +287,7 @@ export async function syncRaayonitCatalog(db: Firestore, input: { brands: Snapsh
       const decision = partial && brand ? partial.decide(brand) : null
       const ref = id ? db.collection('offers').doc(id) : db.collection('offers').doc()
       const overrides = withText(titleOverrides({ general, names: brand ? Object.fromEntries(OTHER_LANGS.map((l) => [l, nameIn(l, brand.nameHe)])) : {}, fallback: brand?.nameEn || brandName }), plan, brand, inLang)
-      const text = offerTextSource({ title, description: '' }, { redemptionTerms }, { redemptionInstructions: instructions })
+      const text = offerTextSource({ title, description: desc?.checked ? desc.description : '' }, { redemptionTerms }, { redemptionInstructions: instructions })
       const content = {
         ...scopeFields,
         brandName,
@@ -285,7 +295,7 @@ export async function syncRaayonitCatalog(db: Firestore, input: { brands: Snapsh
         chainsCount: new Set(chains).size,
         kosherBranchCount,
         // The clean branch list (city and street for each), for the branch strip and the location filter.
-        branches: general ? [] : brand.branches.slice(0, MAX_OFFER_BRANCHES).map((b) => ({ name: b.name, city: b.city ?? '', address: b.address, phone: b.phone, kosher: b.kosher === true, ...(b.bookingChannel ? { bookingChannel: b.bookingChannel } : {}), i18n: Object.fromEntries(OTHER_LANGS.map((l) => [l, { name: localizePlace(b.name, l, brand.nameHe), city: localizePlace(b.city ?? '', l), address: localizePlace(b.address, l) }])) })),
+        branches: general ? [] : brand.branches.slice(0, MAX_OFFER_BRANCHES).map((b, bi) => ({ name: b.name, city: b.city ?? '', address: b.address, phone: b.phone, kosher: b.kosher === true, ...(b.bookingChannel ? { bookingChannel: b.bookingChannel } : {}), ...(desc?.notes[bi] ? { note: desc.notes[bi] } : b.note && !desc?.checked ? { note: b.note } : {}), i18n: branchI18n({ name: b.name, city: b.city ?? '', address: b.address }, brand.nameHe) })),
         isNationwide: true,
         fulfillmentType: 'raayonit_pool',
         businessName: brandName,
@@ -299,7 +309,8 @@ export async function syncRaayonitCatalog(db: Firestore, input: { brands: Snapsh
         imageUrl: brand ? (kind === 'fallback' ? '' : logoFor(brand, input.origin)) : `${input.origin}/images/raayonit/super-tav-multi-chain.jpg`,
         ...(brand ? { logoKind: kind } : {}),
         title,
-        description: '',
+        // Written only when the detail panes were read; a catalogue built without them leaves the card's description as it is.
+        ...(desc?.checked ? { description: desc.description } : general ? { description: '' } : {}),
         // The default (cheapest stock) variant sits in the classic fields; the member picks among `variants` on the offer page.
         originalPrice: face,
         offerPrice: price,
@@ -318,7 +329,7 @@ export async function syncRaayonitCatalog(db: Firestore, input: { brands: Snapsh
         ...(brand ? { sourceUrl: brand.siteUrl, websiteUrl: normalizeWebsiteUrl(brand.siteUrl), contactPhone: brand.branches.length === 1 ? firstPhone(brand.branches[0]!.phone)?.display ?? '' : '' } : {}),
         ...(input.publish && !partial ? { published: true } : {}),
       }
-      writes.push({ ref, data: content, isNew: !id, decision, reactivate, text, overrides, brandName, meta })
+      writes.push({ ref, data: content, isNew: !id, decision, reactivate, text, overrides, brandName, desc, meta })
     }
   }
 
@@ -336,10 +347,19 @@ export async function syncRaayonitCatalog(db: Firestore, input: { brands: Snapsh
 
   let created = 0
   let updated = 0
+  // What the cards hold now: their machine translations (a description is never translated twice) and, for a catalogue built without the detail panes, their branch notes.
+  const current = new Map<string, Record<string, unknown>>()
+  const refs = writes.filter((w) => !w.isNew).map((w) => w.ref)
+  for (let i = 0; i < refs.length; i += 300) for (const snap of await db.getAll(...refs.slice(i, i + 300))) if (snap.exists) current.set(snap.id, snap.data() as Record<string, unknown>)
   for (let start = 0; start < writes.length; start += CHUNK) {
     const batch = db.batch()
     for (const w of writes.slice(start, start + CHUNK)) {
-      const built = await buildOfferTranslations(w.text, null, w.overrides as never, null)
+      const now = current.get(w.ref.id)
+      const built = await buildOfferTranslations(w.text, reusableTranslations(parseOfferTranslations(now?.translations), now?.descriptionGlossaryV), w.overrides as never, null)
+      if (now && w.desc && !w.desc.checked && Array.isArray(w.data.branches)) {
+        const held = new Map((Array.isArray(now.branches) ? (now.branches as { name?: string; address?: string; note?: string }[]) : []).map((b) => [`${b.name}|${b.address}`, b.note]))
+        w.data.branches = (w.data.branches as { name: string; address: string }[]).map((b) => (held.get(`${b.name}|${b.address}`) ? { ...b, note: held.get(`${b.name}|${b.address}`) } : b))
+      }
       if (w.isNew) {
         batch.set(w.ref, { ...w.data, createdAt: Timestamp.now(), isBestseller: false, expiryDate: null, totalQuantity: null, claimedCount: 0, validityDays: DEFAULT_VOUCHER_VALIDITY_DAYS, published: w.decision ? w.decision.published : input.publish === true, ...(w.decision ? { raayonitSyncPending: w.decision.pending, ...(w.decision.pending ? { pendingSince: Timestamp.now() } : {}) } : {}), translations: built.translations, businessTranslations: null })
         created++
@@ -369,8 +389,17 @@ export async function syncRaayonitCatalog(db: Firestore, input: { brands: Snapsh
         // Names come from the glossary in every language (never machine-translated), so these writes call no translator.
         const names = Object.fromEntries(OTHER_LANGS.map((lang) => [lang, { businessName: nameIn(lang, w.meta.nameHe) }]))
         const brand = await businessTranslationsForSave(w.brandName, null, names)
-        const translated = await translationsForSave(w.text, null, mergeOverrides(w.overrides, titleOverrides({ general: w.meta.general, names: Object.fromEntries(OTHER_LANGS.map((l) => [l, nameIn(l, w.meta.nameHe)])), fallback: w.meta.nameHe })))
-        if (translated.ok) await w.ref.update({ translations: translated.translations, ...(brand?.ok && brand.translations ? { businessTranslations: brand.translations } : {}) })
+        // The venue's paragraphs are the only free text the sync translates: names in them are protected, and a text whose Hebrew did not change is never sent again.
+        const held = (await w.ref.get()).data() as Record<string, unknown> | undefined
+        const report = newReport()
+        const translated = await translationsForSave(w.text, reusableTranslations(parseOfferTranslations(held?.translations), held?.descriptionGlossaryV), mergeOverrides(w.overrides, titleOverrides({ general: w.meta.general, names: Object.fromEntries(OTHER_LANGS.map((l) => [l, nameIn(l, w.meta.nameHe)])), fallback: w.meta.nameHe })), (t) => protectedTranslator(t, report))
+        const notes = w.desc?.checked ? await translateNotes(w.desc.notes, held?.noteTranslations as NoteTranslations | undefined, activeTranslator(), report) : null
+        if (report.unmapped.size > 0) console.warn('Raayonit description names not in the glossary (left in Hebrew):', [...report.unmapped].join(', '))
+        if (translated.ok) await w.ref.update({
+          translations: translated.translations,
+          ...(w.desc?.checked ? { descriptionGlossaryV: NAME_GLOSSARY_VERSION, noteTranslations: notes && Object.keys(notes).length > 0 ? notes : FieldValue.delete() } : {}),
+          ...(brand?.ok && brand.translations ? { businessTranslations: brand.translations } : {}),
+        })
       } catch (err) {
         console.error('Raayonit card translation failed', w.ref.id, err)
       }

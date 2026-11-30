@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { localizeText, showsMachineTranslation, type ContentTranslations, type LocalizedText } from './contentTranslation'
 import type { Lang } from './translations'
+import { cleanTermsText } from '../offers/dedupeTerms'
 
 /**
  * An offer's (or voucher's) admin-written fields in the reader's language,
@@ -18,7 +19,7 @@ export function useLocalizedContent<F extends string>(
   const showingOriginal = original && machine
   const text = (field: F): LocalizedText =>
     showingOriginal
-      ? { text: sources[field], lang: translations?.sourceLang ?? null, machine: false }
+      ? { text: field === 'redemptionTerms' ? cleanTermsText(sources[field]) : sources[field], lang: translations?.sourceLang ?? null, machine: false }
       : localizeText(sources[field], translations, lang, field)
   return { text, machine, showingOriginal, toggleOriginal: () => setOriginal((value) => !value) }
 }

@@ -19,6 +19,7 @@ import { useLang } from '@/lib/i18n/useLang'
 import { useLocalizedContent } from '@/lib/i18n/useLocalizedContent'
 import { useRaayonitDisplay } from '@/lib/flags/raayonitDisplayStore'
 import { isolateLtr } from '@/lib/home/superShowcase'
+import { chainLayout } from '@/lib/offers/chainLayout'
 import { isFlagship } from '@/lib/offers/discoverTab'
 import { raayonitCategoryName, raayonitCategoryOf } from '@/lib/offers/raayonitCategories'
 import { logoOnlyHero } from '@/lib/offers/logoOnly'
@@ -33,8 +34,8 @@ import { RAAYONIT_LOGO_PATH } from '@/lib/payments/issuer'
 
 // A participating Raayonit chain's page (native: landly-mobile/src/components/ChainOfferView.tsx). It is not a voucher for this one store: no
 // price, no discount, no denomination picker and no store-specific Buy. It names the venue, says it accepts the Raayonit Card and sends the
-// visitor to the card's own page (/raayonit). Desktop: a centred max-w-5xl column with the venue header card on top, the participating
-// branches (main) beside how to redeem and the fine print (side). The sticky bar below lg carries the same action.
+// visitor to the card's own page (/raayonit). A centred max-w-5xl column: the venue header card, then the participating branches beside "About the business"
+// (from lg; either alone spans the row), then the full-width how-to-redeem card (steps | terms). The sticky bar below lg carries the same action.
 export default function ChainOfferView({ offer, hint }: { offer: OfferDocument; hint?: ReactNode }) {
   const { t, lang } = useLang()
   const { user } = useAuth()
@@ -67,6 +68,8 @@ export default function ChainOfferView({ offer, hint }: { offer: OfferDocument; 
   const hasBranches = !!offer.branches?.length
   const hasList = hasBranches || noticeKind === 'chains' || noticeKind === 'stores' || (offer.perkScope === 'multi_chain' && chainBrands.length > 0)
 
+  const layout = chainLayout({ hasList, hasAbout: !!descriptionText, hasTerms: !!terms.text })
+
   const ctaClass = 'ds-btn ds-btn-primary ds-btn-wrap w-full lg:h-[52px] lg:rounded-xl lg:text-base lg:font-bold'
   return (
     <>
@@ -95,34 +98,35 @@ export default function ChainOfferView({ offer, hint }: { offer: OfferDocument; 
             </div>
           </header>
 
-          <div className="mt-6 space-y-6 lg:mt-8 lg:grid lg:grid-cols-12 lg:items-stretch lg:gap-8 lg:space-y-0">
-            <div className={`space-y-6 lg:flex lg:flex-col lg:space-y-0 lg:gap-6 ${hasList ? 'lg:col-span-7' : 'lg:col-span-12'}`}>
-              {hasList && (
-                <section aria-labelledby="chain-branches-title" className={`rounded-3xl border border-slate-200/80 bg-white p-4 sm:p-6 ${descriptionText ? '' : 'lg:flex-1'}`}>
-                  <h2 id="chain-branches-title" className="mb-4 text-lg font-extrabold tracking-tight text-ink">{t(noticeKind === 'chains' ? 'perk_chains_title' : 'perk_stores_title')}</h2>
-                  {offer.perkScope === 'multi_chain' && chainBrands.length > 0 ? (
-                    <div className="space-y-4"><BrandStrip entries={chainBrands} /><RedemptionGuide offer={offer} /></div>
-                  ) : hasBranches ? (
-                    <BranchStrip branches={offer.branches!} brand={offer.brandName || offer.businessName || null} showChannel={offer.bookingChannel === 'mixed'} />
-                  ) : (
-                    <ParticipatingChains offer={offer} />
-                  )}
-                </section>
-              )}
-              {!!descriptionText && (
-                <section className="rounded-3xl border border-slate-200/80 bg-white p-4 sm:p-6 lg:flex-1">
-                  <h2 className="mb-3 text-lg font-extrabold tracking-tight text-ink">{t('offer_about_title')}</h2>
-                  <p className="whitespace-pre-line text-copy leading-relaxed text-body" lang={description.lang ?? undefined} dir="auto">{descriptionText}</p>
-                </section>
-              )}
-            </div>
+          <RaayonitChainNotes offer={offer} className="mt-6" />
 
-            {/* With a store list the redeem card sits beside it at the same height; without one it spans the page, steps | terms. */}
-            <aside className={`space-y-6 ${hasList ? 'lg:col-span-5' : 'lg:col-span-12'}`}>
-              <RaayonitChainNotes offer={offer} />
-              <HowToRedeem method={offer.redemptionMethod} bookingChannel={offer.bookingChannel} instructions={instructions.text} instructionsLang={instructions.lang} terms={terms.text} termsLang={terms.lang} codeOnly variant={hasList ? 'card' : 'split'} fill={hasList} />
-              <IssuerNote show={display} className="lg:hidden" />
-            </aside>
+          {/* One order on every chain page: business info and locations (the store list beside "About the business"; whichever exists alone spans the row,
+              neither leaves no gap), then the full-width redeem card (steps | terms, or the steps alone when there are no terms). */}
+          <div data-chain-layout="" className="mt-6 space-y-6 lg:mt-8">
+            {layout.info !== 'none' && (
+              <div data-chain-row="info" className={`space-y-6 lg:space-y-0 ${layout.info === 'pair' ? 'lg:grid lg:grid-cols-2 lg:items-stretch lg:gap-8' : ''}`}>
+                {hasList && (
+                  <section aria-labelledby="chain-branches-title" className="min-w-0 rounded-3xl border border-slate-200/80 bg-white p-4 sm:p-6">
+                    <h2 id="chain-branches-title" className="mb-4 text-lg font-extrabold tracking-tight text-ink">{t(noticeKind === 'chains' ? 'perk_chains_title' : 'perk_stores_title')}</h2>
+                    {offer.perkScope === 'multi_chain' && chainBrands.length > 0 ? (
+                      <div className="space-y-4"><BrandStrip entries={chainBrands} /><RedemptionGuide offer={offer} /></div>
+                    ) : hasBranches ? (
+                      <BranchStrip branches={offer.branches!} brand={offer.brandName || offer.businessName || null} showChannel={offer.bookingChannel === 'mixed'} />
+                    ) : (
+                      <ParticipatingChains offer={offer} />
+                    )}
+                  </section>
+                )}
+                {!!descriptionText && (
+                  <section aria-labelledby="chain-about-title" className="min-w-0 rounded-3xl border border-slate-200/80 bg-white p-4 sm:p-6">
+                    <h2 id="chain-about-title" className="mb-3 text-lg font-extrabold tracking-tight text-ink">{t('offer_about_title')}</h2>
+                    <p className="whitespace-pre-line text-copy leading-relaxed text-body" lang={description.lang ?? undefined} dir="auto">{descriptionText}</p>
+                  </section>
+                )}
+              </div>
+            )}
+            <HowToRedeem method={offer.redemptionMethod} bookingChannel={offer.bookingChannel} instructions={instructions.text} instructionsLang={instructions.lang} terms={terms.text} termsLang={terms.lang} codeOnly variant="split" />
+            <IssuerNote show={display} className="lg:hidden" />
           </div>
           <Link href={RAAYONIT_HUB} className="group mt-6 flex min-h-11 items-center gap-1 text-sm font-bold text-brand focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
             <span>{seeAll}</span>

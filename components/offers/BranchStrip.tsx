@@ -4,12 +4,28 @@ import { useMemo, useRef, useState } from 'react'
 import { Building2, Navigation, Phone, PhoneCall } from 'lucide-react'
 import { useLang } from '@/lib/i18n/useLang'
 import { parsePhones } from '@/lib/offers/contact'
-import { branchLine, localizedBranch, type OfferBranch } from '@/lib/offers/branches'
+import { branchLine, localizedBranch, localizedNote, type OfferBranch } from '@/lib/offers/branches'
 import RailArrows, { useRail } from './RailArrows'
 import BranchNavigationModal, { type BranchTarget } from './BranchNavigationModal'
 
 // A single brand's branches as a row of cards (a swipeable rail below lg; from lg a vertical list that scrolls, with no arrows): name, city and street, a kosher tag when it is, its phone with a Call action, and a Directions action that opens
 // the Waze / Google Maps chooser. Past 8 branches a city filter narrows the row. Expo: landly-mobile/src/components/BranchStrip.tsx.
+// A branch's own description, as Raayonit wrote it for that branch (shown only when the business's branches differ; one shared text lives in "About the business").
+// The whole text is in the page; a long one starts at four lines and opens with Read more.
+function BranchNote({ branch }: { branch: OfferBranch }) {
+  const { t, lang } = useLang()
+  const [open, setOpen] = useState(false)
+  const note = localizedNote(branch, lang)
+  if (!note.text) return null
+  const long = note.text.length > 150
+  return (
+    <div>
+      <p className={`whitespace-pre-line text-[13px] leading-[1.55] text-body ${open || !long ? '' : 'line-clamp-4'}`} lang={note.lang} dir="auto">{note.text}</p>
+      {long && <button type="button" aria-expanded={open} onClick={() => setOpen((v) => !v)} className="mt-0.5 inline-flex min-h-9 items-center text-[13px] font-bold text-brand hover:underline">{t(open ? 'branch_note_less' : 'branch_note_more')}</button>}
+    </div>
+  )
+}
+
 export default function BranchStrip({ branches, brand, showChannel = false }: { branches: readonly OfferBranch[]; brand: string | null; /** A hotel brand whose branches book differently: each card says how. */ showChannel?: boolean }) {
   const { t, lang } = useLang()
   const [city, setCity] = useState<string | null>(null)
@@ -45,6 +61,7 @@ export default function BranchStrip({ branches, brand, showChannel = false }: { 
               <li key={`${b.name}-${i}`} className="flex min-h-[140px] w-[248px] min-w-[200px] shrink-0 snap-start flex-col lg:min-h-0 lg:w-full gap-1.5 rounded-2xl border border-slate-200/90 border-s-4 border-s-brand bg-white p-3.5">
                 <bdi className="line-clamp-2 text-[15px] font-bold leading-tight text-ink" dir="auto">{text.name}</bdi>
                 {where && <bdi className="line-clamp-2 text-[13px] leading-snug text-muted" dir="auto">{where}</bdi>}
+                <BranchNote branch={b} />
                 {showChannel && b.bookingChannel && (
                   <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold leading-4 text-brand">
                     {b.bookingChannel === 'direct' ? <Building2 aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={1.75} /> : <PhoneCall aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={1.75} />}

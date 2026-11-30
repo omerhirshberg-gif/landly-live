@@ -402,7 +402,7 @@ export default function CheckoutScreen() {
                 <LineIcon name="calendar" size={15} color={colors.brand} strokeWidth={2} />
                 <AppText style={styles.factText}>{offer?.fulfillmentType === 'raayonit_pool' ? t('voucher_valid_years') : t('checkout_validity').replace('{days}', String(order.validityDays))}</AppText>
               </View>
-              {!!order.redemptionTerms && (
+              {!!localizeText(order.redemptionTerms, order.translations, lang, 'redemptionTerms').text && (
                 <View style={styles.termsBox}>
                   <AppText style={styles.termsLabel}>{t('voucher_redemption_terms_label')}</AppText>
                   <AppText style={styles.terms}>{localizeText(order.redemptionTerms, order.translations, lang, 'redemptionTerms').text}</AppText>
