@@ -68,7 +68,9 @@ const ALIASES: [string, RegExp][] = [
 // Two businesses share a name stem but are separate venues with their own sites and branches: Avazi Haifa, and Avazi in Tel Aviv, which Raayonit
 // lists as plain "אווזי". They are never merged, and the plain one is renamed after its city so two cards are never both called "Avazi".
 const DISTINCT_NAMES: ReadonlyMap<string, string> = new Map([['אווזי', 'אווזי תל אביב']])
-const distinctName = <T extends { nameHe: string }>(b: T): T => (DISTINCT_NAMES.has(b.nameHe.trim()) ? { ...b, nameHe: DISTINCT_NAMES.get(b.nameHe.trim())! } : b)
+/** The Hebrew name a business is stored under: Raayonit's own name, except the few renamed on import (plain "אווזי" is "אווזי תל אביב"). */
+export const canonicalBrandNameHe = (nameHe: string): string => DISTINCT_NAMES.get(nameHe.trim()) ?? nameHe
+const distinctName = <T extends { nameHe: string }>(b: T): T => (DISTINCT_NAMES.has(b.nameHe.trim()) ? { ...b, nameHe: canonicalBrandNameHe(b.nameHe) } : b)
 
 export const aliasOf = (b: Pick<RaayonitBrand, 'nameHe' | 'nameEn'>): string | null => ALIASES.find(([, re]) => re.test(b.nameHe) || (b.nameEn && re.test(b.nameEn)))?.[0] ?? null
 

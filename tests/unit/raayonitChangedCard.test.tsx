@@ -103,7 +103,7 @@ describe('ChangedCard', () => {
   })
   it('is what the Changed tab renders, with no leftover string-splitting', () => {
     const panel = readFileSync('components/admin/inventory/RaayonitCardsPanel.tsx', 'utf8')
-    expect(panel).toContain('<ChangedCard key={r.id}')
+    expect(panel).toContain('<ChangesTable rows={rows}')
     expect(panel).not.toContain("r.details.map")
   })
 })

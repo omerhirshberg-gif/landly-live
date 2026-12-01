@@ -4,7 +4,7 @@
 // Pure (no I/O, no Firebase): the nightly sync, the classify script and the tests share it.
 import { decodeEntities } from './raayonitCatalog'
 import { RAAYONIT_BASE, RAAYONIT_VOUCHER_NUM } from './raayonitCatalog'
-import { aliasOf } from './raayonitSanitize'
+import { brandIdentities } from './raayonitIdentity'
 import { channelPhoneMismatch } from './raayonitHotelChannel'
 import type { RaayonitBrand } from './raayonitCatalog'
 import { brandOfRow, isSuspended } from './raayonitListing'
@@ -84,12 +84,8 @@ export function printProblem(list: PrintList, html: string): string | null {
 
 const CATEGORY_SECTION_ID = Object.fromEntries(Object.entries(SECTION_CATEGORY_ID).map(([sid, id]) => [id, sid])) as Record<RaayonitCategoryId, string>
 
-const idNorm = (s: string) => s.normalize('NFC').toLowerCase().replace(/[.‎‏'"׳״]/g, '').replace(/[\s\-–]+/g, ' ').trim()
-/** The names one business goes by (its alias group, its Hebrew and its English name), as the sync's diff compares them. */
-function identities(nameHe: string, nameEn = ''): string[] {
-  const alias = aliasOf({ nameHe, nameEn })
-  return [...new Set([alias ? `alias:${alias}` : '', idNorm(nameHe), idNorm(nameEn)].filter(Boolean))]
-}
+/** The names one business goes by: the same rule the sync's diff uses (raayonitIdentity.ts). */
+const identities = brandIdentities
 
 /** The names a print row stands for: the row itself and the chain it belongs to ("קפה קפה נוף הגליל" is Café Café), by the listing's own chain rules. */
 export function rowIdentities(row: Pick<PrintRow, 'name' | 'category'>): string[] {

@@ -47,7 +47,8 @@ export class MemoryFirestore {
 
   private snap(path: string) {
     const value = this.read(path)
-    return { id: path.split('/').at(-1)!, exists: value !== undefined, data: () => value, get: (field: string) => value?.[field] }
+    // Like the Admin SDK, a snapshot carries its ref (snap.ref.update(...)).
+    return { id: path.split('/').at(-1)!, exists: value !== undefined, data: () => value, get: (field: string) => value?.[field], ref: this.ref(path) }
   }
 
   private apply(writes: Write[]) {
@@ -104,7 +105,7 @@ export class MemoryFirestore {
   }
 
   private query(paths: string[]) {
-    const docs = paths.map((path) => ({ ...this.snap(path), ref: this.ref(path) }))
+    const docs = paths.map((path) => this.snap(path))
     return { empty: docs.length === 0, docs }
   }
 

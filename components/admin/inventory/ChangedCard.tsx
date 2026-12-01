@@ -49,7 +49,8 @@ const whatOf = (c: DescribedChange): ReactNode => (
 
 /** The rows of one business's table: added and removed show a status change, updated shows each field or branch before and after. */
 export function linesOf(row: ChangedRow, t: T, lang: LabelLang): Line[] {
-  if (row.group === 'added') return [{ what: t('rc.chg.added.what'), before: t('rc.chg.added.before'), after: t(row.summary === 'known' ? 'rc.chg.added.afterKnown' : 'rc.chg.added.afterReview') }]
+  // A business that comes back on an archived card was in the catalogue before: it is never labelled "not in the catalogue".
+  if (row.group === 'added') return [{ what: t('rc.chg.added.what'), before: t(row.returning ? 'rc.chg.added.beforeReturning' : 'rc.chg.added.before'), after: t(row.summary === 'known' ? 'rc.chg.added.afterKnown' : 'rc.chg.added.afterReview') }]
   if (row.group === 'removed') return [{ what: t('rc.chg.removed.what'), before: t('rc.chg.removed.before'), after: t('rc.chg.removed.after') }]
   const described = (row.changes.length ? row.changes : [{ businessId: row.id, businessName: row.nameHe, changeType: 'other' as const, branch: '', before: '', after: '' }]).map((c) => describeChange(c, lang))
   return described.map((c) => ({ what: whatOf(c), before: value(c.beforeValue, c.beforeLtr), after: value(c.afterValue, c.afterLtr) }))
@@ -88,7 +89,7 @@ export default function ChangedCard({ row, t, locale, actions, error }: { row: C
         <div className="flex flex-wrap items-center gap-2">
           <StatusBadge tone={STATE_BADGE[row.state].tone}>
             {(() => { const { Icon } = STATE_BADGE[row.state]; return <Icon className="size-3.5" strokeWidth={1.75} aria-hidden="true" /> })()}
-            {row.state === 'reviewed' ? t(`rc.changed.status.${row.status}` as 'rc.changed.status.approved') : t(`rc.rv.badge.${row.state}` as 'rc.rv.badge.noted')}
+            {row.state === 'reviewed' ? t(`rc.changed.status.${row.status}` as 'rc.changed.status.approved') : row.state === 'new_business' && row.returning ? t('rc.rv.badge.returning') : t(`rc.rv.badge.${row.state}` as 'rc.rv.badge.noted')}
           </StatusBadge>
         </div>
       </div>
@@ -103,6 +104,8 @@ export default function ChangedCard({ row, t, locale, actions, error }: { row: C
         <p className="mt-2.5 flex items-start gap-2 rounded-xl border border-adm-line px-3 py-2.5 text-[13px] text-adm-muted"><Info className="mt-0.5 size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />{t('rc.bd.cardMissing')}</p>
       ) : null}
       {row.cardMissing ? <p className="mt-1.5 text-xs text-adm-muted">{t('rc.bd.settledMissing')}</p> : null}
+      {row.settledReason ? <p className="mt-1.5 text-xs text-adm-muted" data-testid="settled-reason">{t(`rc.chg.settled.${row.settledReason}` as 'rc.chg.settled.duplicate')}</p> : null}
+      {row.nights && row.nights > 1 ? <p className="mt-1.5 text-xs text-adm-muted" data-testid="changed-nights">{t('rc.chg.nights')} {count(row.nights)}</p> : null}
       {row.branchDiff ? null : <>
       <table className="mt-2.5 hidden w-full table-fixed border-collapse overflow-hidden rounded-xl border border-adm-line sm:table">
         <thead>

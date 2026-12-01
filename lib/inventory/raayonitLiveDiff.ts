@@ -4,7 +4,7 @@
 // names are fetched by the caller for the few that match no card.
 import { isSuspended, brandOfRow, parseListingRows, parseListingSections, type ListingRow, type ListingSection } from './raayonitListing'
 import { knownCategory, parseNetworkIndex } from './raayonitCatalog'
-import { aliasOf } from './raayonitSanitize'
+import { brandIdentities } from './raayonitIdentity'
 import { brandSourceKey } from './raayonitMigration'
 import { CANONICAL_EXTRA_BRANDS, SUSPENDED_BRAND_KEYS } from './raayonitCanonicalCatalog'
 
@@ -69,12 +69,8 @@ export interface ExistingCard {
   rejected?: boolean
 }
 
-const norm = (s: string) => s.normalize('NFC').toLowerCase().replace(/[.‎‏'"׳״]/g, '').replace(/[\s\-–]+/g, ' ').trim()
-/** The names one business goes by: its alias group when it has one, plus its Hebrew and English names. */
-export function identitiesOf(nameHe: string, nameEn = ''): string[] {
-  const alias = aliasOf({ nameHe, nameEn })
-  return [...new Set([alias ? `alias:${alias}` : '', norm(nameHe), norm(nameEn)].filter(Boolean))]
-}
+/** The names one business goes by (raayonitIdentity.ts, the one matching rule shared by the diff, the drift check, the print page and the approval). */
+export const identitiesOf = brandIdentities
 
 export interface CatalogDiff {
   /** Listed now, no card, nothing archived to bring back. */
@@ -88,6 +84,10 @@ export interface CatalogDiff {
   unresolved: LiveEntry[]
   /** Manually restored cards Raayonit lists again: their restore protection has done its job and is cleared. */
   relisted: ExistingCard[]
+  /** Ids of the active cards a live entry matched this run (a pending removal of one of them is stale: Raayonit lists it again). */
+  matched: string[]
+  /** Entries folded into an earlier entry of the same business this run (one business under two keys is one new business, not two). */
+  folded: LiveEntry[]
 }
 
 // Brands the sync adds by hand (the canonical extras: Raayonit's pages never list them under a key of their own) are never "removed".
@@ -113,7 +113,8 @@ export function diffCatalog(entries: readonly LiveEntry[], existing: readonly Ex
 
   const matched = new Set<string>()
   const taken = new Set<string>()
-  const out: CatalogDiff = { added: [], reactivated: [], removed: [], unchanged: 0, unresolved: [], relisted: [] }
+  const out: CatalogDiff = { added: [], reactivated: [], removed: [], unchanged: 0, unresolved: [], relisted: [], matched: [], folded: [] }
+  const addedIds = new Set<string>()
   for (const entry of entries) {
     const ids = identitiesOf(entry.nameHe, entry.nameEn)
     const hit = byKey.get(brandSourceKey(entry.key)) ?? ids.map((i) => byIdentity.get(i)).find(Boolean)
@@ -126,8 +127,12 @@ export function diffCatalog(entries: readonly LiveEntry[], existing: readonly Ex
     }
     const back = archivedByKey.get(brandSourceKey(entry.key)) ?? ids.map((i) => archivedByIdentity.get(i)).find(Boolean)
     if (back && !taken.has(back.id)) { taken.add(back.id); out.reactivated.push({ entry, card: back }); continue }
+    // The same business under a second key in one run is recorded once; its other branches reach the card through the drift check.
+    if (ids.some((i) => addedIds.has(i))) { out.folded.push(entry); continue }
+    for (const i of ids) addedIds.add(i)
     out.added.push(entry)
   }
+  out.matched = [...matched]
   // Only a card that is live on the site can be removed from it. A staged partner awaiting review, a rejected one, a draft or a card an admin
   // already took down is not on the site, so the directory dropping that business is not a removal (and never lists it again after a rejection).
   out.removed = active.filter((c) => !matched.has(c.id) && !EXEMPT.has(c.sourceKey) && !c.restored && c.published)

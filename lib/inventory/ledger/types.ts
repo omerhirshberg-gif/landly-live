@@ -19,6 +19,8 @@ export const BATCHES_COLLECTION = 'importBatches'
 export const EVENTS_COLLECTION = 'voucherEvents'
 export const RECONCILIATION_COLLECTION = 'reconciliationRuns'
 export const BUSINESS_CHANGES_COLLECTION = 'businessChanges'
+/** businessChangesOpen/{kind}_{key}: the one change of that kind still waiting for a decision on that business (raayonitChangeIdentity.ts). */
+export const BUSINESS_CHANGES_OPEN_COLLECTION = 'businessChangesOpen'
 export const ALERTS_COLLECTION = 'inventoryAlerts'
 
 export const SUPPLIER_IDS = ['raayonit', 'multipass'] as const

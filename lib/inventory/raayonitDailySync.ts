@@ -13,6 +13,8 @@ import { brandSourceKey } from './raayonitMigration'
 import { branchDrift, type DriftReport } from './raayonitBranchDrift'
 import { applySafeToCards, driftRecords } from './raayonitDriftApply'
 import { parseStructuredChanges, type StructuredChange } from './raayonitChangeLabels'
+import { coveringCards, isNetworkKey, redundantNetworkCards, redundantRetireFields } from './raayonitRedundantNetwork'
+import { applyStaleSettle, planStaleSettle, readPendingChanges, type StaleReason } from './raayonitStaleChanges'
 import { methodChanges, methodFingerprint, methodStructured, recordBusinessChanges, snapshotOf, SNAPSHOT_DOC, type ChangeSource, type MethodSnapshot, type RecordedChange } from './ledger/businessChanges'
 
 // The daily Raayonit "תו על" sync, shared by the cron route, the admin button and the CLI. It reads the one live directory page,
@@ -43,8 +45,10 @@ const CHUNK = 200
 export type SyncStatus = 'ok' | 'aborted_guard' | 'error' | 'skipped'
 
 export interface SyncReport {
-  /** The Asia/Jerusalem calendar day, YYYY-MM-DD: also the log document's id. */
+  /** The Asia/Jerusalem calendar day, YYYY-MM-DD: also the nightly run's log document id. */
   date: string
+  /** The log document's id: the day for the nightly run, `{day}_manual_{HHmmss}` (Jerusalem time) for a manual one, so it never overwrites the nightly report. */
+  logId?: string
   status: SyncStatus
   dry: boolean
   abortReason?: string
@@ -55,7 +59,7 @@ export interface SyncReport {
   skipped?: 'already-ran' | 'in-progress'
   startedAt: string
   finishedAt: string
-  counts: { rows: number; liveBrands: number; existing: number; added: number; addedKnown: number; pendingReview: number; reactivated: number; archived: number; unchanged: number; changesRecorded?: number; updated?: number; /** Cards whose phones, kosher flags or new branches the sync applied itself. */ autoApplied?: number; /** Changes recorded this run that wait for an admin's approval (removals). */ needsApproval?: number }
+  counts: { rows: number; liveBrands: number; existing: number; added: number; addedKnown: number; pendingReview: number; reactivated: number; archived: number; unchanged: number; changesRecorded?: number; updated?: number; /** Cards whose phones, kosher flags or new branches the sync applied itself. */ autoApplied?: number; /** Changes recorded this run that wait for an admin's approval (removals). */ needsApproval?: number; /** Stale pending changes closed before recording. */ settled?: number; /** Redundant network cards retired or skipped. */ redundant?: number; /** Changes not recorded again: one still pending, or the same content an admin dismissed. */ suppressed?: number }
   added: { key: string; nameHe: string; nameEn: string; kind: AddedKind; category: string; branchCount?: number }[]
   reactivated: { key: string; nameHe: string; kind: AddedKind; category?: string; branchCount?: number }[]
   archived: { id: string; nameHe: string }[]
@@ -63,6 +67,10 @@ export interface SyncReport {
   updated?: { key: string; nameHe: string; summary: string; details: string[]; /** The same changes as language-neutral records, for the Hebrew before/after table. */ changes?: StructuredChange[] }[]
   /** What the print page changed: cards re-categorised, cards hidden because the print page no longer lists them, print rows no card matches. */
   print?: { rows: number; sections: number; updated: number; hidden: number; unlisted: number; hiddenNames: string[]; recategorised: { nameHe: string; from?: string; to: string }[] }
+  /** Network cards that only group businesses we hold as their own cards (raayonitRedundantNetwork.ts): retired, or not added / revived. */
+  redundant?: { key: string; nameHe: string; coveredBy: string[]; retired: boolean; id?: string }[]
+  /** Pending changes nobody can decide any more, closed before this run recorded anything (raayonitStaleChanges.ts). */
+  settled?: { id: string; nameHe: string; reason: StaleReason }[]
   alert?: AlertOutcome
 }
 
@@ -86,9 +94,16 @@ export interface DailySyncOptions {
 }
 
 /** The Asia/Jerusalem calendar day and hour of an instant. */
-export function jerusalemClock(at: Date): { date: string; hour: number } {
-  const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Jerusalem', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' }).formatToParts(at).map((x) => [x.type, x.value]))
-  return { date: `${p.year}-${p.month}-${p.day}`, hour: Number(p.hour) }
+export function jerusalemClock(at: Date): { date: string; hour: number; minute: number; second: number } {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Jerusalem', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).formatToParts(at).map((x) => [x.type, x.value]))
+  return { date: `${p.year}-${p.month}-${p.day}`, hour: Number(p.hour), minute: Number(p.minute), second: Number(p.second) }
+}
+
+/** The run log's document id: the day for the nightly (guarded) run, `{day}_manual_{HHmmss}` for any other, so a manual run keeps the nightly report. */
+export function syncLogId(at: Date, guarded: boolean): string {
+  const c = jerusalemClock(at)
+  const two = (n: number) => String(n).padStart(2, '0')
+  return guarded ? c.date : `${c.date}_manual_${two(c.hour)}${two(c.minute)}${two(c.second)}`
 }
 
 const cardOf = (id: string, d: FirebaseFirestore.DocumentData): ExistingCard => ({
@@ -109,7 +124,7 @@ const cardOf = (id: string, d: FirebaseFirestore.DocumentData): ExistingCard => 
   branches: Array.isArray(d.branches) ? d.branches.filter((b: unknown): b is Record<string, unknown> => !!b && typeof b === 'object').map((b: Record<string, unknown>) => ({ name: String(b.name ?? ''), address: String(b.address ?? ''), phone: String(b.phone ?? ''), kosher: b.kosher === true })) : undefined,
 })
 
-async function readExisting(db: Firestore): Promise<ExistingCard[]> {
+export async function readExisting(db: Firestore): Promise<ExistingCard[]> {
   const snap = await db.collection('offers').where('fulfillmentType', '==', 'raayonit_pool').get()
   return snap.docs.map((d) => cardOf(d.id, d.data()))
 }
@@ -198,12 +213,13 @@ export async function runDailySync(db: Firestore, options: DailySyncOptions = {}
   const fetcher = deps.fetcher ?? fetch
   const startedAt = (deps.now?.() ?? new Date())
   const { date } = jerusalemClock(startedAt)
-  const base: SyncReport = { date, status: 'ok', dry, startedAt: startedAt.toISOString(), finishedAt: startedAt.toISOString(), counts: emptyCounts(), added: [], reactivated: [], archived: [] }
+  const logId = syncLogId(startedAt, options.guarded === true)
+  const base: SyncReport = { date, logId, status: 'ok', dry, startedAt: startedAt.toISOString(), finishedAt: startedAt.toISOString(), counts: emptyCounts(), added: [], reactivated: [], archived: [] }
   const finish = async (report: SyncReport): Promise<SyncReport> => {
     report.finishedAt = (deps.now?.() ?? new Date()).toISOString()
     if (dry) return report
     try { report.alert = await (deps.notify ?? sendSyncAlert)(report) } catch (err) { console.error('[raayonit-sync] alert failed', err) }
-    await db.collection(LOG_COLLECTION).doc(date).set({ ...JSON.parse(JSON.stringify(report)), claimedAt: null, at: Timestamp.now() })
+    await db.collection(LOG_COLLECTION).doc(logId).set({ ...JSON.parse(JSON.stringify(report)), claimedAt: null, at: Timestamp.now() })
     return report
   }
 
@@ -271,6 +287,17 @@ export async function runDailySync(db: Firestore, options: DailySyncOptions = {}
     const tooBig = options.force ? null : changeProblem(diff, active)
     if (tooBig) return finish({ ...base, status: 'aborted_guard', abortReason: tooBig, counts: { ...counts, added: diff.added.length, reactivated: diff.reactivated.length, archived: diff.removed.length } })
 
+    // 2a. A network card whose every branch is another live card's own business (ADAM HOTELS and its four hotels) is a duplicate of them: it is
+    // retired (never deleted, never revived) before the print page is read, so it is never hidden one night and revived the next.
+    const redundant = redundantNetworkCards(existing)
+    if (!dry && redundant.length > 0) {
+      const batch = db.batch()
+      for (const r of redundant) batch.update(db.collection('offers').doc(r.card.id), { ...redundantRetireFields(r.card, r.coveredBy[0]!, Timestamp.now()), restoredAt: FieldValue.delete(), restoredBy: FieldValue.delete() })
+      await batch.commit()
+    }
+    const retiredIds = new Set(redundant.map((r) => r.card.id))
+    diff = { ...diff, removed: diff.removed.filter((c) => !retiredIds.has(c.id)) }
+
     // 2b. The print page against our cards: categories fixed, a business it no longer lists hidden (and so not recorded again as a removal).
     const plan = planPrintReconcile(await readReconCards(db), printList)
     if (plan.blocked && !options.force) return finish({ ...base, status: 'aborted_guard', abortReason: `print page: ${plan.blocked}`, counts: { ...counts, added: diff.added.length, reactivated: diff.reactivated.length, archived: diff.removed.length } })
@@ -289,13 +316,17 @@ export async function runDailySync(db: Firestore, options: DailySyncOptions = {}
     const kinds = new Map<string, AddedKind>()
     const built: SnapshotBrand[] = []
     const reuse = new Map<string, string>()
-    const report: SyncReport = { ...base, counts, print: printReport, ...(drift ? { drift } : {}) }
+    const report: SyncReport = { ...base, counts, print: printReport, ...(drift ? { drift } : {}), redundant: redundant.map((r) => ({ id: r.card.id, key: r.card.sourceKey.replace(/^raayonit:/, ''), nameHe: r.card.brandName, coveredBy: r.coveredBy, retired: !dry })) }
+    const liveOthers = existing.filter((c) => !retiredIds.has(c.id))
     const wanted = [...diff.added.map((entry) => ({ entry, card: null as ExistingCard | null })), ...diff.reactivated]
     for (const { entry, card } of wanted) {
       let brand: RaayonitBrand | null = null
       try { brand = (await buildBrand(fetcher, live, entry, indexLogos)) } catch (err) { console.error('[raayonit-sync] could not read', entry.key, err) }
       const final = brand ? finalizeCatalog([brand])[0] : undefined
       if (!final) continue
+      // A network page that only groups businesses we hold as their own cards is never added or revived as a card of its own.
+      const covered = isNetworkKey(final.key) ? coveringCards(final.key, final.branches, liveOthers) : null
+      if (covered) { report.redundant!.push({ key: final.key, nameHe: final.nameHe, coveredBy: covered, retired: false }); continue }
       const kind = classifyAdded({ nameHe: final.nameHe, nameEn: final.nameEn, hasLogo: bundledLogos.get(final.key) === true, hasGlossaryName: officialBrandName(final.nameHe, 'en') !== null })
       kinds.set(final.key, kind)
       built.push(final as SnapshotBrand)
@@ -309,7 +340,14 @@ export async function runDailySync(db: Firestore, options: DailySyncOptions = {}
     report.counts.pendingReview = [...report.added, ...report.reactivated].filter((a) => a.kind === 'unknown').length
     report.archived = diff.removed.map((c) => ({ id: c.id, nameHe: c.brandName }))
     report.counts.archived = diff.removed.length
-    if (dry) return finish(report)
+    report.counts.redundant = report.redundant!.length
+    if (dry) {
+      // A preview lists what the real run would settle, against the cards as they stand.
+      const preview = planStaleSettle(await readPendingChanges(db), existing, new Set(diff.matched))
+      report.settled = preview.map((s) => ({ id: s.id, nameHe: s.nameHe, reason: s.reason }))
+      report.counts.settled = preview.length
+      return finish(report)
+    }
 
     // 3b. Raayonit lists a business we had archived or retired: it comes back on its own card by itself (a known brand live, an unknown one staged for an
     // admin), with its branches, phones and kosher flags as the live page has them now.
@@ -323,6 +361,13 @@ export async function runDailySync(db: Firestore, options: DailySyncOptions = {}
       })
       for (const t of later) await t()
     }
+
+    // 3c. Changes nobody can decide any more (the card is gone or archived, the business is listed again or has a card now, an older duplicate)
+    // are closed first, against the cards as they stand after the print page and the revivals, so tonight's record step sees the true state.
+    const settlePlan = planStaleSettle(await readPendingChanges(db), await readExisting(db), new Set(diff.matched))
+    await applyStaleSettle(db, settlePlan)
+    report.settled = settlePlan.map((s) => ({ id: s.id, nameHe: s.nameHe, reason: s.reason }))
+    report.counts.settled = settlePlan.length
 
     // 4. Record the difference; publish nothing. Every change waits in businessChanges for an admin's approval
     // (lib/inventory/ledger/businessChanges.ts), and approval itself needs isRaayonitDisplayEnabled().
@@ -350,6 +395,7 @@ export async function runDailySync(db: Firestore, options: DailySyncOptions = {}
     ]
     const result = await recordBusinessChanges(db, date, recorded, Timestamp.now(), 'raayonit', options.source ?? (options.guarded ? 'nightly' : 'manual'))
     report.counts.changesRecorded = result.created
+    report.counts.suppressed = result.suppressed.length
     // Only what is new this run is reported: names already waiting for review (or identical updates) are not announced again.
     report.added = report.added.filter((a) => result.fresh.some((f) => f.kind === 'added' && f.key === a.key))
     report.archived = report.archived.filter((a) => result.fresh.some((f) => f.kind === 'removed' && (f.payload as { offerId?: string } | null)?.offerId === a.id))

@@ -3,6 +3,7 @@ import { FieldValue, Timestamp, type Firestore } from 'firebase-admin/firestore'
 import { PaymentError } from '@/lib/payments/paymentValidation'
 import { syncRaayonitCatalog, type SnapshotBrand, type TranslateBatch } from '../raayonitCatalogSync'
 import { BUSINESS_CHANGES_COLLECTION } from './types'
+import { closeDuplicatePending, releaseOpenLock } from './businessChanges'
 import { branchKey } from '../raayonitBranchDrift'
 import { branchLockId, type BranchLock } from '../raayonitChangeHash'
 import { branchCounters, removeBranches } from '../raayonitSafeApply'
@@ -57,7 +58,7 @@ async function rememberDecision(card: ResolvedCard | null, change: Change, lock:
   await card.ref.set({ ...(typeof change.contentHash === 'string' ? { reviewedHashes: FieldValue.arrayUnion(change.contentHash) } : {}), ...(lock ? { branchLocks: locks } : {}) }, { merge: true })
 }
 
-export async function approveBusinessChange(db: Firestore, changeId: string, actor: string, displayEnabled: boolean, deps: ApprovalDeps = {}): Promise<{ applied: Applied }> {
+export async function approveBusinessChange(db: Firestore, changeId: string, actor: string, displayEnabled: boolean, deps: ApprovalDeps = {}): Promise<{ applied: Applied; duplicates?: string[] }> {
   const peek = await db.collection(BUSINESS_CHANGES_COLLECTION).doc(changeId).get()
   const needsFlag = !peek.exists || !ACKNOWLEDGE_KINDS.includes(String(peek.data()!.kind))
   if (needsFlag && !displayEnabled) throw new PaymentError('Raayonit display is switched off, so changes cannot go live. Enable the flag first.', 409)
@@ -78,14 +79,14 @@ export async function approveBusinessChange(db: Firestore, changeId: string, act
       change.payload = { ...change.payload, reuseOfferId: reuseCard.id }
       await ref.update({ payload: change.payload })
     }
-    const known = change.payload.known === true
+    // One step: approving a new business publishes it (a business with no bundled image shows the Raayonit mark; its category can be edited later).
     const later: (() => Promise<void>)[] = []
     await (deps.apply ?? syncRaayonitCatalog)(db, {
       brands: [brand], origin: deps.origin ?? 'https://golandly.com', translateBatch: deps.translateBatch, after: (t) => { later.push(t) },
-      partial: { decide: () => (known ? { published: true, pending: false } : { published: false, pending: true }), reuse },
+      partial: { decide: () => ({ published: true, pending: false }), reuse },
     })
     for (const t of later) await t()
-    applied = known ? 'published' : 'staged'
+    applied = 'published'
   } else if (change.kind === 'removed') {
     const card = await cardOf(db, ref, change)
     if (!card) applied = 'card_missing'
@@ -111,10 +112,14 @@ export async function approveBusinessChange(db: Firestore, changeId: string, act
   }
   if (applied === 'acknowledged') await rememberDecision(await cardOf(db, ref, change), change, null)
   await ref.update({ status: 'approved', decidedAt: now, decidedBy: actor, ...(applied === 'card_missing' ? { resolvedReason: 'card_missing' } : {}) })
-  return { applied }
+  // The same business recorded on earlier nights leaves the list with it, and the business is free to be recorded again later.
+  const duplicates = await closeDuplicatePending(db, changeId, change, 'approved', actor, now)
+  await releaseOpenLock(db, changeId, change, duplicates)
+  return { applied, ...(duplicates.length ? { duplicates } : {}) }
 }
 
-export async function dismissBusinessChange(db: Firestore, changeId: string, actor: string): Promise<void> {
+/** Dismisses a change; returns the ids of the same business's older pending duplicates it closed too. */
+export async function dismissBusinessChange(db: Firestore, changeId: string, actor: string): Promise<string[]> {
   const ref = db.collection(BUSINESS_CHANGES_COLLECTION).doc(changeId)
   const snap = await ref.get()
   if (!snap.exists) throw new PaymentError('Change not found.', 404)
@@ -123,7 +128,12 @@ export async function dismissBusinessChange(db: Firestore, changeId: string, act
   const change = snap.data()!
   const card = change.kind === 'added' ? null : await cardOf(db, ref, change)
   await rememberDecision(card, change, change.kind === 'branches_removed' ? 'keep' : null)
-  await ref.update({ status: 'dismissed', decidedAt: Timestamp.now(), decidedBy: actor, ...(change.kind !== 'added' && !card ? { resolvedReason: 'card_missing' } : {}) })
+  const now = Timestamp.now()
+  // A dismissed new business stays dismissed while Raayonit lists the same content (its fingerprint is read back from this row: no resolvedReason).
+  await ref.update({ status: 'dismissed', decidedAt: now, decidedBy: actor, ...(change.kind !== 'added' && !card ? { resolvedReason: 'card_missing' } : {}) })
+  const duplicates = await closeDuplicatePending(db, changeId, change, 'dismissed', actor, now)
+  await releaseOpenLock(db, changeId, change, duplicates)
+  return duplicates
 }
 
 /**
