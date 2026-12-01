@@ -5,9 +5,8 @@ import { Archive, ArrowLeftRight, CirclePlus, MapPinOff, PenLine, RotateCcw, typ
 import { formatIsraeliDateTime } from '@/lib/admin/formatDate'
 import type { LabelLang } from '@/lib/inventory/raayonitChangeLabels'
 import type { ChangedRow } from '@/lib/inventory/raayonitChangedList'
-import { InlineError, linesOf, type RowError } from '@/components/admin/inventory/ChangedCard'
+import { ApproveIgnore, InlineError, linesOf, type RowError } from '@/components/admin/inventory/changeLines'
 import { useAdminT } from '@/lib/admin/translations'
-import { PRIMARY_BUTTON } from '@/components/admin/formStyles'
 
 type T = ReturnType<typeof useAdminT>['t']
 
@@ -32,7 +31,7 @@ export const kindOf = (row: ChangedRow): string => (row.kind === 'added' && row.
 export function tableLinesOf(row: ChangedRow, t: T, lang: LabelLang): { what: ReactNode; before: ReactNode; after: ReactNode }[] {
   if (row.group === 'added') return [{ what: t('rc.chg.added.what'), before: t(row.returning ? 'rc.chg.added.beforeReturning' : 'rc.chg.added.before'), after: t('rc.tbl.afterPublish') }]
   if (row.group === 'removed') return [{ what: t('rc.chg.removed.what'), before: t('rc.chg.removed.before'), after: t('rc.tbl.afterArchive') }]
-  return linesOf(row, t, lang)
+  return linesOf(row, lang)
 }
 
 const ltr = (s: string) => <bdi dir="ltr" className="whitespace-nowrap tabular-nums">{s}</bdi>
@@ -71,12 +70,7 @@ function Notes({ row, t }: { row: ChangedRow; t: T }) {
 
 function Action({ row, t, actions }: { row: ChangedRow; t: T; actions?: TableActions }) {
   if (!actions) return <span className="text-xs text-adm-muted">{t(`rc.changed.status.${row.status}` as 'rc.changed.status.approved')}</span>
-  return (
-    <span className="flex flex-col items-stretch gap-1 sm:items-start">
-      <button type="button" className={`${PRIMARY_BUTTON} min-h-11 w-full sm:w-auto`} disabled={actions.busy} onClick={() => actions.onApprove(row)} data-testid="approve">{t('rc.tbl.approve')}</button>
-      <button type="button" className="inline-flex min-h-11 items-center justify-center rounded-lg px-2 text-[13px] text-adm-muted underline-offset-4 hover:text-adm-text hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-adm-accent disabled:opacity-50 sm:justify-start" disabled={actions.busy} onClick={() => actions.onIgnore(row)} data-testid="ignore">{t('rc.tbl.ignore')}</button>
-    </span>
-  )
+  return <ApproveIgnore t={t} busy={actions.busy} onApprove={() => actions.onApprove(row)} onIgnore={() => actions.onIgnore(row)} />
 }
 
 export default function ChangesTable({ rows, actions, errors = {}, testId = 'changes-table' }: { rows: readonly ChangedRow[]; actions?: TableActions; errors?: Record<string, RowError>; testId?: string }) {

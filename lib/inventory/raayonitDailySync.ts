@@ -3,8 +3,8 @@ import { FieldValue, Timestamp, type Firestore } from 'firebase-admin/firestore'
 import { officialBrandName } from './raayonitBrandNames'
 import { indexUrl, networkUrl, parseNetworkIndex, parseNetworkPage, RAAYONIT_BASE, RAAYONIT_VOUCHER_NUM, type RaayonitBrand } from './raayonitCatalog'
 import { bundledCatalog, syncRaayonitCatalog, type SnapshotBrand, type TranslateBatch } from './raayonitCatalogSync'
-import { classifyAdded, diffCatalog, identitiesOf, parseLiveDirectory, type AddedKind, type CatalogDiff, type ExistingCard, type LiveDirectory, type LiveEntry } from './raayonitLiveDiff'
-import { brandOfRow, groupListing, isSuspended, parseSupplierInfo, type SupplierInfo } from './raayonitListing'
+import { classifyAdded, diffCatalog, identitiesOf, isArchivedCard, parseLiveDirectory, type AddedKind, type CatalogDiff, type ExistingCard, type LiveDirectory, type LiveEntry } from './raayonitLiveDiff'
+import { brandOfRow, groupListing, isSuspended, parseSupplierInfo, type ListingRow, type SupplierInfo } from './raayonitListing'
 import { finalizeCatalog } from './raayonitSanitize'
 import { parsePrintList, printIdentitySet, printListUrl, printProblem } from './raayonitPrintList'
 import { applyPrintReconcile, planPrintReconcile, readReconCards } from './raayonitPrintReconcile'
@@ -14,6 +14,7 @@ import { branchDrift, type DriftReport } from './raayonitBranchDrift'
 import { applySafeToCards, driftRecords } from './raayonitDriftApply'
 import { parseStructuredChanges, type StructuredChange } from './raayonitChangeLabels'
 import { coveringCards, isNetworkKey, redundantNetworkCards, redundantRetireFields } from './raayonitRedundantNetwork'
+import { mergeNetworkMembers, networkMembership, networkRefs } from './raayonitNetworkMembers'
 import { applyStaleSettle, planStaleSettle, readPendingChanges, type StaleReason } from './raayonitStaleChanges'
 import { methodChanges, methodFingerprint, methodStructured, recordBusinessChanges, snapshotOf, SNAPSHOT_DOC, type ChangeSource, type MethodSnapshot, type RecordedChange } from './ledger/businessChanges'
 
@@ -119,6 +120,7 @@ const cardOf = (id: string, d: FirebaseFirestore.DocumentData): ExistingCard => 
   retiredReason: typeof d.retiredReason === 'string' ? d.retiredReason : undefined,
   superseded: typeof d.supersededBy === 'string' && d.supersededBy !== '',
   rejected: d.reviewRejectedAt instanceof Timestamp,
+  category: typeof d.category === 'string' ? d.category : undefined,
   branchLocks: d.branchLocks && typeof d.branchLocks === 'object' ? (d.branchLocks as Record<string, 'keep' | 'removed'>) : undefined,
   reviewedHashes: Array.isArray(d.reviewedHashes) ? d.reviewedHashes.filter((h: unknown): h is string => typeof h === 'string') : undefined,
   branches: Array.isArray(d.branches) ? d.branches.filter((b: unknown): b is Record<string, unknown> => !!b && typeof b === 'object').map((b: Record<string, unknown>) => ({ name: String(b.name ?? ''), address: String(b.address ?? ''), phone: String(b.phone ?? ''), kosher: b.kosher === true })) : undefined,
@@ -180,10 +182,8 @@ export function changeProblem(diff: Pick<CatalogDiff, 'removed' | 'added' | 'rea
 
 const emptyCounts = (): SyncReport['counts'] => ({ rows: 0, liveBrands: 0, existing: 0, added: 0, addedKnown: 0, pendingReview: 0, reactivated: 0, archived: 0, unchanged: 0 })
 
-/** The brand behind one live entry, with the detail panes of just its rows (or its network page). Null when it turns out to be suspended or junk. */
-async function buildBrand(fetcher: typeof fetch, live: LiveDirectory, entry: LiveEntry, indexLogos: Map<string, string>): Promise<RaayonitBrand | null> {
-  if (entry.source === 'network') return parseNetworkPage((await getText(fetcher, networkUrl(entry.key))).text, entry.key, indexLogos.get(entry.key) ?? '')
-  const rows = live.rows.filter((r) => !isSuspended(r.title) && brandOfRow(r).key === entry.key)
+/** The detail panes (image, notes, description) of some listing rows, four at a time. A pane that fails only leaves that row without its notes. */
+async function detailPanes(fetcher: typeof fetch, rows: readonly ListingRow[]): Promise<Map<string, SupplierInfo>> {
   const infos = new Map<string, SupplierInfo>()
   for (let i = 0; i < rows.length; i += 4) {
     await Promise.all(rows.slice(i, i + 4).map(async (row) => {
@@ -193,7 +193,24 @@ async function buildBrand(fetcher: typeof fetch, live: LiveDirectory, entry: Liv
       } catch { /* a missing detail pane only leaves that row without its notes */ }
     }))
   }
-  return groupListing(rows, live.sections, infos).brands.find((b) => b.key === entry.key) ?? null
+  return infos
+}
+
+/**
+ * The brand behind one live entry, with the detail panes of just its rows (or its network page). A network takes its own "{Network} - {City}" listing
+ * rows (`members`: listing key -> network key), so it is one business with their kosher flags and descriptions. Null when it is suspended or junk.
+ */
+async function buildBrand(fetcher: typeof fetch, live: LiveDirectory, entry: LiveEntry, indexLogos: Map<string, string>, members: ReadonlyMap<string, string> = new Map()): Promise<RaayonitBrand | null> {
+  const rowsOf = (keys: ReadonlySet<string>) => live.rows.filter((r) => !isSuspended(r.title) && keys.has(brandOfRow(r).key))
+  if (entry.source === 'network') {
+    const network = parseNetworkPage((await getText(fetcher, networkUrl(entry.key))).text, entry.key, indexLogos.get(entry.key) ?? '')
+    const memberKeys = new Set([...members].filter(([, net]) => net === entry.key).map(([key]) => key))
+    if (!network || memberKeys.size === 0) return network
+    const rows = rowsOf(memberKeys)
+    return mergeNetworkMembers(network, groupListing(rows, live.sections, await detailPanes(fetcher, rows)).brands)
+  }
+  const rows = rowsOf(new Set([entry.key]))
+  return groupListing(rows, live.sections, await detailPanes(fetcher, rows)).brands.find((b) => b.key === entry.key) ?? null
 }
 
 async function claim(db: Firestore, date: string, now: number): Promise<'claimed' | 'already-ran' | 'in-progress'> {
@@ -266,7 +283,10 @@ export async function runDailySync(db: Firestore, options: DailySyncOptions = {}
     try { drift = branchDrift(live, existing) } catch (err) { console.error('[raayonit-sync] branch drift check failed', err) } // never blocks the sync
     // A named brand the print page does not list is not added; a network page is known by number only and is judged once it has a name.
     let entries = live.entries.filter((e) => !e.nameHe || identitiesOf(e.nameHe, e.nameEn).some((i) => printed.has(i)))
-    let diff = diffCatalog(entries, existing)
+    // A network's own "{Network} - {City}" listing rows are its branches, never a business of their own (raayonitNetworkMembers.ts).
+    const membersOf = (list: readonly LiveEntry[]) => networkMembership(list, networkRefs(list, existing.filter((c) => !isArchivedCard(c))), live.rows)
+    let members = membersOf(entries)
+    let diff = diffCatalog(entries, existing, members)
     if (diff.unresolved.length > 0) {
       if (diff.unresolved.length > MAX_ADDITIONS) {
         const keys = diff.unresolved.map((e) => e.key)
@@ -280,7 +300,8 @@ export async function runDailySync(db: Firestore, options: DailySyncOptions = {}
         } catch { /* skipped: it is looked at again tomorrow */ }
       }
       entries = entries.filter((e) => !diff.unresolved.includes(e)).concat([...named.values()])
-      diff = diffCatalog(entries, existing)
+      members = membersOf(entries)
+      diff = diffCatalog(entries, existing, members)
     }
     const active = existing.filter((c) => /^raayonit:[^:]+$/.test(c.sourceKey) && c.sourceKey !== brandSourceKey('general')).length
     const counts = { ...emptyCounts(), rows: live.rows.length, liveBrands: entries.length, existing: active, unchanged: diff.unchanged }
@@ -321,11 +342,11 @@ export async function runDailySync(db: Firestore, options: DailySyncOptions = {}
     const wanted = [...diff.added.map((entry) => ({ entry, card: null as ExistingCard | null })), ...diff.reactivated]
     for (const { entry, card } of wanted) {
       let brand: RaayonitBrand | null = null
-      try { brand = (await buildBrand(fetcher, live, entry, indexLogos)) } catch (err) { console.error('[raayonit-sync] could not read', entry.key, err) }
+      try { brand = (await buildBrand(fetcher, live, entry, indexLogos, members)) } catch (err) { console.error('[raayonit-sync] could not read', entry.key, err) }
       const final = brand ? finalizeCatalog([brand])[0] : undefined
       if (!final) continue
       // A network page that only groups businesses we hold as their own cards is never added or revived as a card of its own.
-      const covered = isNetworkKey(final.key) ? coveringCards(final.key, final.branches, liveOthers) : null
+      const covered = isNetworkKey(final.key) ? coveringCards(final.key, final.branches, liveOthers, undefined, { nameHe: final.nameHe, category: final.category }) : null
       if (covered) { report.redundant!.push({ key: final.key, nameHe: final.nameHe, coveredBy: covered, retired: false }); continue }
       const kind = classifyAdded({ nameHe: final.nameHe, nameEn: final.nameEn, hasLogo: bundledLogos.get(final.key) === true, hasGlossaryName: officialBrandName(final.nameHe, 'en') !== null })
       kinds.set(final.key, kind)

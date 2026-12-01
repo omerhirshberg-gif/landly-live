@@ -2,8 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { Timestamp } from 'firebase-admin/firestore'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { MemoryFirestore } from '../helpers/memoryFirestore'
-import ChangedCard from '@/components/admin/inventory/ChangedCard'
-import { translate } from '@/lib/admin/translations'
+import ChangesTable from '@/components/admin/inventory/ChangesTable'
 import { recordBusinessChanges, type RecordedChange } from '@/lib/inventory/ledger/businessChanges'
 import { approveBusinessChange, dismissBusinessChange } from '@/lib/inventory/ledger/businessChangeApproval'
 import { changeFingerprint, openLockId, suppressionOf } from '@/lib/inventory/raayonitChangeIdentity'
@@ -18,6 +17,11 @@ import { applyStaleSettle, planStaleSettle, readPendingChanges } from '@/lib/inv
 // "ADAM HOTELS" added on two), and a business we already hold ("אווזי תל אביב") coming back every night as a new business.
 
 vi.mock('server-only', () => ({}))
+const lang = vi.hoisted(() => ({ current: 'he' as 'he' | 'en' }))
+vi.mock('@/lib/admin/translations', async (orig) => {
+  const real = await orig<typeof import('@/lib/admin/translations')>()
+  return { ...real, useAdminT: () => ({ t: (k: string, v?: Record<string, unknown>) => real.translate(lang.current, k as never, v as never), tn: () => '', locale: lang.current, dir: lang.current === 'he' ? 'rtl' : 'ltr' }) }
+})
 
 let store: MemoryFirestore
 const db = () => store.db as never
@@ -181,24 +185,25 @@ describe('the mirror keeps the settle reason and the lock in step', () => {
   })
 })
 
-describe('the Changed businesses card', () => {
-  const t = (locale: 'he' | 'en') => ((key: string, vars?: Record<string, string | number>) => translate(locale, key as never, vars)) as never
-  const render = (data: Record<string, unknown>, locale: 'he' | 'en', extra: Record<string, unknown> = {}) =>
-    renderToStaticMarkup(<ChangedCard row={{ ...changedRowOf('r1', { supplierId: 'raayonit', kind: 'added', key: '259', nameHe: 'ADAM HOTELS', status: 'pending', ...data }, '2026-11-30T02:00:00.000Z'), ...extra }} t={t(locale)} locale={locale} />)
+describe('the review table row of a changed business', () => {
+  const render = (data: Record<string, unknown>, locale: 'he' | 'en', extra: Record<string, unknown> = {}) => {
+    lang.current = locale
+    return renderToStaticMarkup(<ChangesTable rows={[{ ...changedRowOf('r1', { supplierId: 'raayonit', kind: 'added', key: '259', nameHe: 'ADAM HOTELS', status: 'pending', ...data }, '2026-11-30T02:00:00.000Z'), ...extra }]} />)
+  }
   it('a business coming back is "back on Raayonit", not "not in the catalogue"', () => {
     const back = render({ payload: { reuseOfferId: 'old', known: true } }, 'he')
-    expect(back).toContain('חזר לרעיונית, ממתין לאישור')
+    expect(back).toContain('חזר לרעיונית')
     expect(back).toContain('היה בקטלוג והוסר')
     expect(back).not.toContain('לא היה בקטלוג')
     expect(render({ payload: { revived: true } }, 'en')).toContain('Was in the catalogue, removed')
     const fresh = render({ payload: { known: false } }, 'he')
-    expect(fresh).toContain('עסק חדש, ממתין לאישור')
+    expect(fresh).toContain('עסק חדש')
     expect(fresh).toContain('לא היה בקטלוג')
   })
-  it('shows the nights recorded as a left-to-right number and the settle reason, in Hebrew right to left', () => {
+  it('shows the nights recorded as a left-to-right number and the settle reason', () => {
     const html = render({ payload: {} }, 'he', { nights: 4 })
-    expect(html).toContain('dir="rtl"')
     expect(html).toMatch(/נרשם בלילות: <bdi dir="ltr"[^>]*>4<\/bdi>/)
+    expect(render({ status: 'dismissed', resolvedReason: 'network_member', payload: {} }, 'he')).toContain('רשימת העיר של הרשת')
     expect(render({ status: 'dismissed', resolvedReason: 'duplicate', payload: {} }, 'en')).toContain('Closed as a duplicate')
     expect(render({ payload: {} }, 'en', { nights: 1 })).not.toContain('Nights recorded')
   })

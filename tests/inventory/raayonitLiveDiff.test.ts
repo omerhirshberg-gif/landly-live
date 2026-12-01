@@ -297,3 +297,53 @@ describe('diff and classification', () => {
     expect(classifyAdded({ nameHe: 'מסעדת הניסוי', nameEn: '', hasLogo: true, hasGlossaryName: true })).toBe('unknown')
   })
 })
+
+// SORA SPA (Dec 1 2026): a new network page (NetworkNum=263) whose eight Tel Aviv hotel spas the listing also shows as eight "SORA SPA - תל אביב"
+// rows. The sync recorded two new businesses; it must record ONE, the network, with its logo and all eight spas.
+describe('a new network and its own "{Network} - {City}" listing rows', () => {
+  const SORA = 'SORA SPA - תל אביב'
+  const SPAS = ['מלון פיורי 41, מונטיפיורי 41, תל אביב', 'מלון אבי, אלנבי 34, תל אביב', 'מלון סבוי, גאולה 5, תל אביב', 'מלון סאם אנד בלונדי, שינקין 20, תל אביב',
+    'מלון BY14, בן יהודה 14, תל אביב', 'מלון ריספשיין, בן עמי 14, תל אביב', 'ספא רוטשילד 22, תל אביב', 'מלון 1935, ברנר 5, תל אביב']
+  const row = (a: string, i: number) => `<div class="row supplier_item_4" id="summary_row_${9900 + i}" regid="1" stypeid="4" rtype="summary" rowid="${9900 + i}" vid="253" sid="${12447 + i}" kashrut="${i === 2 ? 1 : 0}">
+    <div class="title"><b>${SORA}</b></div><div class="address phone-hide">${a}&nbsp;</div><div class="phones phone-hide">054-7637601&nbsp;</div><div class="website phone-hide"></div></div>
+    <div class="details supplier_item_4" id="info_row_${9900 + i}" rtype="info"><div id="info_cont_${9900 + i}">&nbsp;</div></div>`
+  const at = HTML.indexOf('<div class="row supplier_item_4"')
+  const net = HTML.indexOf('<td><a href="inPage.asp?catID=3&VoucherNum=253&ShowNetworks=1&NetworkNum=25"')
+  const LOGO = 'https://raayonit.blob.core.windows.net/website/VouchersImg/sora.jpg'
+  const PAGE = `${HTML.slice(0, net)}<td><a href="inPage.asp?catID=3&VoucherNum=253&ShowNetworks=1&NetworkNum=263" target="_self"><img src="${LOGO}" /></a></td>${HTML.slice(net, at)}${SPAS.map(row).join('\n')}${HTML.slice(at)}`
+  const NETWORK_PAGE = `<div class="current"><a href="#">SORA SPA</a></div>
+    <table><tr><td style="width:1px;"><div><img src="${LOGO}"></div></td><td><div>- בתיאום מראש בלבד</div></td></tr></table>
+    ${SPAS.map((a) => `<div rtype="summary"><b>${SORA}</b><div class="address">${a}</div><div class="phones">054-7637601</div></div>`).join('\n')}`
+  const PANE = '<img src="https://www.raayonit.co.il/data/x.jpg"><table><tr><td style="color: #777">ספא בוטיק במלון</td></tr></table>'
+  const fetcher = (print: string): typeof fetch => (async (url: RequestInfo | URL) => {
+    const u = String(url)
+    if (u.includes('SupplierVoucherInfo')) return reply(PANE)
+    if (u.includes('printPriceListVoucher')) return reply(print)
+    if (u.includes('NetworkNum=263')) return reply(NETWORK_PAGE)
+    return reply(PAGE)
+  }) as typeof fetch
+
+  it('records one new business, the network, with its logo, all eight spas titled by venue, and the listing\'s kosher flag and description', async () => {
+    const print = printWith([SORA]); fileCards(fake, print)
+    const r = await run({}, PAGE, { fetcher: fetcher(print) })
+    expect(r.status).toBe('ok')
+    expect(r.added.map((a) => a.key)).toEqual(['263'])
+    const added = fake.changes().filter((c) => c.kind === 'added')
+    expect(added.map((c) => c.key)).toEqual(['263'])
+    const brand = added[0]!.payload.brand as { nameHe: string; logoUrl: string; branches: { name: string; address: string; kosher?: boolean; note?: string; city?: string }[] }
+    expect(brand.nameHe).toBe('SORA SPA')
+    expect(brand.logoUrl).toBe(LOGO)
+    expect(brand.branches).toHaveLength(8)
+    expect(brand.branches.map((b) => b.name)).toEqual(['מלון פיורי 41', 'מלון אבי', 'מלון סבוי', 'מלון סאם אנד בלונדי', 'מלון BY14', 'מלון ריספשיין', 'ספא רוטשילד 22', 'מלון 1935'])
+    expect(brand.branches.find((b) => b.name === 'מלון סבוי')).toMatchObject({ kosher: true, city: 'תל אביב' })
+    expect(brand.branches.every((b) => b.note === 'ספא בוטיק במלון')).toBe(true)
+  })
+  it('once the network card is live, its listing rows are that card: nothing new, nothing removed', async () => {
+    fake.seed('offers', 'o-263', { fulfillmentType: 'raayonit_pool', sourceKey: 'raayonit:263', brandName: 'SORA SPA', published: true, businessTranslations: { en: { businessName: 'SORA SPA' } } })
+    const print = printWith([SORA]); fileCards(fake, print)
+    const r = await run({}, PAGE, { fetcher: fetcher(print) })
+    expect(r.status).toBe('ok')
+    expect(r.counts).toMatchObject({ added: 0, archived: 0 })
+    expect(fake.changes().filter((c) => c.kind === 'added' || c.kind === 'removed')).toEqual([])
+  })
+})

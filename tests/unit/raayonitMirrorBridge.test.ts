@@ -267,7 +267,6 @@ describe('admin pills and scroll reveal', () => {
     expect(panel).toContain("scrollRevealIntoView(panelRef.current, 'top')")
     expect(panel).toContain('onToggle=')
     expect(panel).toContain('scrollRevealIntoView(sec)')
-    expect(readFileSync('components/admin/inventory/ChangedCard.tsx', 'utf8')).toContain("scrollRevealIntoView(itemRef.current, 'nearest')")
   })
   it('respects reduced motion and clears the sticky header', () => {
     const src = readFileSync('lib/admin/scrollReveal.ts', 'utf8')

@@ -12,7 +12,8 @@ import { mirrorCards, mirrorInfo } from '@/lib/inventory/raayonitMirrorBridge'
 // raayonitSyncPending:true) and reach no member until approved here.
 //   GET   the latest sync run and the pending partners.
 //   POST  { action: 'approve' | 'reject', ids, category? }  approve publishes (the optional category replaces the sync's guess);
-//         reject keeps the draft hidden (never deletes it) and the daily sync leaves that brand alone.
+//         reject keeps the draft hidden (never deletes it) and the daily sync leaves that brand alone. A draft that is not on the site yet (not archived,
+//         replaced or already rejected) is decided the same way, so every new business in the review tab has the one Approve / Ignore pair.
 export async function GET(request: Request) {
   const authError = requireAdminAuth(request)
   if (authError) return authError
@@ -48,8 +49,10 @@ export async function POST(request: Request) {
   const db = getAdminDb()
   const refs = (ids as string[]).map((id) => db.collection('offers').doc(id))
   const docs = await db.getAll(...refs)
-  // Only a card still waiting for review can be changed here, whatever ids were sent.
-  const targets = docs.filter((d) => d.exists && d.data()?.raayonitSyncPending === true && d.data()?.fulfillmentType === 'raayonit_pool')
+  // Only a card still waiting for review (staged, or a draft never decided) can be changed here, whatever ids were sent.
+  const undecided = (o: FirebaseFirestore.DocumentData) => o.raayonitSyncPending === true
+    || (o.published === false && !o.archivedReason && !o.supersededBy && !o.reviewRejectedAt && typeof o.sourceKey === 'string' && /^raayonit:[^:]+$/.test(o.sourceKey))
+  const targets = docs.filter((d) => d.exists && d.data()?.fulfillmentType === 'raayonit_pool' && undecided(d.data()!))
   if (targets.length > 0) {
     const batch = db.batch()
     for (const doc of targets) {

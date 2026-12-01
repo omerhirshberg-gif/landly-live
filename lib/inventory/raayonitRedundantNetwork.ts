@@ -5,10 +5,14 @@
 //   - a network brand built for an addition or a revival is not recorded or created.
 // The rule is about content, never a fixed number: a network is redundant only while EVERY one of its branches is another live card's own
 // business (same business name by the shared identity rule, and the same address when both have one). A network with any branch of its own
-// (a chain whose branches are just its own name at malls) is never redundant. Pure: the sync, the cleanup script and the tests share it.
+// (a chain whose branches are just its own name at malls) is never redundant. Two more guards keep a network that IS a business of its own:
+//   - a card of another kind never covers a branch (SORA SPA's branches sit in hotels we hold as cards, but a spa is not the hotel it is in);
+//   - the network's own city listing ("SORA SPA - תל אביב") never covers it: that card is the duplicate, not the network.
+// Pure: the sync, the cleanup script and the tests share it.
 import { branchKey } from './raayonitBranchDrift'
 import { brandIdentities } from './raayonitIdentity'
 import { isArchivedCard, type ExistingCard } from './raayonitLiveDiff'
+import { isOwnName } from './raayonitNetworkNames'
 
 export const REDUNDANT_NETWORK_REASON = 'redundant network card: its businesses have their own cards'
 
@@ -17,11 +21,15 @@ export const isNetworkKey = (key: string): boolean => /^\d+$/.test(keyOf(key))
 const isLiveCard = (c: ExistingCard) => /^raayonit:[^:]+$/.test(c.sourceKey) && c.sourceKey !== 'raayonit:general' && !isArchivedCard(c) && c.published
 
 interface BranchLike { name?: string; address?: string }
+/** What is known about the network itself: its name (to recognise its own city listing) and its category. */
+export interface NetworkFacts { nameHe?: string; category?: string }
 
 /** For each branch of a network, the id of the other live card that IS that business; null when the network is not redundant. */
-export function coveringCards(networkKey: string, branches: readonly BranchLike[], cards: readonly ExistingCard[], selfId?: string): string[] | null {
+export function coveringCards(networkKey: string, branches: readonly BranchLike[], cards: readonly ExistingCard[], selfId?: string, network: NetworkFacts = {}): string[] | null {
   if (!isNetworkKey(networkKey) || branches.length === 0) return null
-  const others = cards.filter((c) => c.id !== selfId && isLiveCard(c) && !isNetworkKey(c.sourceKey))
+  const others = cards.filter((c) => c.id !== selfId && isLiveCard(c) && !isNetworkKey(c.sourceKey)
+    && !(network.category && c.category && network.category !== c.category)
+    && !(network.nameHe && isOwnName(c.brandName, network.nameHe, c.branches?.[0]?.address ?? '')))
   const covers: string[] = []
   for (const b of branches) {
     const names = new Set(brandIdentities(b.name ?? ''))
@@ -37,7 +45,7 @@ export function coveringCards(networkKey: string, branches: readonly BranchLike[
 /** The live network cards that are redundant now, each with the card that covers its first branch (written as supersededBy). */
 export function redundantNetworkCards(cards: readonly ExistingCard[]): { card: ExistingCard; coveredBy: string[] }[] {
   return cards.filter((c) => isLiveCard(c) && isNetworkKey(c.sourceKey)).flatMap((c) => {
-    const covered = coveringCards(c.sourceKey, c.branches ?? [], cards, c.id)
+    const covered = coveringCards(c.sourceKey, c.branches ?? [], cards, c.id, { nameHe: c.brandName, category: c.category })
     return covered ? [{ card: c, coveredBy: covered }] : []
   })
 }
