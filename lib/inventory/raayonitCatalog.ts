@@ -1,4 +1,5 @@
 import { cleanBrandTerms } from './raayonitTermsCleanup'
+import { withVenueTitles } from './raayonitNetworkNames'
 // Raayonit's "תו על" (VoucherNum=253) catalogue: which brands honour it, at which branches, how, and with what
 // fine print. Pure (no I/O, no Firebase), so the server sync, the Excel importer and the tests share it.
 // Sources: the public pages (parseNetworkIndex / parseNetworkPage) and a supplier sheet (parseBrandsSheet).
@@ -200,7 +201,8 @@ export function parseNetworkPage(html: string, key: string, indexLogo = ''): Raa
     siteUrl: info?.[3] ?? '',
     restrictions,
     methods: inferMethods(restrictions),
-    branches,
+    // Branches that all repeat the network's own name ("SORA SPA - תל אביב" at eight hotels) are titled by the venue they sit in.
+    branches: withVenueTitles(nameHe, branches),
   }
 }
 

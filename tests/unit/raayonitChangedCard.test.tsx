@@ -1,12 +1,16 @@
 import { renderToStaticMarkup } from 'react-dom/server'
-import { readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
-import ChangedCard from '@/components/admin/inventory/ChangedCard'
+import { existsSync, readFileSync } from 'node:fs'
+import { describe, expect, it, vi } from 'vitest'
+import ChangesTable from '@/components/admin/inventory/ChangesTable'
 import { describeChange, legacyChanges, summaryCount } from '@/lib/inventory/raayonitChangeLabels'
-import { changedRowOf } from '@/lib/inventory/raayonitChangedList'
-import { translate } from '@/lib/admin/translations'
+import { changedRowOf, type ChangedRow } from '@/lib/inventory/raayonitChangedList'
 
-const t = (locale: 'he' | 'en') => ((key: string, vars?: Record<string, string | number>) => translate(locale, key as never, vars)) as never
+const lang = vi.hoisted(() => ({ current: 'he' as 'he' | 'en' }))
+vi.mock('@/lib/admin/translations', async (orig) => {
+  const real = await orig<typeof import('@/lib/admin/translations')>()
+  return { ...real, useAdminT: () => ({ t: (k: string, v?: Record<string, unknown>) => real.translate(lang.current, k as never, v as never), tn: () => '', locale: lang.current, dir: lang.current === 'he' ? 'rtl' : 'ltr' }) }
+})
+const render = (rows: ChangedRow[], locale: 'he' | 'en') => { lang.current = locale; return renderToStaticMarkup(<ChangesTable rows={rows} />) }
 const at = '2026-11-30T02:01:00Z'
 const legacyRow = (details: string[], summary = 'branches +1, branches -1, phones 1, kosher 1') => changedRowOf('l1', { kind: 'updated', key: 'raayonit:1', nameHe: 'קפה נעמי', nameEn: 'Cafe Naomi', after: summary, payload: { details }, status: 'pending' }, at)
 
@@ -51,15 +55,14 @@ describe('describeChange in English', () => {
   })
 })
 
-describe('ChangedCard', () => {
+describe('the review table (ChangesTable)', () => {
   const structured = changedRowOf('s1', { kind: 'updated', key: 'raayonit:1', nameHe: 'קפה נעמי', nameEn: 'Cafe Naomi', after: 'x', status: 'approved', source: 'nightly', payload: { changes: [
     { businessId: 'raayonit:1', businessName: 'קפה נעמי', changeType: 'kosher', branch: 'קניון ביאליק, רמת גן', before: 'false', after: 'true' },
     { businessId: 'raayonit:1', businessName: 'קפה נעמי', changeType: 'phone', branch: 'הרצל 1, תל אביב', before: '03-1111111', after: '' },
   ] } }, at)
-  const html = renderToStaticMarkup(<ChangedCard row={structured} t={t('he')} locale="he" />)
-  it('renders a four-column RTL Before / After table with the sync time', () => {
-    expect(html).toContain('dir="rtl"')
-    for (const h of ['מה שונה (סניף / שדה)', 'לפני', 'אחרי', 'מועד סנכרון']) expect(html).toContain(`>${h}</th>`)
+  const html = render([structured], 'he')
+  it('renders a Hebrew Before / After table with the sync time, one row per changed branch', () => {
+    for (const h of ['עסק', 'מה שונה (סניף / שדה)', 'לפני', 'אחרי', 'מועד סנכרון']) expect(html).toContain(`>${h}</th>`)
     expect(html).toContain('כשרות')
     expect(html).toContain('<bdi dir="auto">קניון ביאליק, רמת גן</bdi>')
     expect(html).toContain('לא כשר')
@@ -72,11 +75,11 @@ describe('ChangedCard', () => {
   it('stacks below 640px without a sideways scroll', () => {
     expect(html).toContain('hidden w-full table-fixed')
     expect(html).toContain('sm:table')
-    expect(html).toContain('space-y-2 sm:hidden')
+    expect(html).toContain('space-y-2.5 sm:hidden')
     expect(html).not.toContain('overflow-x')
   })
   it('never shows a raw English change string, an arrow or an emoji', () => {
-    const legacy = renderToStaticMarkup(<ChangedCard row={legacyRow(['kosher, קניון ביאליק, רמת גן: false -> true', 'whatever'])} t={t('he')} locale="he" />)
+    const legacy = render([legacyRow(['kosher, קניון ביאליק, רמת גן: false -> true', 'whatever'])], 'he')
     for (const markup of [html, legacy]) {
       const out = markup.replace(/<[^>]*>/g, ' ')
       expect(out).not.toContain('->')
@@ -86,24 +89,24 @@ describe('ChangedCard', () => {
     expect(legacy).toContain('כשר')
   })
   it('added and removed rows show the status change', () => {
-    const added = renderToStaticMarkup(<ChangedCard row={changedRowOf('a', { kind: 'added', nameHe: 'חדש', payload: { known: true } }, at)} t={t('he')} locale="he" />)
+    const added = render([changedRowOf('a', { kind: 'added', nameHe: 'חדש', payload: { known: true } }, at)], 'he')
     expect(added).toContain('לא היה בקטלוג')
-    expect(added).toContain('ממתין לאישור פרסום')
-    const removed = renderToStaticMarkup(<ChangedCard row={changedRowOf('r', { kind: 'removed', nameHe: 'ירד' }, at)} t={t('he')} locale="he" />)
+    expect(added).toContain('יפורסם באתר')
+    const removed = render([changedRowOf('r', { kind: 'removed', nameHe: 'ירד' }, at)], 'he')
     expect(removed).toContain('פעיל באתר')
-    expect(removed).toContain('הוסר מקטלוג רעיונית, ממתין לאישור ארכוב')
+    expect(removed).toContain('יועבר לארכיון')
   })
-  it('renders in the English admin locale, left to right', () => {
-    const en = renderToStaticMarkup(<ChangedCard row={structured} t={t('en')} locale="en" />)
-    expect(en).toContain('dir="ltr"')
-    for (const h of ['What changed (branch / field)', 'Before', 'After', 'Synced at']) expect(en).toContain(`>${h}</th>`)
+  it('renders in the English admin locale', () => {
+    const en = render([structured], 'en')
+    for (const h of ['Business', 'What changed (branch / field)', 'Before', 'After', 'Synced at']) expect(en).toContain(`>${h}</th>`)
     expect(en).toContain('Kosher status')
     expect(en).toContain('Branch <bdi dir="auto">קניון ביאליק, רמת גן</bdi>')
     expect(en).toContain('Cafe Naomi')
   })
-  it('is what the Changed tab renders, with no leftover string-splitting', () => {
+  it('is what the review tab renders; the old two-button card is gone', () => {
     const panel = readFileSync('components/admin/inventory/RaayonitCardsPanel.tsx', 'utf8')
-    expect(panel).toContain('<ChangedCard key={r.id}')
-    expect(panel).not.toContain("r.details.map")
+    expect(panel).toContain('<ChangesTable rows={rows}')
+    expect(panel).not.toContain('r.details.map')
+    expect(existsSync('components/admin/inventory/ChangedCard.tsx')).toBe(false)
   })
 })

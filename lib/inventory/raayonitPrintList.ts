@@ -4,10 +4,11 @@
 // Pure (no I/O, no Firebase): the nightly sync, the classify script and the tests share it.
 import { decodeEntities } from './raayonitCatalog'
 import { RAAYONIT_BASE, RAAYONIT_VOUCHER_NUM } from './raayonitCatalog'
-import { aliasOf } from './raayonitSanitize'
+import { brandIdentities } from './raayonitIdentity'
 import { channelPhoneMismatch } from './raayonitHotelChannel'
 import type { RaayonitBrand } from './raayonitCatalog'
 import { brandOfRow, isSuspended } from './raayonitListing'
+import { networkStem } from './raayonitNetworkNames'
 import { RAAYONIT_CATEGORY_IDS, RAAYONIT_CATEGORY_NAMES, SECTION_CATEGORY_ID, type RaayonitCategoryId } from '@/lib/offers/raayonitCategories'
 
 /** The print button's URL with the region and kashrut filters left empty, so every row comes back. */
@@ -84,12 +85,8 @@ export function printProblem(list: PrintList, html: string): string | null {
 
 const CATEGORY_SECTION_ID = Object.fromEntries(Object.entries(SECTION_CATEGORY_ID).map(([sid, id]) => [id, sid])) as Record<RaayonitCategoryId, string>
 
-const idNorm = (s: string) => s.normalize('NFC').toLowerCase().replace(/[.‎‏'"׳״]/g, '').replace(/[\s\-–]+/g, ' ').trim()
-/** The names one business goes by (its alias group, its Hebrew and its English name), as the sync's diff compares them. */
-function identities(nameHe: string, nameEn = ''): string[] {
-  const alias = aliasOf({ nameHe, nameEn })
-  return [...new Set([alias ? `alias:${alias}` : '', idNorm(nameHe), idNorm(nameEn)].filter(Boolean))]
-}
+/** The names one business goes by: the same rule the sync's diff uses (raayonitIdentity.ts). */
+const identities = brandIdentities
 
 /** The names a print row stands for: the row itself and the chain it belongs to ("קפה קפה נוף הגליל" is Café Café), by the listing's own chain rules. */
 export function rowIdentities(row: Pick<PrintRow, 'name' | 'category'>): string[] {
@@ -101,7 +98,7 @@ export function rowIdentities(row: Pick<PrintRow, 'name' | 'category'>): string[
   return chain.chain ? [...new Set([...identities(chain.nameHe, chain.nameEn), ...own])] : own
 }
 
-export interface PrintBrand { key: string; nameHe: string; nameEn?: string }
+export interface PrintBrand { key: string; nameHe: string; nameEn?: string; /** Keyed by a NetworkNum: its own "{Network} - {City}" print rows are its rows too. */ network?: boolean }
 export interface PrintClassification {
   /** Per brand key, the Raayonit categories the print page lists it under, in the page's section order (so the first is the page's first mention). */
   byKey: Map<string, RaayonitCategoryId[]>
@@ -119,6 +116,9 @@ export function classifyPrint(list: PrintList, brands: readonly PrintBrand[]): P
   const byIdentity = new Map<string, string>()
   // A brand renamed on import (Avazi, which Raayonit prints as plain "אווזי") is still matched by the name the page uses.
   for (const b of brands) for (const id of [...identities(b.nameHe, b.nameEn), ...(PRINTED_AS[b.nameHe] ? identities(PRINTED_AS[b.nameHe]!) : [])]) if (!byIdentity.has(id)) byIdentity.set(id, b.key)
+  // A network's own city rows ("SORA SPA - תל אביב") are matched to the network only when no business carries that exact name.
+  const networkByIdentity = new Map<string, string>()
+  for (const b of brands) if (b.network) for (const id of identities(b.nameHe, b.nameEn)) if (!networkByIdentity.has(id)) networkByIdentity.set(id, b.key)
   const byKey = new Map<string, RaayonitCategoryId[]>()
   const unmatched: PrintRow[] = []
   for (const row of list.rows) {
@@ -126,7 +126,8 @@ export function classifyPrint(list: PrintList, brands: readonly PrintBrand[]): P
     const ids = rowIdentities(row)
     // Raayonit files some businesses under a section we deliberately do not show them in (4Chef is a restaurant chain, not an "All Tastes" gift shop).
     if (ids.some((i) => NOT_IN_SECTION[i]?.includes(row.category!))) continue
-    const key = ids.map((i) => byIdentity.get(i)).find(Boolean)
+    const stem = networkStem(row.name)
+    const key = ids.map((i) => byIdentity.get(i)).find(Boolean) ?? (stem ? identities(stem).map((i) => networkByIdentity.get(i)).find(Boolean) : undefined)
     if (!key) { if (!isSuspended(row.name)) unmatched.push(row); continue }
     const seen = byKey.get(key) ?? []
     if (!seen.includes(row.category)) byKey.set(key, [...seen, row.category])

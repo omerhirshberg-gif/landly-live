@@ -12,6 +12,7 @@ import { brandSourceKey } from './raayonitMigration'
 import { CLOSURE_PATTERN } from './raayonitClosure'
 import type { StructuredChange } from './raayonitChangeLabels'
 import { branchLockId } from './raayonitChangeHash'
+import { networkOfName, networkRefs } from './raayonitNetworkMembers'
 
 /** A branch as the live directory lists it; name, city and kosher are there so an added branch can be written to the card as it is. */
 export interface BranchRef { address: string; phone: string; name?: string; city?: string; kosher?: boolean }
@@ -48,15 +49,28 @@ export function branchDrift(live: LiveDirectory, existing: readonly ExistingCard
   const byKey = new Map(cards.map((c) => [c.sourceKey, c]))
   const byIdentity = new Map<string, ExistingCard>()
   for (const c of cards) for (const id of identitiesOf(c.brandName, c.nameEn)) if (!byIdentity.has(id)) byIdentity.set(id, c)
-  const cardOf = (key: string, nameHe: string, nameEn: string) => byKey.get(brandSourceKey(key)) ?? identitiesOf(nameHe, nameEn).map((i) => byIdentity.get(i)).find(Boolean)
+  // A network's own "{Network} - {City}" listing rows are that network card's branches (raayonitNetworkMembers.ts).
+  const networks = networkRefs([], cards)
+  const cardOf = (key: string, nameHe: string, nameEn: string, address: string) => byKey.get(brandSourceKey(key)) ?? identitiesOf(nameHe, nameEn).map((i) => byIdentity.get(i)).find(Boolean)
+    ?? byKey.get(brandSourceKey(networkOfName(nameHe, address, networks) ?? ''))
 
   // The live directory as our catalogue would build it (same grouping, merging and branch sanitising as the cards).
   const liveBrands = finalizeCatalog(groupListing(live.rows, live.sections, new Map()).brands)
   const out: DriftReport = { brands: [], partialClosures: [], fullSuspensions: [], counts: { brandsCompared: 0, brandsDrifted: 0, added: 0, missing: 0, changed: 0, partialClosures: 0, fullSuspensions: 0 } }
 
+  // Every live brand that lands on the same card is compared as one (a network's eight city rows are eight one-branch brands in the listing).
+  const perCard = new Map<string, { card: ExistingCard; branches: (typeof liveBrands)[number]['branches'] }>()
   for (const brand of liveBrands) {
-    const card = cardOf(brand.key, brand.nameHe, brand.nameEn)
+    const card = cardOf(brand.key, brand.nameHe, brand.nameEn, brand.branches[0]?.address ?? '')
     if (!card || !card.branches) continue
+    const slot = perCard.get(card.id) ?? { card, branches: [] }
+    slot.branches.push(...brand.branches)
+    perCard.set(card.id, slot)
+  }
+
+  for (const { card, branches } of perCard.values()) {
+    if (!card.branches) continue // narrowed above; kept for the type checker
+    const brand = { branches }
     out.counts.brandsCompared++
     const networkKeyed = /^\d+$/.test(card.sourceKey.slice('raayonit:'.length))
     const cardBy = new Map(card.branches.map((b) => [addrKey(b), b]))

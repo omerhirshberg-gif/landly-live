@@ -35,7 +35,7 @@ class FakeDb {
   offerWrites() { return this.writes.filter((w) => w.path.startsWith('offers/')) }
   changes() { return [...this.col('businessChanges')].map(([id, d]) => ({ id, ...d }) as { id: string; kind: string; status: string; key: string; nameHe: string; before: unknown; payload: Record<string, unknown> }) }
   private ref(name: string, id: string) {
-    return { id, path: `${name}/${id}`, get: async () => { const d = this.col(name).get(id); return { id, exists: !!d, data: () => d, ref: this.ref(name, id) } }, create: async (d: Doc) => { if (this.col(name).has(id)) throw new Error('exists'); this.writes.push({ op: 'set', path: `${name}/${id}`, data: d }); this.col(name).set(id, d) }, set: async (d: Doc) => { this.writes.push({ op: 'set', path: `${name}/${id}`, data: d }); this.col(name).set(id, d) }, update: async (d: Doc) => { this.writes.push({ op: 'update', path: `${name}/${id}`, data: d }); this.col(name).set(id, { ...this.col(name).get(id), ...d }) } }
+    return { id, path: `${name}/${id}`, get: async () => { const d = this.col(name).get(id); return { id, exists: !!d, data: () => d, ref: this.ref(name, id) } }, create: async (d: Doc) => { if (this.col(name).has(id)) throw new Error('exists'); this.writes.push({ op: 'set', path: `${name}/${id}`, data: d }); this.col(name).set(id, d) }, set: async (d: Doc) => { this.writes.push({ op: 'set', path: `${name}/${id}`, data: d }); this.col(name).set(id, d) }, update: async (d: Doc) => { this.writes.push({ op: 'update', path: `${name}/${id}`, data: d }); this.col(name).set(id, { ...this.col(name).get(id), ...d }) }, delete: async () => { this.writes.push({ op: 'delete', path: `${name}/${id}` }); this.col(name).delete(id) } }
   }
   collection(name: string) {
     const self = this
@@ -79,7 +79,9 @@ const fileCards = (fake: FakeDb, print: string) => {
 }
 // A run whose print page lists these extra businesses (cards just seeded for them are filed first).
 const printed = (names: readonly string[]): DailySyncDeps => { const print = printWith(names); fileCards(fake, print); return { fetcher: fetcherOf(HTML, print) } }
-const seedCards = (fake: FakeDb, skip: (b: SnapshotBrand) => boolean = () => false) => {
+// SORA SPA (263) joined Raayonit on Dec 1 2026, after the saved pages these tests read, so it is never seeded as a card here.
+const seedCards = (fake: FakeDb, skipAlso: (b: SnapshotBrand) => boolean = () => false) => {
+  const skip = (b: SnapshotBrand) => b.key === '263' || skipAlso(b)
   fake.seed('offers', 'general', { fulfillmentType: 'raayonit_pool', sourceKey: 'raayonit:general', brandName: 'תו על רב-רשתי', published: true })
   for (const b of BRANDS) if (!skip(b)) fake.seed('offers', `o-${b.key}`, { fulfillmentType: 'raayonit_pool', sourceKey: `raayonit:${b.key}`, brandName: b.nameHe, published: true })
   fileCards(fake, PRINT_HTML)
@@ -116,7 +118,15 @@ describe('unchanged catalogue', () => {
     expect(fake.offerWrites()).toHaveLength(0)
     expect(fake.changes()).toHaveLength(0)
     expect(translateBatch).not.toHaveBeenCalled()
-    expect(fake.doc('raayonit_sync_logs', '2026-11-18')).toMatchObject({ status: 'ok' }) // the run log and the method snapshot are the only writes
+    // The run log and the method snapshot are the only writes. A manual run logs under its own id, so it never overwrites the nightly report.
+    expect(r.logId).toBe('2026-11-18_manual_040000')
+    expect(fake.doc('raayonit_sync_logs', '2026-11-18_manual_040000')).toMatchObject({ status: 'ok' })
+    expect(fake.doc('raayonit_sync_logs', '2026-11-18')).toBeUndefined()
+  })
+  it('the nightly (guarded) run logs under the day itself', async () => {
+    const r = await run({ guarded: true })
+    expect(r.logId).toBe('2026-11-18')
+    expect(fake.doc('raayonit_sync_logs', '2026-11-18')).toMatchObject({ status: 'ok' })
   })
   it('a dry run writes nothing at all', async () => {
     const r = await run({ dry: true })
@@ -165,8 +175,10 @@ describe('a brand removed', () => {
     const id = fake.changes().find((c) => c.kind === 'removed')!.id
     await expect(approveBusinessChange(dbOf(fake) as never, id, 'admin', false)).rejects.toThrow(/switched off/)
     expect(fake.doc('offers', 'gone1')).toMatchObject({ published: true })
+    expect(fake.doc('businessChangesOpen', 'removed_l-99999')).toMatchObject({ changeId: id })
     await approveBusinessChange(dbOf(fake) as never, id, 'admin', true)
-    expect(fake.writes.some((w) => w.op === 'delete')).toBe(false)
+    // No card is ever deleted; the only delete is the business's open lock, freed by the decision.
+    expect(fake.writes.filter((w) => w.op === 'delete').map((w) => w.path)).toEqual(['businessChangesOpen/removed_l-99999'])
     expect(fake.doc('offers', 'gone1')).toMatchObject({ published: false, archivedReason: 'removed_from_raayonit_catalog', archivedSourceKey: 'raayonit:l-99999', sourceKey: 'retired:gone1' })
     expect(fake.doc('businessChanges', id)).toMatchObject({ status: 'approved', decidedBy: 'admin' })
   })
@@ -178,7 +190,8 @@ describe('a brand removed', () => {
     fake.seed('raayonit_sync_logs', '2026-11-18', { status: 'dry' })
     const r = await run()
     expect(r.counts.changesRecorded).toBe(1)
-    expect(fake.changes().find((c) => c.kind === 'method_changed')).toMatchObject({ key, before: 'phone', status: 'pending' })
+    // Routine: recorded straight into the "applied automatically" log, never waiting in the review table.
+    expect(fake.changes().find((c) => c.kind === 'method_changed')).toMatchObject({ key, before: 'phone', status: 'approved', decidedBy: 'auto-applied' })
   })
 })
 
@@ -265,10 +278,10 @@ describe('safety guards', () => {
 
 describe('Asia/Jerusalem clock', () => {
   it('is 04:00 at 02:00 UTC in winter and 01:00 UTC in summer', () => {
-    expect(jerusalemClock(new Date('2026-01-15T02:00:00Z'))).toEqual({ date: '2026-01-15', hour: 4 })
-    expect(jerusalemClock(new Date('2026-07-15T01:00:00Z'))).toEqual({ date: '2026-07-15', hour: 4 })
+    expect(jerusalemClock(new Date('2026-01-15T02:00:00Z'))).toEqual({ date: '2026-01-15', hour: 4, minute: 0, second: 0 })
+    expect(jerusalemClock(new Date('2026-07-15T01:00:00Z'))).toEqual({ date: '2026-07-15', hour: 4, minute: 0, second: 0 })
     expect(jerusalemClock(new Date('2026-07-15T02:00:00Z')).hour).toBe(5)
-    expect(jerusalemClock(new Date('2026-01-14T22:30:00Z'))).toEqual({ date: '2026-01-15', hour: 0 })
+    expect(jerusalemClock(new Date('2026-01-14T22:30:00Z'))).toEqual({ date: '2026-01-15', hour: 0, minute: 30, second: 0 })
   })
 })
 
@@ -284,5 +297,55 @@ describe('diff and classification', () => {
     expect(classifyAdded({ nameHe: KNOWN.nameHe, nameEn: KNOWN.nameEn, hasLogo: true, hasGlossaryName: true })).toBe('known')
     expect(classifyAdded({ nameHe: KNOWN.nameHe, nameEn: KNOWN.nameEn, hasLogo: false, hasGlossaryName: true })).toBe('unknown')
     expect(classifyAdded({ nameHe: 'מסעדת הניסוי', nameEn: '', hasLogo: true, hasGlossaryName: true })).toBe('unknown')
+  })
+})
+
+// SORA SPA (Dec 1 2026): a new network page (NetworkNum=263) whose eight Tel Aviv hotel spas the listing also shows as eight "SORA SPA - תל אביב"
+// rows. The sync recorded two new businesses; it must record ONE, the network, with its logo and all eight spas.
+describe('a new network and its own "{Network} - {City}" listing rows', () => {
+  const SORA = 'SORA SPA - תל אביב'
+  const SPAS = ['מלון פיורי 41, מונטיפיורי 41, תל אביב', 'מלון אבי, אלנבי 34, תל אביב', 'מלון סבוי, גאולה 5, תל אביב', 'מלון סאם אנד בלונדי, שינקין 20, תל אביב',
+    'מלון BY14, בן יהודה 14, תל אביב', 'מלון ריספשיין, בן עמי 14, תל אביב', 'ספא רוטשילד 22, תל אביב', 'מלון 1935, ברנר 5, תל אביב']
+  const row = (a: string, i: number) => `<div class="row supplier_item_4" id="summary_row_${9900 + i}" regid="1" stypeid="4" rtype="summary" rowid="${9900 + i}" vid="253" sid="${12447 + i}" kashrut="${i === 2 ? 1 : 0}">
+    <div class="title"><b>${SORA}</b></div><div class="address phone-hide">${a}&nbsp;</div><div class="phones phone-hide">054-7637601&nbsp;</div><div class="website phone-hide"></div></div>
+    <div class="details supplier_item_4" id="info_row_${9900 + i}" rtype="info"><div id="info_cont_${9900 + i}">&nbsp;</div></div>`
+  const at = HTML.indexOf('<div class="row supplier_item_4"')
+  const net = HTML.indexOf('<td><a href="inPage.asp?catID=3&VoucherNum=253&ShowNetworks=1&NetworkNum=25"')
+  const LOGO = 'https://raayonit.blob.core.windows.net/website/VouchersImg/sora.jpg'
+  const PAGE = `${HTML.slice(0, net)}<td><a href="inPage.asp?catID=3&VoucherNum=253&ShowNetworks=1&NetworkNum=263" target="_self"><img src="${LOGO}" /></a></td>${HTML.slice(net, at)}${SPAS.map(row).join('\n')}${HTML.slice(at)}`
+  const NETWORK_PAGE = `<div class="current"><a href="#">SORA SPA</a></div>
+    <table><tr><td style="width:1px;"><div><img src="${LOGO}"></div></td><td><div>- בתיאום מראש בלבד</div></td></tr></table>
+    ${SPAS.map((a) => `<div rtype="summary"><b>${SORA}</b><div class="address">${a}</div><div class="phones">054-7637601</div></div>`).join('\n')}`
+  const PANE = '<img src="https://www.raayonit.co.il/data/x.jpg"><table><tr><td style="color: #777">ספא בוטיק במלון</td></tr></table>'
+  const fetcher = (print: string): typeof fetch => (async (url: RequestInfo | URL) => {
+    const u = String(url)
+    if (u.includes('SupplierVoucherInfo')) return reply(PANE)
+    if (u.includes('printPriceListVoucher')) return reply(print)
+    if (u.includes('NetworkNum=263')) return reply(NETWORK_PAGE)
+    return reply(PAGE)
+  }) as typeof fetch
+
+  it('records one new business, the network, with its logo, all eight spas titled by venue, and the listing\'s kosher flag and description', async () => {
+    const print = printWith([SORA]); fileCards(fake, print)
+    const r = await run({}, PAGE, { fetcher: fetcher(print) })
+    expect(r.status).toBe('ok')
+    expect(r.added.map((a) => a.key)).toEqual(['263'])
+    const added = fake.changes().filter((c) => c.kind === 'added')
+    expect(added.map((c) => c.key)).toEqual(['263'])
+    const brand = added[0]!.payload.brand as { nameHe: string; logoUrl: string; branches: { name: string; address: string; kosher?: boolean; note?: string; city?: string }[] }
+    expect(brand.nameHe).toBe('SORA SPA')
+    expect(brand.logoUrl).toBe(LOGO)
+    expect(brand.branches).toHaveLength(8)
+    expect(brand.branches.map((b) => b.name)).toEqual(['מלון פיורי 41', 'מלון אבי', 'מלון סבוי', 'מלון סאם אנד בלונדי', 'מלון BY14', 'מלון ריספשיין', 'ספא רוטשילד 22', 'מלון 1935'])
+    expect(brand.branches.find((b) => b.name === 'מלון סבוי')).toMatchObject({ kosher: true, city: 'תל אביב' })
+    expect(brand.branches.every((b) => b.note === 'ספא בוטיק במלון')).toBe(true)
+  })
+  it('once the network card is live, its listing rows are that card: nothing new, nothing removed', async () => {
+    fake.seed('offers', 'o-263', { fulfillmentType: 'raayonit_pool', sourceKey: 'raayonit:263', brandName: 'SORA SPA', published: true, businessTranslations: { en: { businessName: 'SORA SPA' } } })
+    const print = printWith([SORA]); fileCards(fake, print)
+    const r = await run({}, PAGE, { fetcher: fetcher(print) })
+    expect(r.status).toBe('ok')
+    expect(r.counts).toMatchObject({ added: 0, archived: 0 })
+    expect(fake.changes().filter((c) => c.kind === 'added' || c.kind === 'removed')).toEqual([])
   })
 })

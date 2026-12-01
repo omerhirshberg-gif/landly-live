@@ -7,7 +7,8 @@ import { hasOrdersOrVouchers } from './raayonitCardActions'
 import { findCard } from './raayonitCardLookup'
 import { planOffer } from './raayonitMirror'
 import { POOL_COLLECTION } from './types'
-import { BUSINESS_CHANGES_COLLECTION } from './ledger/types'
+import { BUSINESS_CHANGES_COLLECTION, BUSINESS_CHANGES_OPEN_COLLECTION } from './ledger/types'
+import { isLockedKind, openLockId } from './raayonitChangeIdentity'
 import {
   CARD_CONTENT_FIELDS, CARD_STATE_FIELDS, SNAPSHOT_PATH, canonicalKey, cardHash, decode, encode, pickFields, senderWins, stampOf,
   type MirrorEnvelope, type MirrorMode, type MirrorOp, type MirrorOrigin,
@@ -103,7 +104,10 @@ async function applyOne(db: Firestore, op: MirrorOp, from: MirrorOrigin, mode: M
       const at = d.decidedAt instanceof Timestamp ? d.decidedAt.toMillis() : 0
       if (d.status === op.status) return 'skipped'
       if (d.status !== 'pending' && !senderWins(from, mode, op.at, at)) return 'skipped'
-      await doc.ref.update(op.status === 'pending' ? { status: 'pending', decidedAt: null, decidedBy: null } : { status: op.status, decidedAt: Timestamp.fromMillis(op.at), decidedBy: `${from}-admin` })
+      await doc.ref.update(op.status === 'pending'
+        ? { status: 'pending', decidedAt: null, decidedBy: null, resolvedReason: FieldValue.delete() }
+        : { status: op.status, decidedAt: Timestamp.fromMillis(op.at), decidedBy: op.resolvedReason ? 'sync' : `${from}-admin`, ...(op.resolvedReason ? { resolvedReason: op.resolvedReason } : {}) })
+      await syncOpenLock(db, doc.id, String(d.kind), String(d.key), op.status)
       return 'applied'
     }
     case 'change.record': {
@@ -117,7 +121,8 @@ async function applyOne(db: Firestore, op: MirrorOp, from: MirrorOrigin, mode: M
         const card = await findCard(db, op.offerKey)
         if (card) for (const k of ['offerId', 'reuseOfferId']) if (typeof payload[k] === 'string') payload[k] = card.id
       }
-      await ref.create({ ...data, payload, decidedBy: data.decidedBy ? `${from}-admin` : null })
+      await ref.create({ ...data, payload, decidedBy: data.decidedBy ? (data.resolvedReason ? 'sync' : `${from}-admin`) : null })
+      await syncOpenLock(db, op.id, String(data.kind), String(data.key), String(data.status))
       return 'applied'
     }
     case 'sync.log': {
@@ -166,6 +171,23 @@ async function applyOne(db: Firestore, op: MirrorOp, from: MirrorOrigin, mode: M
       return 'skipped'
     }
   }
+}
+
+/**
+ * Keeps businessChangesOpen in step with a mirrored row: a pending added/removed row takes the lock when it is free (or held by a decided row);
+ * a decided one frees the lock it holds. Same shape on DEV and PROD, so both environments refuse the same duplicates.
+ */
+async function syncOpenLock(db: Firestore, id: string, kind: string, key: string, status: string) {
+  if (!isLockedKind(kind) || !key) return
+  const ref = db.collection(BUSINESS_CHANGES_OPEN_COLLECTION).doc(openLockId(kind, key))
+  const lock = await ref.get()
+  const holder = lock.exists ? String(lock.data()?.changeId ?? '') : ''
+  if (status !== 'pending') { if (holder === id) await ref.delete(); return }
+  if (holder && holder !== id) {
+    const held = await db.collection(BUSINESS_CHANGES_COLLECTION).doc(holder).get()
+    if (held.exists && held.data()?.status === 'pending') return
+  }
+  if (holder !== id) await ref.set({ changeId: id, kind, key, supplierId: 'raayonit', at: Timestamp.now() })
 }
 
 /** A full card as an upsert op (what a sync result, a reconcile push and a pull carry). */

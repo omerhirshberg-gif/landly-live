@@ -7,6 +7,7 @@ import type { RaayonitBranch, RaayonitBrand } from './raayonitCatalog'
 import { inferMethods, knownCategory } from './raayonitCatalog'
 import { isClosedText } from './raayonitClosure'
 import { applyHotelChannel } from './raayonitHotelChannel'
+import { withVenueTitles } from './raayonitNetworkNames'
 
 /** Notices and table furniture that mark a row as not a working branch. */
 const JUNK = /לפירוט לחץ|שם האתר|^\s*(כתובת|טלפון|כשרות|מיקום)\s*$/
@@ -68,7 +69,9 @@ const ALIASES: [string, RegExp][] = [
 // Two businesses share a name stem but are separate venues with their own sites and branches: Avazi Haifa, and Avazi in Tel Aviv, which Raayonit
 // lists as plain "אווזי". They are never merged, and the plain one is renamed after its city so two cards are never both called "Avazi".
 const DISTINCT_NAMES: ReadonlyMap<string, string> = new Map([['אווזי', 'אווזי תל אביב']])
-const distinctName = <T extends { nameHe: string }>(b: T): T => (DISTINCT_NAMES.has(b.nameHe.trim()) ? { ...b, nameHe: DISTINCT_NAMES.get(b.nameHe.trim())! } : b)
+/** The Hebrew name a business is stored under: Raayonit's own name, except the few renamed on import (plain "אווזי" is "אווזי תל אביב"). */
+export const canonicalBrandNameHe = (nameHe: string): string => DISTINCT_NAMES.get(nameHe.trim()) ?? nameHe
+const distinctName = <T extends { nameHe: string }>(b: T): T => (DISTINCT_NAMES.has(b.nameHe.trim()) ? { ...b, nameHe: canonicalBrandNameHe(b.nameHe) } : b)
 
 export const aliasOf = (b: Pick<RaayonitBrand, 'nameHe' | 'nameEn'>): string | null => ALIASES.find(([, re]) => re.test(b.nameHe) || (b.nameEn && re.test(b.nameEn)))?.[0] ?? null
 
@@ -90,7 +93,10 @@ export function finalizeCatalog<T extends RaayonitBrand>(brands: readonly T[]): 
     const branches = sanitizeBranches(list.flatMap((b) => b.branches))
     if (list.some((b) => b.branches.length > 0) && branches.length === 0) continue
     const restrictions = cleanBrandTerms(dedupeTerms([...list.flatMap((b) => b.restrictions), ...notices]).filter((r) => !isJunkText(r)))
-    const merged = { ...lead, branches, restrictions, methods: [...new Set([...lead.methods, ...inferMethods(restrictions)])] } as T
+    // A network page's branches that all repeat its own name are titled by venue here too, so a payload recorded before that rule existed is
+    // written the same way when it is approved (raayonitNetworkNames.ts).
+    const titled = /^\d+$/.test(lead.key) ? withVenueTitles(lead.nameHe, branches) : branches
+    const merged = { ...lead, branches: titled, restrictions, methods: [...new Set([...lead.methods, ...inferMethods(restrictions)])] } as T
     out.push(applyHotelChannel(distinctName({ ...merged, category: categoryFor(merged) })))
   }
   return out

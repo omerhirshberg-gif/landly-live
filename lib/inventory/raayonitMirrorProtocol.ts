@@ -20,7 +20,7 @@ export const MAX_SKEW_MS = 5 * 60 * 1000
 export const MAX_BODY_BYTES = 4 * 1024 * 1024
 
 /** The only collections a mirrored write may touch (raayonit_mirror_* are the bridge's own bookkeeping). */
-export const MIRROR_WRITE_COLLECTIONS = ['offers', 'businessChanges', 'raayonit_sync_logs', 'system_config', 'raayonit_mirror_nonces', 'raayonit_mirror_outbox', 'raayonit_mirror_state'] as const
+export const MIRROR_WRITE_COLLECTIONS = ['offers', 'businessChanges', 'businessChangesOpen', 'raayonit_sync_logs', 'system_config', 'raayonit_mirror_nonces', 'raayonit_mirror_outbox', 'raayonit_mirror_state'] as const
 /** Collections and fields a mirror never writes. */
 export const MIRROR_NEVER = ['inventoryVouchers', 'couponPools', 'couponCodes', 'orders', 'vouchers', 'members', 'users', 'payments', 'ledger', 'raayonitDisplay'] as const
 export const SNAPSHOT_PATH = ['system_config', 'raayonit_directory_snapshot'] as const
@@ -40,7 +40,7 @@ export type MirrorOp =
   | ({ type: 'card.content'; set: Data } & MirrorCardOp)
   | ({ type: 'card.upsert'; data: Data } & MirrorCardOp)
   | ({ type: 'card.delete' } & MirrorCardOp)
-  | { type: 'change.decision'; id: string; kind: string; changeKey: string; contentHash?: string; status: 'approved' | 'dismissed' | 'pending'; at: number }
+  | { type: 'change.decision'; id: string; kind: string; changeKey: string; contentHash?: string; status: 'approved' | 'dismissed' | 'pending'; at: number; /** Settled without an admin (raayonitStaleChanges.ts). */ resolvedReason?: string }
   | { type: 'change.record'; id: string; at: number; data: Data; offerKey?: string | null }
   | { type: 'sync.log'; date: string; at: number; data: Data }
   | { type: 'sync.snapshot'; at: number; entries: Data }

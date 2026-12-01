@@ -167,6 +167,16 @@ export async function mirrorDeletes(db: Firestore, keys: readonly string[], deps
   return sendMirror(db, keys.map((key) => ({ type: 'card.delete' as const, key, at })), 'live', deps)
 }
 
+/** One row's decision as a mirror op; a row the sync settled carries its reason, so the peer never reads it as an admin's dismissal. */
+export function changeDecisionOp(id: string, d: Data, fallbackAt: number): MirrorOp {
+  const status = d.status === 'approved' || d.status === 'dismissed' ? d.status : 'pending'
+  return {
+    type: 'change.decision', id, kind: String(d.kind), changeKey: String(d.key), contentHash: typeof d.contentHash === 'string' ? d.contentHash : undefined, status,
+    ...(typeof d.resolvedReason === 'string' ? { resolvedReason: d.resolvedReason } : {}),
+    at: d.decidedAt instanceof Timestamp ? d.decidedAt.toMillis() : fallbackAt,
+  }
+}
+
 /** The decisions (approved, dismissed, back to pending) of these businessChanges rows. */
 export async function mirrorChanges(db: Firestore, ids: readonly string[], deps: BridgeDeps = {}): Promise<MirrorResult> {
   if ((deps.config === undefined ? mirrorConfig() : deps.config) === null || ids.length === 0) return { ok: true, skipped: true }
@@ -174,8 +184,7 @@ export async function mirrorChanges(db: Firestore, ids: readonly string[], deps:
   for (const id of [...new Set(ids)]) {
     const d = (await db.collection(BUSINESS_CHANGES_COLLECTION).doc(id).get()).data()
     if (!d || d.supplierId !== 'raayonit') continue
-    const status = d.status === 'approved' || d.status === 'dismissed' ? d.status : 'pending'
-    ops.push({ type: 'change.decision', id, kind: String(d.kind), changeKey: String(d.key), contentHash: typeof d.contentHash === 'string' ? d.contentHash : undefined, status, at: d.decidedAt instanceof Timestamp ? d.decidedAt.toMillis() : (deps.now ?? Date.now)() })
+    ops.push(changeDecisionOp(id, d, (deps.now ?? Date.now)()))
   }
   return sendMirror(db, ops, 'live', deps)
 }
@@ -193,6 +202,8 @@ export async function mirrorSyncResult(db: Firestore, report: Pick<SyncReport, '
     for (const k of ['offerId', 'reuseOfferId']) if (typeof p[k] === 'string') cardIds.add(p[k] as string)
   }
   for (const r of report.reactivated ?? []) for (const s of (await db.collection('offers').where('sourceKey', '==', `raayonit:${r.key}`).get()).docs) cardIds.add(s.id)
+  // A redundant network card the run retired travels too, so the other environment drops the duplicate the same way.
+  for (const r of report.redundant ?? []) if (r.retired && r.id) cardIds.add(r.id)
   for (const id of cardIds) {
     const ref = db.collection('offers').doc(id)
     const data = (await ref.get()).data() as Data | undefined
@@ -201,8 +212,16 @@ export async function mirrorSyncResult(db: Firestore, report: Pick<SyncReport, '
   }
   const snap = (await db.collection(SNAPSHOT_PATH[0]).doc(SNAPSHOT_PATH[1]).get()).data()
   if (snap?.entries) ops.push({ type: 'sync.snapshot', at, entries: snap.entries as Data })
-  const log = (await db.collection('raayonit_sync_logs').doc(report.date).get()).data()
-  if (log) ops.push({ type: 'sync.log', date: report.date, at, data: encode(log) as Data })
+  // Rows this run settled (recorded on earlier days) carry their new state across too.
+  const sameDay = new Set(changes.map((c) => c.id))
+  for (const s of report.settled ?? []) {
+    if (sameDay.has(s.id)) continue
+    const d = (await db.collection(BUSINESS_CHANGES_COLLECTION).doc(s.id).get()).data()
+    if (d && d.supplierId === 'raayonit') ops.push(changeDecisionOp(s.id, d, at))
+  }
+  const logId = report.logId ?? report.date
+  const log = (await db.collection('raayonit_sync_logs').doc(logId).get()).data()
+  if (log) ops.push({ type: 'sync.log', date: logId, at, data: encode(log) as Data })
   const results: MirrorResult[] = []
   for (let i = 0; i < ops.length; i += BATCH) results.push(await sendMirror(db, ops.slice(i, i + BATCH), 'live', deps))
   return results.find((r) => !r.ok) ?? { ok: true, skipped: results.every((r) => r.skipped) }

@@ -131,9 +131,9 @@ describe('three-place workflow and one badge', () => {
     expect(changedRowOf('y', { kind: 'branches_removed', nameHe: 'n', after: 'branches -1', payload: { changes: [{ businessId: 'k', businessName: 'n', changeType: 'branch_removed', branch: 'x', before: '', after: '' }] } }, null).changes).toHaveLength(1)
   })
   it('every new label exists in Hebrew and English', () => {
-    for (const k of ['rc.rv.markReviewed', 'rc.rv.clearAll', 'rc.rv.linked', 'rc.rv.alsoLinked', 'rc.wf.new', 'rc.rv.badge.auto_applied', 'rs.summary']) {
+    for (const k of ['rc.tbl.approve', 'rc.tbl.ignore', 'rc.tbl.auto', 'rc.tbl.autoHint', 'rc.tbl.kind.returning', 'rc.chg.settled.network_member', 'rc.wf.new', 'rs.summary']) {
       expect(translate('he', k as never, { parent: 'x', n: 1 })).not.toBe(translate('en', k as never, { parent: 'x', n: 1 }))
     }
-    expect(readFileSync('components/admin/inventory/RaayonitCardsPanel.tsx', 'utf8')).toContain('<ChangedCard key={r.id}')
+    expect(readFileSync('components/admin/inventory/RaayonitCardsPanel.tsx', 'utf8')).toContain('<ChangesTable rows={rows}')
   })
 })

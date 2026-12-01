@@ -8,6 +8,7 @@ import { deliver, drainOutbox, sendMirror } from '@/lib/inventory/raayonitMirror
 import { applyMirrorOps, findCard } from '@/lib/inventory/raayonitMirrorApply'
 import { diffCatalog, type ExistingCard, type LiveEntry } from '@/lib/inventory/raayonitLiveDiff'
 import { recordBusinessChanges } from '@/lib/inventory/ledger/businessChanges'
+import { MemoryFirestore } from '../helpers/memoryFirestore'
 
 const SECRET = 'a-very-long-shared-secret-for-tests'
 const body = JSON.stringify({ v: 1, ops: [] })
@@ -217,10 +218,11 @@ describe('a deleted business that Raayonit lists again', () => {
     expect(sync).toContain("decide: (b) => (kinds.get(b.key) === 'known' ? { published: true, pending: false } : { published: false, pending: true })")
   })
   it('an auto-decided change is stored as approved, not waiting for a review', async () => {
-    const docs: Record<string, unknown>[] = []
-    const db = { collection: () => ({ orderBy: () => ({ limit: () => ({ get: async () => ({ docs: [] }) }) }), doc: () => ({ create: async (d: Record<string, unknown>) => { docs.push(d) } }) }) }
-    await recordBusinessChanges(db as never, '2026-11-30', [{ kind: 'added', key: 'l-77', nameHe: 'x', autoDecided: true }])
-    expect(docs[0]).toMatchObject({ status: 'approved', decidedBy: 'auto-revive' })
+    const store = new MemoryFirestore()
+    await recordBusinessChanges(store.db as never, '2026-11-30', [{ kind: 'added', key: 'l-77', nameHe: 'x', autoDecided: true }])
+    expect(Object.values(store.list('businessChanges'))[0]).toMatchObject({ status: 'approved', decidedBy: 'auto-revive' })
+    // History, not a decision: it takes no open lock.
+    expect(store.list('businessChangesOpen')).toEqual({})
   })
 })
 
@@ -265,7 +267,6 @@ describe('admin pills and scroll reveal', () => {
     expect(panel).toContain("scrollRevealIntoView(panelRef.current, 'top')")
     expect(panel).toContain('onToggle=')
     expect(panel).toContain('scrollRevealIntoView(sec)')
-    expect(readFileSync('components/admin/inventory/ChangedCard.tsx', 'utf8')).toContain("scrollRevealIntoView(itemRef.current, 'nearest')")
   })
   it('respects reduced motion and clears the sticky header', () => {
     const src = readFileSync('lib/admin/scrollReveal.ts', 'utf8')

@@ -1,7 +1,8 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { MemoryFirestore } from '../helpers/memoryFirestore'
-import ChangedCard, { BranchDiffView, InlineError } from '@/components/admin/inventory/ChangedCard'
+import ChangesTable from '@/components/admin/inventory/ChangesTable'
+import { InlineError } from '@/components/admin/inventory/changeLines'
 import { approveBusinessChange, dismissBusinessChange, reviewBusinessChanges, undoReviewedChanges } from '@/lib/inventory/ledger/businessChangeApproval'
 import { normalizeBrandName, resolveChangeCard } from '@/lib/inventory/raayonitCardLookup'
 import { changedRowOf, rowErrorKey } from '@/lib/inventory/raayonitChangedList'
@@ -14,6 +15,10 @@ import { he } from '@/lib/admin/translations/he'
 // The approval finds this project's card by id, then canonical key, then a unique brand name, and settles the row cleanly when there is none.
 
 vi.mock('server-only', () => ({}))
+vi.mock('@/lib/admin/translations', async (orig) => {
+  const real = await orig<typeof import('@/lib/admin/translations')>()
+  return { ...real, useAdminT: () => ({ t: (k: string, v?: Record<string, unknown>) => real.translate('he', k as never, v as never), tn: () => '', locale: 'he', dir: 'rtl' }) }
+})
 
 let store: MemoryFirestore
 const db = () => store.db as never
@@ -114,28 +119,20 @@ describe('branch diff', () => {
 const t = (locale: 'he' | 'en') => ((key: string, vars?: Record<string, string | number>) => translate(locale, key as never, vars)) as never
 const branchRow = () => ({ ...changedRowOf('b1', { kind: 'branches_removed', key: 'raayonit:l-42', nameHe: 'AMPM HOTELS', after: 'branches -1', status: 'pending', payload: { addresses: ['הנמל 3, חיפה'] } }, '2026-11-30T02:00:00Z'), branchDiff: branchDiffOf(BRANCHES, ['הנמל 3, חיפה']) })
 
-describe('ChangedCard', () => {
-  it('shows Now → After counts and the Will be removed / Remaining lists in plain words', () => {
-    const html = renderToStaticMarkup(<BranchDiffView diff={branchRow().branchDiff} t={t('en')} />)
-    expect(html).toContain('Current on site:')
-    expect(html).toMatch(/<bdi dir="ltr" class="tabular-nums">3<\/bdi> branches/i)
-    expect(html).toContain('− Will be removed')
-    expect(html).toContain('Remaining on site')
-    const heHtml = renderToStaticMarkup(<BranchDiffView diff={branchRow().branchDiff} t={t('he')} />)
-    expect(heHtml).toContain('כרגע באתר:')
-    expect(heHtml).toContain('יוסרו מהאתר')
-    expect(heHtml).toContain('נשארים באתר')
+describe('a branch removal in the review table', () => {
+  const actions = { busy: false, onApprove: () => {}, onIgnore: () => {}, onDismissError: () => {} }
+  it('offers the one Approve with a quiet Ignore, never the old two-button labels', () => {
+    const html = renderToStaticMarkup(<ChangesTable rows={[branchRow()]} actions={actions} />)
+    expect(html).toContain('data-testid="approve"')
+    expect(html).toContain('data-testid="ignore"')
+    expect(html).toContain('אשר')
+    expect(html).toContain('התעלם')
+    for (const old of ['עדכן סניפים באתר', 'השאר סניפים קיימים', 'הוסף כטיוטה', 'השאר מחוץ לאתר']) expect(html).not.toContain(old)
   })
-  it('labels the branch actions as the admin will understand them', () => {
-    const html = renderToStaticMarkup(<ChangedCard row={branchRow()} t={t('he')} locale="he" actions={{ busy: false, onReview: () => {}, onDecide: () => {} }} />)
-    expect(html).toContain('עדכן סניפים באתר')
-    expect(html).toContain('השאר סניפים קיימים')
-    expect(html).toContain('עדכון רשימת סניפים מרעיונית')
-  })
-  it('shows a failed action inside the card, below the buttons, with Retry and Dismiss', () => {
+  it('shows a failed action on its own row, below the buttons, with Retry and Dismiss', () => {
     const error = { text: translate('he', 'rc.rv.err.generic'), retry: () => {} }
-    const html = renderToStaticMarkup(<ChangedCard row={branchRow()} t={t('he')} locale="he" actions={{ busy: false, onReview: () => {}, onDecide: () => {} }} error={error} />)
-    expect(html.indexOf('data-testid="row-error"')).toBeGreaterThan(html.indexOf('עדכן סניפים באתר'))
+    const html = renderToStaticMarkup(<ChangesTable rows={[branchRow()]} actions={actions} errors={{ b1: error }} />)
+    expect(html.indexOf('data-testid="row-error"')).toBeGreaterThan(html.indexOf('data-testid="approve"'))
     expect(html).toContain('role="alert"')
     expect(html).toContain('נסה שוב')
     expect(renderToStaticMarkup(<InlineError error={error} t={t('en')} onDismiss={() => {}} busy={false} />)).toContain('aria-label="Dismiss the error"')
@@ -151,8 +148,13 @@ describe('ChangedCard', () => {
 
 describe('translations', () => {
   it('has every new key in both languages, with the same placeholders', () => {
-    const keys = Object.keys(en).filter((k) => /^rc\.(bd|wf\.hint|rv\.err)\.|^rc\.rv\.(retry|dismissError|cardMissing|linkedFailed\.one|linkedFailed\.other|decided\.one|decided\.other)$/.test(k))
+    const keys = Object.keys(en).filter((k) => /^rc\.(bd|wf\.hint|rv\.err|chg\.settled)\.|^rc\.rv\.(retry|dismissError|cardMissing|linkedFailed\.one|linkedFailed\.other)$/.test(k))
     expect(keys.length).toBeGreaterThanOrEqual(17)
+    // The old two-button card's labels are gone from both languages.
+    for (const gone of ['rc.rv.stage', 'rc.rv.ignore', 'rc.rv.publish', 'rc.rv.markReviewed', 'rc.rv.removeBranches', 'rc.rv.keepBranches']) {
+      expect(gone in en, gone).toBe(false)
+      expect(gone in he, gone).toBe(false)
+    }
     for (const key of keys) {
       const he_ = (he as Record<string, string>)[key]
       expect(he_, key).toBeTruthy()

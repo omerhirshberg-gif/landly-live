@@ -8,20 +8,15 @@ import { recordBusinessChanges, type RecordedChange } from '@/lib/inventory/ledg
 import { alertContent, alertGroups, needsAlert } from '@/lib/inventory/raayonitSyncAlert'
 import { driftChange } from '@/lib/inventory/raayonitBranchDrift'
 import type { SyncReport } from '@/lib/inventory/raayonitDailySync'
+import { MemoryFirestore } from '../helpers/memoryFirestore'
 
 const card = (o: Partial<ExistingCard>): ExistingCard => ({ id: 'c1', sourceKey: 'raayonit:torta', brandName: 'טורטה לוקה', published: false, pending: false, ...o })
 const live: LiveEntry[] = [{ key: 'other', nameHe: 'אחר', nameEn: 'Other', source: 'listing' }]
 
-// A minimal Firestore: collection().orderBy().limit().get() and doc().create(), enough for recordBusinessChanges.
+// An in-memory Firestore (queries, transactions): enough for recordBusinessChanges and its open lock.
 function fakeDb() {
-  const docs = new Map<string, Record<string, unknown>>()
-  const db = {
-    collection: () => ({
-      orderBy: () => ({ limit: () => ({ get: async () => ({ docs: [...docs.values()].map((data) => ({ data: () => data })) }) }) }),
-      doc: (id: string) => ({ create: async (data: Record<string, unknown>) => { if (docs.has(id)) throw new Error('exists'); docs.set(id, data) } }),
-    }),
-  }
-  return { db: db as never, docs }
+  const store = new MemoryFirestore()
+  return { db: store.db as never, docs: () => new Map(Object.entries(store.list('businessChanges'))), store }
 }
 
 describe('archival never leaves a card pending as well', () => {
@@ -57,7 +52,7 @@ describe('a removal is previewed once', () => {
     const removed: RecordedChange = { kind: 'removed', key: 'raayonit:torta', nameHe: 'טורטה לוקה', payload: { offerId: 'c1' } }
     expect((await recordBusinessChanges(db, '2026-11-28', [removed])).created).toBe(1)
     expect((await recordBusinessChanges(db, '2026-11-29', [removed])).created).toBe(0)
-    expect(docs.size).toBe(1)
+    expect(docs().size).toBe(1)
   })
   it('an identical update is recorded once, a different one is new', async () => {
     const { db } = fakeDb()
@@ -69,7 +64,7 @@ describe('a removal is previewed once', () => {
   it('records who ran it', async () => {
     const { db, docs } = fakeDb()
     await recordBusinessChanges(db, '2026-11-28', [{ kind: 'added', key: 'k', nameHe: 'חדש' }], Timestamp.now(), 'raayonit', 'manual')
-    expect([...docs.values()][0]).toMatchObject({ source: 'manual', status: 'pending' })
+    expect([...docs().values()][0]).toMatchObject({ source: 'manual', status: 'pending' })
   })
 })
 

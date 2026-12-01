@@ -47,13 +47,12 @@ export async function POST(request: Request) {
     const failed: LinkedFailure[] = []
     if (body.action === 'dismiss') {
       // The change the admin clicked decides the answer: its own failure is the response's error. A linked one that fails is listed instead.
-      await dismissBusinessChange(db, body.id, 'admin')
-      const decided = [body.id]
+      // The same business's older pending duplicates are closed with it and travel to the other environment too.
+      const decided = [body.id, ...(await dismissBusinessChange(db, body.id, 'admin'))]
       await audit(db, request, { action: 'inventory.change.dismiss', targetType: 'businessChange', targetId: body.id })
       for (const id of also) {
         try {
-          await dismissBusinessChange(db, id, 'admin')
-          decided.push(id)
+          decided.push(id, ...(await dismissBusinessChange(db, id, 'admin')))
           await audit(db, request, { action: 'inventory.change.dismiss', targetType: 'businessChange', targetId: id })
         } catch (error) { failed.push(linkedFailure(id, error)) }
       }
@@ -65,12 +64,12 @@ export async function POST(request: Request) {
       const enabled = await isRaayonitDisplayEnabled()
       const deps = { origin: new URL(request.url).origin, translateBatch }
       const result = await approveBusinessChange(db, body.id, 'admin', enabled, deps)
-      const decided = [body.id]
+      const decided = [body.id, ...(result.duplicates ?? [])]
       await audit(db, request, { action: 'inventory.change.approve', targetType: 'businessChange', targetId: body.id, after: result })
       for (const id of also) {
         try {
           const r = await approveBusinessChange(db, id, 'admin', enabled, deps)
-          decided.push(id)
+          decided.push(id, ...(r.duplicates ?? []))
           await audit(db, request, { action: 'inventory.change.approve', targetType: 'businessChange', targetId: id, after: r })
         } catch (error) { failed.push(linkedFailure(id, error)) }
       }

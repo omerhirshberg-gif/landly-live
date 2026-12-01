@@ -7,6 +7,7 @@ import { decodeEntities, inferCategory, inferMethods, type RaayonitBrand, type R
 import { isClosedText, isNamedClosure } from './raayonitClosure'
 import { aliasOf } from './raayonitSanitize'
 import { channelOfNotes, HOTEL_CATEGORY } from './raayonitHotelChannel'
+import { networkStem } from './raayonitNetworkNames'
 
 export interface ListingSection { id: string; title: string; description: string }
 export interface ListingRow {
@@ -136,7 +137,9 @@ export function groupListing(rows: ListingRow[], sections: ListingSection[], inf
   for (const row of rows) {
     if (isSuspended(row.title, infos.get(row.sid)?.text ?? '')) { suspended.push(row.title); continue }
     const brand = brandOfRow(row)
-    if (skipNames.has(brand.nameHe.trim().toLowerCase()) || skipNames.has(brand.nameEn.trim().toLowerCase())) continue
+    // A network's own "{Network} - {City}" rows are skipped with the network too.
+    const stem = networkStem(brand.nameHe, row.address)?.trim().toLowerCase()
+    if (skipNames.has(brand.nameHe.trim().toLowerCase()) || skipNames.has(brand.nameEn.trim().toLowerCase()) || (stem && skipNames.has(stem))) continue
     const g = groups.get(brand.key) ?? { brand, rows: [], sectionId: row.sectionId }
     g.rows.push(row)
     groups.set(brand.key, g)
@@ -187,7 +190,9 @@ export function applyListingKosher<T extends RaayonitBrand>(brands: readonly T[]
     const sameBusiness = (r: ListingRow) => {
       const listed = brandOfRow(r)
       const alias = aliasOf(listed)
+      const stem = networkStem(listed.nameHe, r.address)
       return (own !== null && alias === own) || normText(listed.nameHe) === normText(brand.nameHe) || (!!listed.nameEn && normText(listed.nameEn) === normText(brand.nameEn))
+        || (stem !== null && normText(stem) === normText(brand.nameHe))
     }
     const places = new Set(kosherRows.filter(sameBusiness).map(placeKey))
     if (places.size === 0) return brand

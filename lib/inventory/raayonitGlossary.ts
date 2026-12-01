@@ -13,6 +13,9 @@ export const GLOSSARY_ROWS: readonly GlossaryRow[] = [
   ['דן ירושלים', 'Dan Jerusalem', 'Дан Иерусалим'], ['דן ירושליים', 'Dan Jerusalem', 'Дан Иерусалим'], ['דן כרמל', 'Dan Carmel', 'Дан Кармель'], ['דן', 'Dan', 'Дан'],
   ['רוקסון רד סי', 'Roxon Red Sea', 'Роксон Ред Си'], ['רוקסון אילת', 'Roxon Red Sea Eilat', 'Роксон Ред Си Эйлат'], ['רוקסון', 'Roxon', 'Роксон'],
   ['הרודס', 'Herods', 'Херодс'], ['הרודס בוטיק', 'Herods Boutique', 'Херодс Бутик'], ['בוטיק', 'Boutique', 'Бутик'],
+  // SORA SPA's Tel Aviv hotels (Adam Hotels / Leonardo / Fattal), as each hotel writes its name. A bare "אבי" would rename every Avi, so the whole title is the key.
+  ['סבוי', 'Savoy', 'Савой'], ['סאם אנד בלונדי', 'Sam & Blondi', 'Сэм энд Блонди'], ['פיורי 41', 'Fiori 41', 'Фиори 41'],
+  ['מלון אבי', 'ABY Hotel', 'Отель ABY'], ['מלון ריספשיין', 'Hotel Reception', 'Отель Ресепшн'], ['מלון 1935', 'Hotel 1935', 'Отель 1935'], ['ספא רוטשילד 22', 'Rothschild 22 Spa', 'Спа Ротшильд 22'],
   ['לאונרדו גורדון ביץ', 'Leonardo Gordon Beach', 'Леонардо Гордон Бич'], ['לאונרדו גורדן ביץ', 'Leonardo Gordon Beach', 'Леонардо Гордон Бич'], ['לאונרדו פלאזה', 'Leonardo Plaza', 'Леонардо Плаза'], ['לאונרדו', 'Leonardo', 'Леонардо'],
   ['סיטי טאוור', 'City Tower', 'Сити Тауэр'], ['סיטי טאואר', 'City Tower', 'Сити Тауэр'], ['קראון פלזה', 'Crowne Plaza', 'Crowne Plaza'], ['קראון פלאזה', 'Crowne Plaza', 'Crowne Plaza'],
   ['קראון', 'Crowne Plaza', 'Crowne Plaza'], ['קראון סיטי סנטר', 'Crowne Plaza City Center', 'Crowne Plaza Сити Центр'],
@@ -94,7 +97,7 @@ export const GLOSSARY_ROWS: readonly GlossaryRow[] = [
   ['החיים', 'HaChaim', 'ха-Хаим'], ['עץ החיים', 'Etz Chaim', 'Эц-Хаим'], ['סינמול', 'Cinemall', 'Синемолл'], ['יכן', 'Yachan', 'Яхан'], ['רוגובין', 'Rogovin', 'Роговин'], ['פדרמן', 'Federman', 'Федерман'], ['ילדי', 'Yaldei', 'Ялдей'], ['טהרן', 'Tehran', 'Тегеран'],
   ['ילדי טהרן', 'Yaldei Tehran', 'Ялдей Тегеран'], ['החיטה', 'HaChita', 'ха-Хита'], ['גירון', 'Giron', 'Гирон'], ['מיי', 'My', 'Май'], ['בייבי', 'Baby', 'Бэйби'], ['בילו', 'Bilu', 'Билу'], ['הלח״י', 'HaLechi', 'ха-Лехи'], ['רמב״ן', 'Ramban', 'Рамбан'],
   ['פרירון', 'Perion', 'Перион'], ['עלית', 'Elite', 'Элит'], ['מדינת', 'Medinat', 'Мединат'], ['היהודים', 'HaYehudim', 'ха-Иегудим'], ['מדינת היהודים', 'Medinat HaYehudim', 'Мединат ха-Иегудим'], ['תדהר', 'Tidhar', 'Тидхар'],
-  ['המוזיאונים', 'HaMuzeonim', 'ха-Музеоним'], ['הפלמ״ח', 'HaPalmach', 'ха-Пальмах'], ['חברון', 'Hebron', 'Хеврон'],
+  ['המוזיאונים', 'HaMuzeonim', 'ха-Музеоним'], ['הפלמ״ח', 'HaPalmach', 'ха-Пальмах'], ['חברון', 'Hebron', 'Хеврон'], ['גאולה', 'Geula', 'Геула'],
   ['כניסה ראשית', 'Main Entrance', 'Главный вход'], ['כביש ראשי', 'Main Road', 'Главная дорога'], ['מרכז מסחרי החדש', 'New Shopping Center', 'Новый торговый центр'], ['שוק הכרמל', 'Carmel Market', 'Рынок Кармель'],
   ['מחנה יהודה', 'Machane Yehuda', 'Махане-Иегуда'], ['שוק מחנה יהודה', 'Machane Yehuda Market', 'Рынок Махане-Иегуда'], ['שרונה מרקט', 'Sarona Market', 'Сарона Маркет'],
   ['פיצה', 'Pizza', 'Пицца'], ['סטורי', 'Story', 'Стори'],

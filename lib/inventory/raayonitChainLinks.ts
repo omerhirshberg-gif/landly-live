@@ -8,7 +8,10 @@ export interface ChainLink { parent: string; parentEn: string; role: 'parent' | 
 export const MIN_LINKED_CHILDREN = 2
 const norm = (s: string) => s.normalize('NFC').toLowerCase().replace(/[\s\-–"'׳״.,]+/g, ' ').trim()
 
-export function chainGroups(brands: readonly Pick<RaayonitBrand, 'key' | 'nameHe' | 'nameEn' | 'branches'>[]): ChainGroup[] {
+/** The category of a business that operates inside other venues (a hotel spa), so it never parents them. */
+const IN_VENUE_CATEGORY = 'Pampering Bundles'
+
+export function chainGroups(brands: readonly (Pick<RaayonitBrand, 'key' | 'nameHe' | 'nameEn' | 'branches'> & { category?: string })[]): ChainGroup[] {
   const byName = new Map<string, (typeof brands)[number]>()
   for (const b of brands) if (!byName.has(norm(b.nameHe))) byName.set(norm(b.nameHe), b)
   const groups: ChainGroup[] = []
@@ -16,7 +19,9 @@ export function chainGroups(brands: readonly Pick<RaayonitBrand, 'key' | 'nameHe
     const kids = new Map<string, string>()
     for (const br of parent.branches) {
       const child = byName.get(norm(br.name))
-      if (child && child.key !== parent.key && norm(child.nameHe) !== norm(parent.nameHe)) kids.set(child.key, child.nameHe)
+      // A spa operator runs inside other businesses (SORA SPA's branches are titled by the hotels they sit in, "מלון 1935"): it is never their chain.
+      const hosted = parent.category === IN_VENUE_CATEGORY && child?.category !== IN_VENUE_CATEGORY
+      if (child && !hosted && child.key !== parent.key && norm(child.nameHe) !== norm(parent.nameHe)) kids.set(child.key, child.nameHe)
     }
     if (kids.size >= MIN_LINKED_CHILDREN) groups.push({ parentKey: parent.key, parentName: parent.nameHe, parentNameEn: parent.nameEn, children: [...kids.values()] })
   }

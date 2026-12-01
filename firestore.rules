@@ -308,7 +308,7 @@ service cloud.firestore {
     // readable by a client, and nothing may be changed in place by one.
     //  - suppliers, inventoryProducts, inventoryVouchers, importBatches: stock and the files it came from
     //  - voucherEvents: STRICTLY append-only (create once, never update or delete): every status change and balance change
-    //  - reconciliationRuns, businessChanges, inventoryAlerts: the daily jobs' output
+    //  - reconciliationRuns, businessChanges, businessChangesOpen, inventoryAlerts: the daily jobs' output
     // The Admin SDK bypasses these rules, so the append-only promise is also enforced in code (events are only ever created,
     // tests/unit/ledgerIronRule.test.ts) and the rules stop every client and every future rules-bound writer.
     match /suppliers/{supplierId} {
@@ -332,6 +332,10 @@ service cloud.firestore {
       allow read, write: if false;
     }
     match /businessChanges/{changeId} {
+      allow read, write: if false;
+    }
+    // businessChangesOpen/{kind}_{key}: the one Raayonit change still waiting for a decision on a business (lib/inventory/raayonitChangeIdentity.ts).
+    match /businessChangesOpen/{lockId} {
       allow read, write: if false;
     }
     match /inventoryAlerts/{alertId} {

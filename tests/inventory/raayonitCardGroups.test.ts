@@ -91,20 +91,27 @@ describe('admin labels', () => {
 
 describe('the card panel', () => {
   const src = readFileSync(new URL('../../components/admin/inventory/RaayonitCardsPanel.tsx', import.meta.url), 'utf8')
-  it('no longer has the legacy full-rewrite sync button but keeps the Excel actions and Publish all', () => {
+  it('no longer has the legacy full-rewrite sync button or the bulk Publish all, and keeps the Excel actions', () => {
     expect(src).not.toContain("sync('web')")
     expect(src).not.toContain("t('rc.sync')")
     expect(src).toContain("t('rc.uploadSheet')")
     expect(src).toContain("t('rc.template')")
-    expect(src).toContain("t('rc.publishNew')")
+    // Approve publishes in one step, so there is no draft pile to publish in bulk.
+    expect(src).not.toContain("t('rc.publishNew')")
   })
   it('sticky category headers use the approved offsets', () => {
     expect(src).toContain('sticky top-[72px] z-10 lg:top-16')
   })
-  it('lists all 18 categories in the filter (empty ones disabled) with LTR-isolated counts, and keeps the GoLandly select for approvals', () => {
+  it('lists all 18 categories in the filter (empty ones disabled) with LTR-isolated counts', () => {
     expect(src).toContain('disabled={g.cards.length === 0}')
     expect(src).toContain('isolateLtr(String(g.cards.length))')
     expect(src).toContain("t('rc.showAll')")
-    expect(src).toContain('BUSINESS_CATEGORIES')
+  })
+  it('a new business in the review tab has the same single Approve with a quiet Ignore as the review table', () => {
+    expect(src).toContain('{newCards.map(renderNewRow)}')
+    expect(src).toContain("<ApproveIgnore t={t} busy={busy !== null} onApprove={() => void review('approve', card)} onIgnore={() => void review('reject', card)} />")
+    expect(src).not.toContain('BUSINESS_CATEGORIES')
+    expect(src).not.toContain("t('rs.approve')")
+    expect(src).not.toContain("t('rs.reject')")
   })
 })

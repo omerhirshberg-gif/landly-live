@@ -5,7 +5,8 @@
 // `planPrintReconcile` is pure (the tests, the CLI dry run and the nightly sync share it); `applyPrintReconcile` writes.
 import { Timestamp, type Firestore } from 'firebase-admin/firestore'
 import { knownCategory } from './raayonitCatalog'
-import { classifyPrint, primaryCategory, type PrintList, type PrintRow } from './raayonitPrintList'
+import { classifyPrint, primaryCategory, printIdentitySet, type PrintList, type PrintRow } from './raayonitPrintList'
+import { brandIdentities } from './raayonitIdentity'
 import type { RaayonitCategoryId } from '@/lib/offers/raayonitCategories'
 
 export const PRINT_ARCHIVED_REASON = 'removed_from_raayonit_catalog'
@@ -25,6 +26,8 @@ export interface ReconCard {
   raayonitCategories?: string[]
   /** A card an admin restored by hand is never hidden by the sync. */
   restored?: boolean
+  /** The names of the card's branches: a network card (numeric key) is still listed while the print page names any of its businesses. */
+  branchNames?: string[]
 }
 
 export interface CardUpdate {
@@ -52,10 +55,14 @@ export const isActiveRaayonitCard = (c: Pick<ReconCard, 'sourceKey'>): boolean =
 
 export function planPrintReconcile(cards: readonly ReconCard[], list: PrintList): ReconcilePlan {
   const active = cards.filter(isActiveRaayonitCard)
-  const { byKey, unmatched } = classifyPrint(list, active.map((c) => ({ key: c.id, nameHe: c.brandName, nameEn: c.nameEn })))
+  const { byKey, unmatched } = classifyPrint(list, active.map((c) => ({ key: c.id, nameHe: c.brandName, nameEn: c.nameEn, network: /^raayonit:\d+$/.test(c.sourceKey) })))
   const plan: ReconcilePlan = { updates: [], hide: [], unlisted: unmatched, active: active.length, matched: 0, unchanged: 0 }
+  // Raayonit prints a network's businesses under their own names (ADAM HOTELS as its four hotels), never the network's: that is still listed.
+  const printed = printIdentitySet(list)
+  const listedByBranches = (c: ReconCard) => /^raayonit:\d+$/.test(c.sourceKey) && (c.branchNames ?? []).some((n) => brandIdentities(n).some((i) => printed.has(i)))
   for (const card of active) {
     const sections = byKey.get(card.id)
+    if (!sections && listedByBranches(card)) { plan.matched++; plan.unchanged++; continue }
     if (!sections) {
       if (!card.restored) plan.hide.push({ id: card.id, sourceKey: card.sourceKey, nameHe: card.brandName })
       continue
@@ -117,6 +124,7 @@ export function reconCardOf(id: string, d: FirebaseFirestore.DocumentData): Reco
     raayonitCategory: typeof d.raayonitCategory === 'string' ? d.raayonitCategory : undefined,
     raayonitCategories: Array.isArray(d.raayonitCategories) ? d.raayonitCategories.filter((x: unknown): x is string => typeof x === 'string') : undefined,
     restored: !!d.restoredAt,
+    branchNames: Array.isArray(d.branches) ? d.branches.map((b: { name?: unknown }) => (typeof b?.name === 'string' ? b.name : '')).filter(Boolean) : [],
   }
 }
 
