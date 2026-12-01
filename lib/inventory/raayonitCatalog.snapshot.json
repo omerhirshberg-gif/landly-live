@@ -2800,6 +2800,71 @@
    "logoSource": "raayonit"
   },
   {
+   "key": "263",
+   "nameHe": "SORA SPA",
+   "nameEn": "SORA SPA",
+   "category": "Pampering Bundles",
+   "logoUrl": "https://raayonit.blob.core.windows.net/website/VouchersImg/logo-sora.jpg",
+   "siteUrl": "www.soraspa.co.il",
+   "restrictions": [],
+   "methods": [
+    "in_store"
+   ],
+   "branches": [
+    {
+     "name": "מלון פיורי 41",
+     "address": "מלון פיורי 41, מונטיפיורי 41, תל אביב",
+     "phone": "054-7637601",
+     "city": "תל אביב"
+    },
+    {
+     "name": "מלון אבי",
+     "address": "מלון אבי, אלנבי 34, תל אביב",
+     "phone": "054-7637601",
+     "city": "תל אביב"
+    },
+    {
+     "name": "מלון סבוי",
+     "address": "מלון סבוי, גאולה 5, תל אביב",
+     "phone": "054-7637601",
+     "city": "תל אביב"
+    },
+    {
+     "name": "מלון סאם אנד בלונדי",
+     "address": "מלון סאם אנד בלונדי, שינקין 20, תל אביב",
+     "phone": "054-7637601",
+     "city": "תל אביב"
+    },
+    {
+     "name": "מלון BY14",
+     "address": "מלון BY14, בן יהודה 14, תל אביב",
+     "phone": "054-7637601",
+     "city": "תל אביב"
+    },
+    {
+     "name": "מלון ריספשיין",
+     "address": "מלון ריספשיין, בן עמי 14, תל אביב",
+     "phone": "054-7637601",
+     "city": "תל אביב"
+    },
+    {
+     "name": "ספא רוטשילד 22",
+     "address": "ספא רוטשילד 22, תל אביב",
+     "phone": "054-7637601",
+     "city": "תל אביב"
+    },
+    {
+     "name": "מלון 1935",
+     "address": "מלון 1935, ברנר 5, תל אביב",
+     "phone": "054-7637601",
+     "city": "תל אביב"
+    }
+   ],
+   "logoFile": "263.png",
+   "logoKind": "logo",
+   "logoSource": "raayonit"
+  },
+  {
    "key": "l-3248",
    "nameHe": "הדרל'ה",
    "nameEn": "",

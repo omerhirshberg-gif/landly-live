@@ -79,7 +79,9 @@ const fileCards = (fake: FakeDb, print: string) => {
 }
 // A run whose print page lists these extra businesses (cards just seeded for them are filed first).
 const printed = (names: readonly string[]): DailySyncDeps => { const print = printWith(names); fileCards(fake, print); return { fetcher: fetcherOf(HTML, print) } }
-const seedCards = (fake: FakeDb, skip: (b: SnapshotBrand) => boolean = () => false) => {
+// SORA SPA (263) joined Raayonit on Dec 1 2026, after the saved pages these tests read, so it is never seeded as a card here.
+const seedCards = (fake: FakeDb, skipAlso: (b: SnapshotBrand) => boolean = () => false) => {
+  const skip = (b: SnapshotBrand) => b.key === '263' || skipAlso(b)
   fake.seed('offers', 'general', { fulfillmentType: 'raayonit_pool', sourceKey: 'raayonit:general', brandName: 'תו על רב-רשתי', published: true })
   for (const b of BRANDS) if (!skip(b)) fake.seed('offers', `o-${b.key}`, { fulfillmentType: 'raayonit_pool', sourceKey: `raayonit:${b.key}`, brandName: b.nameHe, published: true })
   fileCards(fake, PRINT_HTML)

@@ -46,7 +46,7 @@ export async function whiteToTransparent(flatWhite: Buffer): Promise<Buffer> {
     border++
     if (data[i]! >= 245 && data[i + 1]! >= 245 && data[i + 2]! >= 245) whiteBorder++
   }
-  if (whiteBorder / border < 0.4) return flatWhite
+  if (whiteBorder / border < 0.4) return paperToTransparent(flatWhite)
   const out = Buffer.from(data)
   for (let i = 0; i < info.width * info.height; i++) {
     const o = i * 4
@@ -56,6 +56,41 @@ export async function whiteToTransparent(flatWhite: Buffer): Promise<Buffer> {
     out[o + 3] = alpha
   }
   return sharp(out, { raw: { width: info.width, height: info.height, channels: 4 } }).png().toBuffer()
+}
+
+/**
+ * A logo printed on a light paper tone instead of white (SORA SPA's textured cream, about RGB 239,230,225): when nearly the whole border is
+ * that one light colour, the colour is keyed out like white is, so the mark sits on the card's own backdrop rather than as a pasted square.
+ * Pixels within PAPER_NEAR of the paper turn fully clear, pixels past PAPER_FAR stay opaque, and the edge between ramps, with the paper taken
+ * back out of each edge pixel's colour (no cream fringe). Anything else (a dark or busy border, a coloured badge) is returned unchanged.
+ */
+const PAPER_NEAR = 34
+const PAPER_FAR = 80
+export async function paperToTransparent(flat: Buffer): Promise<Buffer> {
+  const { data, info } = await sharp(flat).ensureAlpha().raw().toBuffer({ resolveWithObject: true })
+  const border: number[][] = []
+  for (let y = 0; y < info.height; y++) for (let x = 0; x < info.width; x++) {
+    if (x !== 0 && y !== 0 && x !== info.width - 1 && y !== info.height - 1) continue
+    const i = (y * info.width + x) * 4
+    border.push([data[i]!, data[i + 1]!, data[i + 2]!])
+  }
+  const median = (c: number) => border.map((p) => p[c]!).sort((a, b) => a - b)[Math.floor(border.length / 2)]!
+  const paper = [median(0), median(1), median(2)] as const
+  const dist = (r: number, g: number, b: number) => Math.hypot(r - paper[0], g - paper[1], b - paper[2])
+  const onPaper = border.filter((p) => dist(p[0]!, p[1]!, p[2]!) < PAPER_NEAR).length
+  if (Math.min(...paper) < 200 || onPaper / border.length < 0.6) return flat
+  const out = Buffer.from(data)
+  for (let i = 0; i < info.width * info.height; i++) {
+    const o = i * 4
+    const d = dist(data[o]!, data[o + 1]!, data[o + 2]!)
+    const a = d <= PAPER_NEAR ? 0 : d >= PAPER_FAR ? 1 : (d - PAPER_NEAR) / (PAPER_FAR - PAPER_NEAR)
+    if (a === 0) { out[o] = paper[0]; out[o + 1] = paper[1]; out[o + 2] = paper[2]; out[o + 3] = 0; continue }
+    for (let c = 0; c < 3; c++) out[o + c] = Math.max(0, Math.min(255, Math.round(paper[c]! + (data[o + c]! - paper[c]!) / a)))
+    out[o + 3] = Math.round(a * 255)
+  }
+  // The keyed paper leaves a clear margin where its texture was: trim it so the mark fills its own box.
+  const keyed = await sharp(out, { raw: { width: info.width, height: info.height, channels: 4 } }).png().toBuffer()
+  try { return await sharp(keyed).trim({ threshold: 1 }).png().toBuffer() } catch { return keyed }
 }
 
 /** A logo or wordmark at its own trimmed shape (no white stage), longest edge 720: the cards show it whole over the ambient backdrop. */

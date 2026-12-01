@@ -164,6 +164,7 @@ Only the business's own website (`official_website`, or the website its Google B
 | אווזי תל אביב | `l-2829` | https://raayonit.blob.core.windows.net/website/VouchersImg/2013-2-17-15-16-45-201.jpg | raayonit_directory |
 | מלון סטאי כנרת | `l-5062` | https://thesetaihotels.com/wp-content/uploads/2022/11/Logo-group-en3.svg | official_website |
 | VERT | `l-vert` | user_provided:vert.webp | user_provided |
+| SORA SPA | `263` | https://raayonit.blob.core.windows.net/website/VouchersImg/logo-sora.jpg | official_raayonit_asset |
 | capri | `l-10338` | user_provided:capri.jpg (logo supplied by the owner of the site) | user_provided |
 | Reef Cafe | `l-8956` | user_provided:https://media.easy.co.il/images/StaticLogo/10040256_1.jpg (logo supplied by the owner of the site; easy.co.il business listing) | user_provided |
 | ZETZ | `l-8974` | user_provided:https://media.easy.co.il/images/PICS/9013641.jpg (logo supplied by the owner of the site; easy.co.il business listing) | user_provided |

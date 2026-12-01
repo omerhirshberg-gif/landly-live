@@ -41,6 +41,7 @@ const EXPECTED: Record<string, string[]> = {
     'רשת פיצה עגבניה',
   ],
   'Pampering Bundles': [
+    'SORA SPA',
     'ARMANNI', 'BEN AMI', 'Flamingo Spa', 'HOLMES PLACE',
     'IZEN Spa', 'Leo Spa', 'MILA SPA', 'Rain Drop SPA',
     'ShareSpa', 'Spa - My Touch', 'Spa by CLARINS', 'המרחב הפנימי',
@@ -136,12 +137,12 @@ describe('catalogue finalising', () => {
   it('drops a brand whose every branch was suspended', () => {
     expect(finalizeCatalog([brand({ key: 'q', nameHe: 'ספא ק', branches: [b('האתר לא מכבד תווים - ספא ק')] })])).toEqual([])
   })
-  it('puts every one of the 233 bundled brands in its exact category', () => {
+  it('puts every one of the 234 bundled brands in its exact category', () => {
     const out = finalizeCatalog(applyCanonical((snapshot as { brands: RaayonitBrand[] }).brands))
-    expect(out).toHaveLength(233)
+    expect(out).toHaveLength(234)
     const expected = new Map(Object.entries(EXPECTED).flatMap(([category, names]) => names.map((n) => [n, category] as const)))
-    expect(expected.size).toBe(233)
-    expect(Object.values(EXPECTED).flat()).toHaveLength(233)
+    expect(expected.size).toBe(234)
+    expect(Object.values(EXPECTED).flat()).toHaveLength(234)
     const actual = new Map(out.map((x) => [x.nameHe, x.category] as const))
     expect([...actual.keys()].sort()).toEqual([...expected.keys()].sort())
     expect(Object.fromEntries([...actual].filter(([n, c]) => expected.get(n) !== c))).toEqual({})

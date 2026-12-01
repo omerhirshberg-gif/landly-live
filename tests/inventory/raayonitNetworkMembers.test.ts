@@ -72,13 +72,19 @@ describe('venue titles', () => {
   })
   it('web and mobile never print the venue twice: it leaves the start of the address line', () => {
     expect(addressWithoutTitle(SPAS[2]!, 'מלון סבוי')).toBe('גאולה 5, תל אביב')
-    expect(addressWithoutTitle('ספא רוטשילד 22, תל אביב', 'ספא רוטשילד 22')).toBe('תל אביב')
+    // The title is the street itself: only the venue word goes, never the street.
+    expect(addressWithoutTitle('ספא רוטשילד 22, תל אביב', 'ספא רוטשילד 22')).toBe('רוטשילד 22, תל אביב')
+    // A hotel named with a number has its own street after it.
+    expect(addressWithoutTitle('מלון פיורי 41, מונטיפיורי 41, תל אביב', 'מלון פיורי 41')).toBe('מונטיפיורי 41, תל אביב')
     expect(addressWithoutTitle('קניון ארנה, הרצליה', '4Chef - הרצליה')).toBe('קניון ארנה, הרצליה')
     expect(localizeBranch({ name: 'מלון סבוי', city: 'תל אביב', address: SPAS[2]! }, 'SORA SPA', 'he').address).toBe('גאולה 5, תל אביב')
     const en = localizeBranch({ name: 'מלון סבוי', city: 'תל אביב', address: SPAS[2]! }, 'SORA SPA', 'en')
-    expect(en.name).toMatch(/Hotel/)
-    expect(en.address).toMatch(/^5 .+, Tel Aviv$/)
-    expect(en.address).not.toMatch(/Hotel/)
+    // The hotel's own name and the street's municipal spelling, never a letter-by-letter spelling ("Seboi Hotel", "5 Gaolh St").
+    expect(en).toMatchObject({ name: 'Savoy Hotel', address: '5 Geula St, Tel Aviv' })
+    const names = (lang: 'en' | 'ru') => SPAS.map((address) => localizeBranch({ name: address.split(',')[0]!.trim(), city: 'תל אביב', address }, 'SORA SPA', lang).name)
+    expect(names('en')).toEqual(['Fiori 41 Hotel', 'ABY Hotel', 'Savoy Hotel', 'Sam & Blondi Hotel', 'BY14 Hotel', 'Hotel Reception', 'Rothschild 22 Spa', 'Hotel 1935'])
+    expect(names('ru')).toContain('Отель Савой')
+    expect(localizeBranch({ name: 'ספא רוטשילד 22', city: 'תל אביב', address: 'ספא רוטשילד 22, תל אביב' }, 'SORA SPA', 'en').address).toBe('22 Rothschild St, Tel Aviv')
     const [parsed] = parseBranches([{ name: 'מלון סבוי', city: 'תל אביב', address: SPAS[2], phone: PHONE }], 'SORA SPA')
     expect(parsed).toMatchObject({ name: 'מלון סבוי', address: 'גאולה 5, תל אביב' })
     expect(parsed!.i18n?.en?.name).toMatch(/Hotel/)

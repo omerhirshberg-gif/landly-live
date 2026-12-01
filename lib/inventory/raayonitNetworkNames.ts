@@ -52,8 +52,15 @@ export function withVenueTitles<T extends { name: string; address: string }>(net
   })
 }
 
-/** An address without its first part when that part only repeats the branch's title ("מלון סבוי, גאולה 5, תל אביב" under "מלון סבוי"). */
+/**
+ * An address without its first part when that part only repeats the branch's title ("מלון סבוי, גאולה 5, תל אביב" under "מלון סבוי"). A title
+ * that is itself the street and number after a venue word ("ספא רוטשילד 22") keeps the street when the rest of the address has none: only the
+ * venue word goes ("רוטשילד 22, תל אביב"). A hotel named with a number ("מלון פיורי 41, מונטיפיורי 41") has its own street after it and goes whole.
+ */
 export function addressWithoutTitle(address: string, title: string): string {
   const p = parts(address)
-  return p.length >= 2 && norm(p[0]!) === norm(title) ? p.slice(1).join(', ') : address
+  if (p.length < 2 || norm(p[0]!) !== norm(title)) return address
+  const street = p[0]!.replace(VENUE_START, '').trim()
+  const numbered = (s: string) => /\s\d+[א-ת]?$/.test(s)
+  return numbered(street) && !p.slice(1).some(numbered) ? [street, ...p.slice(1)].join(', ') : p.slice(1).join(', ')
 }
