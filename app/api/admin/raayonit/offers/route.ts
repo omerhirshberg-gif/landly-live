@@ -7,7 +7,7 @@ import { getAdminDb } from '@/lib/firebase/admin'
 import { BATCH_COMMIT_CHUNK } from '@/lib/admin/offersBatch'
 import { hasOrdersOrVouchers, isSuperseded, publishFields, restoreFields } from '@/lib/inventory/raayonitCardActions'
 import { ARCHIVED_REASON, tabOf } from '@/lib/inventory/raayonitCardTabs'
-import { changedRowOf, sortChanged, type ChangedRow } from '@/lib/inventory/raayonitChangedList'
+import { changedRowOf, sortChanged, withNights, type ChangedRow } from '@/lib/inventory/raayonitChangedList'
 import { resolveChangeCard } from '@/lib/inventory/raayonitCardLookup'
 import { branchDiffOf } from '@/lib/inventory/raayonitSafeApply'
 import { chainGroups, chainLinkMap, linkOf } from '@/lib/inventory/raayonitChainLinks'
@@ -49,14 +49,17 @@ export async function GET(request: Request) {
   const view = new URL(request.url).searchParams.get('view')
   if (view === 'count') {
     const [changes, staged] = await Promise.all([db.collection(BUSINESS_CHANGES_COLLECTION).where('status', '==', 'pending').get(), db.collection('offers').where('raayonitSyncPending', '==', true).get()])
-    return NextResponse.json({ review: changes.docs.filter((d) => d.data().supplierId === 'raayonit').length, staged: staged.size })
+    // Only what needs a decision counts: routine updates the sync applied itself sit in the folded log, not on the badge.
+    const routine = new Set(['updated', 'method_changed'])
+    return NextResponse.json({ review: changes.docs.filter((d) => d.data().supplierId === 'raayonit' && !routine.has(String(d.data().kind))).length, staged: staged.size })
   }
   if (view === 'changes') {
     const log = await db.collection(BUSINESS_CHANGES_COLLECTION).orderBy('detectedAt', 'desc').limit(300).get()
     const docs = log.docs.filter((d) => d.data().supplierId === 'raayonit')
-    const rows = sortChanged(docs.map((d) => changedRowOf(d.id, d.data(), iso(d.data().detectedAt))))
-    // A pending branch removal shows exactly which branches leave and which stay, from this project's card (found by id, key or unique name).
     const byId = new Map(docs.map((d) => [d.id, d.data()]))
+    // A business recorded on several nights (before the open lock, or closed as duplicates since) says so on its one pending row.
+    const rows = withNights(sortChanged(docs.map((d) => changedRowOf(d.id, d.data(), iso(d.data().detectedAt)))), (id) => String(byId.get(id)?.key ?? id))
+    // A pending branch removal shows exactly which branches leave and which stay, from this project's card (found by id, key or unique name).
     const withDiff = await Promise.all(rows.map(async (r) => {
       if (r.kind !== 'branches_removed' || r.status !== 'pending') return r
       const change = byId.get(r.id)!

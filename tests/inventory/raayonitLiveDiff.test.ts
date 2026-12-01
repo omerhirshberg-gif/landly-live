@@ -35,7 +35,7 @@ class FakeDb {
   offerWrites() { return this.writes.filter((w) => w.path.startsWith('offers/')) }
   changes() { return [...this.col('businessChanges')].map(([id, d]) => ({ id, ...d }) as { id: string; kind: string; status: string; key: string; nameHe: string; before: unknown; payload: Record<string, unknown> }) }
   private ref(name: string, id: string) {
-    return { id, path: `${name}/${id}`, get: async () => { const d = this.col(name).get(id); return { id, exists: !!d, data: () => d, ref: this.ref(name, id) } }, create: async (d: Doc) => { if (this.col(name).has(id)) throw new Error('exists'); this.writes.push({ op: 'set', path: `${name}/${id}`, data: d }); this.col(name).set(id, d) }, set: async (d: Doc) => { this.writes.push({ op: 'set', path: `${name}/${id}`, data: d }); this.col(name).set(id, d) }, update: async (d: Doc) => { this.writes.push({ op: 'update', path: `${name}/${id}`, data: d }); this.col(name).set(id, { ...this.col(name).get(id), ...d }) } }
+    return { id, path: `${name}/${id}`, get: async () => { const d = this.col(name).get(id); return { id, exists: !!d, data: () => d, ref: this.ref(name, id) } }, create: async (d: Doc) => { if (this.col(name).has(id)) throw new Error('exists'); this.writes.push({ op: 'set', path: `${name}/${id}`, data: d }); this.col(name).set(id, d) }, set: async (d: Doc) => { this.writes.push({ op: 'set', path: `${name}/${id}`, data: d }); this.col(name).set(id, d) }, update: async (d: Doc) => { this.writes.push({ op: 'update', path: `${name}/${id}`, data: d }); this.col(name).set(id, { ...this.col(name).get(id), ...d }) }, delete: async () => { this.writes.push({ op: 'delete', path: `${name}/${id}` }); this.col(name).delete(id) } }
   }
   collection(name: string) {
     const self = this
@@ -116,7 +116,15 @@ describe('unchanged catalogue', () => {
     expect(fake.offerWrites()).toHaveLength(0)
     expect(fake.changes()).toHaveLength(0)
     expect(translateBatch).not.toHaveBeenCalled()
-    expect(fake.doc('raayonit_sync_logs', '2026-11-18')).toMatchObject({ status: 'ok' }) // the run log and the method snapshot are the only writes
+    // The run log and the method snapshot are the only writes. A manual run logs under its own id, so it never overwrites the nightly report.
+    expect(r.logId).toBe('2026-11-18_manual_040000')
+    expect(fake.doc('raayonit_sync_logs', '2026-11-18_manual_040000')).toMatchObject({ status: 'ok' })
+    expect(fake.doc('raayonit_sync_logs', '2026-11-18')).toBeUndefined()
+  })
+  it('the nightly (guarded) run logs under the day itself', async () => {
+    const r = await run({ guarded: true })
+    expect(r.logId).toBe('2026-11-18')
+    expect(fake.doc('raayonit_sync_logs', '2026-11-18')).toMatchObject({ status: 'ok' })
   })
   it('a dry run writes nothing at all', async () => {
     const r = await run({ dry: true })
@@ -165,8 +173,10 @@ describe('a brand removed', () => {
     const id = fake.changes().find((c) => c.kind === 'removed')!.id
     await expect(approveBusinessChange(dbOf(fake) as never, id, 'admin', false)).rejects.toThrow(/switched off/)
     expect(fake.doc('offers', 'gone1')).toMatchObject({ published: true })
+    expect(fake.doc('businessChangesOpen', 'removed_l-99999')).toMatchObject({ changeId: id })
     await approveBusinessChange(dbOf(fake) as never, id, 'admin', true)
-    expect(fake.writes.some((w) => w.op === 'delete')).toBe(false)
+    // No card is ever deleted; the only delete is the business's open lock, freed by the decision.
+    expect(fake.writes.filter((w) => w.op === 'delete').map((w) => w.path)).toEqual(['businessChangesOpen/removed_l-99999'])
     expect(fake.doc('offers', 'gone1')).toMatchObject({ published: false, archivedReason: 'removed_from_raayonit_catalog', archivedSourceKey: 'raayonit:l-99999', sourceKey: 'retired:gone1' })
     expect(fake.doc('businessChanges', id)).toMatchObject({ status: 'approved', decidedBy: 'admin' })
   })
@@ -178,7 +188,8 @@ describe('a brand removed', () => {
     fake.seed('raayonit_sync_logs', '2026-11-18', { status: 'dry' })
     const r = await run()
     expect(r.counts.changesRecorded).toBe(1)
-    expect(fake.changes().find((c) => c.kind === 'method_changed')).toMatchObject({ key, before: 'phone', status: 'pending' })
+    // Routine: recorded straight into the "applied automatically" log, never waiting in the review table.
+    expect(fake.changes().find((c) => c.kind === 'method_changed')).toMatchObject({ key, before: 'phone', status: 'approved', decidedBy: 'auto-applied' })
   })
 })
 
@@ -265,10 +276,10 @@ describe('safety guards', () => {
 
 describe('Asia/Jerusalem clock', () => {
   it('is 04:00 at 02:00 UTC in winter and 01:00 UTC in summer', () => {
-    expect(jerusalemClock(new Date('2026-01-15T02:00:00Z'))).toEqual({ date: '2026-01-15', hour: 4 })
-    expect(jerusalemClock(new Date('2026-07-15T01:00:00Z'))).toEqual({ date: '2026-07-15', hour: 4 })
+    expect(jerusalemClock(new Date('2026-01-15T02:00:00Z'))).toEqual({ date: '2026-01-15', hour: 4, minute: 0, second: 0 })
+    expect(jerusalemClock(new Date('2026-07-15T01:00:00Z'))).toEqual({ date: '2026-07-15', hour: 4, minute: 0, second: 0 })
     expect(jerusalemClock(new Date('2026-07-15T02:00:00Z')).hour).toBe(5)
-    expect(jerusalemClock(new Date('2026-01-14T22:30:00Z'))).toEqual({ date: '2026-01-15', hour: 0 })
+    expect(jerusalemClock(new Date('2026-01-14T22:30:00Z'))).toEqual({ date: '2026-01-15', hour: 0, minute: 30, second: 0 })
   })
 })
 

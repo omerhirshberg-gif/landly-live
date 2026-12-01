@@ -6,6 +6,7 @@ import 'server-only'
 //   3. the brand name, normalised, ONLY when exactly one Raayonit card has it.
 // Nothing found (or two cards with the same name) is "card missing": the caller settles the row without touching any card. Read-only.
 import type { DocumentReference, DocumentSnapshot, Firestore } from 'firebase-admin/firestore'
+import { canonicalBrandNameHe } from './raayonitSanitize'
 
 type Data = Record<string, unknown>
 
@@ -24,7 +25,8 @@ export async function findCard(db: Firestore, key: string): Promise<DocumentSnap
 /** A brand name compared loosely: case, quotes (״ " ׳ '), dashes, punctuation and spacing do not count. */
 export function normalizeBrandName(value: unknown): string {
   if (typeof value !== 'string') return ''
-  return value.normalize('NFKC').toLowerCase().replace(/[׳״"'`’‘“”]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
+  // The same stored name the sync's matching rule uses (raayonitIdentity.ts): Raayonit's plain "אווזי" is the card "אווזי תל אביב".
+  return canonicalBrandNameHe(value).normalize('NFKC').toLowerCase().replace(/[׳״"'`’‘“”]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
 }
 
 /** The canonical key a change row names: its stored sourceKey, else the brand key. */

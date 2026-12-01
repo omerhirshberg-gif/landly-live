@@ -91,12 +91,13 @@ describe('admin labels', () => {
 
 describe('the card panel', () => {
   const src = readFileSync(new URL('../../components/admin/inventory/RaayonitCardsPanel.tsx', import.meta.url), 'utf8')
-  it('no longer has the legacy full-rewrite sync button but keeps the Excel actions and Publish all', () => {
+  it('no longer has the legacy full-rewrite sync button or the bulk Publish all, and keeps the Excel actions', () => {
     expect(src).not.toContain("sync('web')")
     expect(src).not.toContain("t('rc.sync')")
     expect(src).toContain("t('rc.uploadSheet')")
     expect(src).toContain("t('rc.template')")
-    expect(src).toContain("t('rc.publishNew')")
+    // Approve publishes in one step, so there is no draft pile to publish in bulk.
+    expect(src).not.toContain("t('rc.publishNew')")
   })
   it('sticky category headers use the approved offsets', () => {
     expect(src).toContain('sticky top-[72px] z-10 lg:top-16')

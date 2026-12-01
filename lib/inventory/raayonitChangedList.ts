@@ -66,12 +66,23 @@ export interface ChangedRow {
   branchDiff?: { current: number; removed: string[]; remaining: string[] } | null
   /** The row was settled without touching a card, because the card is gone from this project. */
   cardMissing?: boolean
+  /** Added: the business was in our catalogue before (an archived card it comes back on), so it is "back", not "new". */
+  returning?: boolean
+  /** Settled by the sync without an admin (raayonitStaleChanges.ts): why. card_missing shows through cardMissing. */
+  settledReason?: SettledReason
+  /** Set by the API on a pending row: on how many nights this business was recorded with the same kind (1 = tonight only). */
+  nights?: number
 }
+
+export type SettledReason = 'already_archived' | 'listed_again' | 'already_in_catalog' | 'redundant_network' | 'duplicate'
+const SETTLED_REASONS: readonly string[] = ['already_archived', 'listed_again', 'already_in_catalog', 'redundant_network', 'duplicate']
+/** The key a change is grouped by across nights: its kind and its business, whichever form of the key it was stored under. */
+export const businessGroupKey = (kind: string, key: string): string => `${kind}|${key.replace(/^raayonit:/, '')}`
 
 /** One businessChanges document as a row. The source of an old change that predates the field reads as nightly (the only run that recorded then). */
 export function changedRowOf(id: string, d: Record<string, unknown>, at: string | null): ChangedRow {
   const kind = String(d.kind ?? '')
-  const payload = (d.payload && typeof d.payload === 'object' ? d.payload : {}) as { details?: unknown; known?: unknown; changes?: unknown; autoApplied?: unknown }
+  const payload = (d.payload && typeof d.payload === 'object' ? d.payload : {}) as { details?: unknown; known?: unknown; changes?: unknown; autoApplied?: unknown; revived?: unknown; reuseOfferId?: unknown }
   const group = changedGroupOf(kind)
   const details = Array.isArray(payload.details) ? payload.details.filter((x): x is string => typeof x === 'string') : []
   const after = typeof d.after === 'string' ? d.after : ''
@@ -93,7 +104,23 @@ export function changedRowOf(id: string, d: Record<string, unknown>, at: string 
     status,
     at,
     ...(d.resolvedReason === 'card_missing' ? { cardMissing: true } : {}),
+    ...(typeof d.resolvedReason === 'string' && SETTLED_REASONS.includes(d.resolvedReason) ? { settledReason: d.resolvedReason as SettledReason } : {}),
+    ...(kind === 'added' && (payload.revived === true || (typeof payload.reuseOfferId === 'string' && payload.reuseOfferId !== '')) ? { returning: true } : {}),
   }
+}
+
+/**
+ * Each pending added/removed row with the number of nights its business was recorded that way: the pending rows and the older rows closed as its
+ * duplicates. Pure: the API passes the rows it read.
+ */
+export function withNights(rows: readonly ChangedRow[], keyOf: (id: string) => string): ChangedRow[] {
+  const days = new Map<string, Set<string>>()
+  for (const r of rows) {
+    if ((r.kind !== 'added' && r.kind !== 'removed') || (r.status !== 'pending' && r.settledReason !== 'duplicate')) continue
+    const g = businessGroupKey(r.kind, keyOf(r.id))
+    days.set(g, (days.get(g) ?? new Set()).add((r.at ?? r.id).slice(0, 10)))
+  }
+  return rows.map((r) => (r.status === 'pending' && (r.kind === 'added' || r.kind === 'removed') ? { ...r, nights: days.get(businessGroupKey(r.kind, keyOf(r.id)))?.size ?? 1 } : r))
 }
 
 /** Newest first. */
