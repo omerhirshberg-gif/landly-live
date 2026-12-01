@@ -6,14 +6,16 @@
 //      so the drift check never adds it back. Every other branch address that sits on two live cards is listed, not changed.
 //   4. Retires a network card whose every business has its own card (ADAM HOTELS, network 259: raayonitRedundantNetwork.ts). Never deleted.
 //   5. Moves routine updates still pending (phones, kosher, branches added, redemption method) into the "applied automatically" log.
+// --only <reason> writes step 1 for that settle reason alone; 2-5 are listed, never written (e.g. --only network_member: a network's own "{Network} - {City}" listing
+// recorded as a new business beside the network, SORA SPA 263 on Dec 1 2026).
 // landly-dev runs freely; landly-be752 (PROD) writes only with --apply --confirm-prod, after the DEV run was checked.
-// Build: npx --yes esbuild@0.28.2 scripts/raayonit-cleanup-changes.mts --bundle --platform=node --format=esm --packages=external --alias:@=. --alias:server-only=./scripts/lib/emptyModule.mjs --outfile=<scratchpad>/cleanup.mjs
+// Build: npx --yes esbuild@0.28.2 scripts/raayonit-cleanup-changes.mts --bundle --platform=node --format=esm --packages=external --alias:@=. --alias:server-only=./scripts/lib/emptyModule.mjs --alias:next/server=./scripts/lib/nextServerStub.mjs --outfile=<scratchpad>/cleanup.mjs
 // DEV:   node --env-file=.env.local <scratchpad>/cleanup.mjs --project landly-dev [--apply]
 // PROD:  node <scratchpad>/cleanup.mjs --project landly-be752 [--apply --confirm-prod]    (Application Default Credentials)
 import { FieldValue, Timestamp, getFirestore } from 'firebase-admin/firestore'
-import { initAdminForScript } from './lib/adminInit.mjs'
+import { flagValue, initAdminForScript } from './lib/adminInit.mjs'
 import { readExisting } from '../lib/inventory/raayonitDailySync'
-import { applyStaleSettle, planStaleSettle, readPendingChanges } from '../lib/inventory/raayonitStaleChanges'
+import { applyStaleSettle, planStaleSettle, readPendingChanges, STALE_REASONS, type StaleReason } from '../lib/inventory/raayonitStaleChanges'
 import { isLockedKind, openLockId } from '../lib/inventory/raayonitChangeIdentity'
 import { branchKey } from '../lib/inventory/raayonitBranchDrift'
 import { branchLockId } from '../lib/inventory/raayonitChangeHash'
@@ -26,15 +28,17 @@ import { redundantNetworkCards, redundantRetireFields } from '../lib/inventory/r
 const args = process.argv.slice(2)
 const { projectId } = initAdminForScript(args)
 const apply = args.includes('--apply')
+const only = flagValue(args, '--only') as StaleReason | undefined
+if (only !== undefined && !STALE_REASONS.includes(only)) { console.error(`--only takes one of: ${STALE_REASONS.join(', ')}`); process.exit(1) }
 if (projectId !== 'landly-dev' && projectId !== 'landly-be752') { console.error(`Refusing to run against ${projectId}.`); process.exit(1) }
 if (apply && projectId === 'landly-be752' && !args.includes('--confirm-prod')) { console.error('PROD writes need --apply --confirm-prod (run and check landly-dev first).'); process.exit(1) }
 const db = getFirestore()
-console.log(`project ${projectId}, mode ${apply ? 'APPLY' : 'preview (no writes)'}`)
+console.log(`project ${projectId}, mode ${apply ? 'APPLY' : 'preview (no writes)'}${only ? `, only ${only} (steps 2-5 listed, never written)` : ''}`)
 
 // 1. Stale pending changes.
 const cards = await readExisting(db)
 const pending = await readPendingChanges(db)
-const settle = planStaleSettle(pending, cards)
+const settle = planStaleSettle(pending, cards).filter((s) => !only || s.reason === only)
 console.log(`\n1. pending changes: ${pending.length}; to settle: ${settle.length}`)
 for (const s of settle) console.log(`   ${s.id}  ${s.kind}  ${s.nameHe}  -> ${s.reason}`)
 
@@ -80,6 +84,12 @@ for (const r of redundant) console.log(`   ${r.card.id}  ${r.card.brandName} (${
 const routine = (await db.collection('businessChanges').where('status', '==', 'pending').get()).docs.filter((d) => d.data().supplierId === 'raayonit' && AUTO_APPLIED_KINDS.includes(d.data().kind))
 console.log(`\n5. routine updates still pending -> applied automatically: ${routine.length}`)
 
+if (only) {
+  if (!apply) { console.log('\npreview only: run again with --apply to write.'); process.exit(0) }
+  const done = await applyStaleSettle(db, settle, Timestamp.now())
+  console.log(`\napplied: ${done.length} settled (${only}); nothing else written.`)
+  process.exit(0)
+}
 if (!apply) { console.log('\npreview only: run again with --apply to write.'); process.exit(0) }
 
 const done = await applyStaleSettle(db, settle, Timestamp.now())

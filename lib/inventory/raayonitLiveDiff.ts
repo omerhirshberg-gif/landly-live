@@ -67,6 +67,8 @@ export interface ExistingCard {
   superseded?: boolean
   /** An admin rejected this partner in review: it stays hidden until approved by hand. */
   rejected?: boolean
+  /** The card's GoLandly category (a spa inside a hotel is not the hotel: raayonitRedundantNetwork.ts). */
+  category?: string
 }
 
 /** The names one business goes by (raayonitIdentity.ts, the one matching rule shared by the diff, the drift check, the print page and the approval). */
@@ -86,7 +88,8 @@ export interface CatalogDiff {
   relisted: ExistingCard[]
   /** Ids of the active cards a live entry matched this run (a pending removal of one of them is stale: Raayonit lists it again). */
   matched: string[]
-  /** Entries folded into an earlier entry of the same business this run (one business under two keys is one new business, not two). */
+  /** Entries folded into an earlier entry of the same business this run (one business under two keys is one new business, not two), and a network's
+   *  own "{Network} - {City}" listing rows, which are that network's branches (raayonitNetworkMembers.ts). */
   folded: LiveEntry[]
 }
 
@@ -99,7 +102,8 @@ const isActiveCard = (c: ExistingCard) => /^raayonit:[^:]+$/.test(c.sourceKey) &
 /** What the sync writes on a card the directory dropped without an admin's removal (raayonitCatalogSync.ts). */
 export const RETIRED_BY_SYNC = 'not in the Raayonit catalogue'
 
-export function diffCatalog(entries: readonly LiveEntry[], existing: readonly ExistingCard[]): CatalogDiff {
+/** `members`: listing entry key -> the NetworkNum it is a city listing of (raayonitNetworkMembers.ts, networkMembership). */
+export function diffCatalog(entries: readonly LiveEntry[], existing: readonly ExistingCard[], members: ReadonlyMap<string, string> = new Map()): CatalogDiff {
   const active = existing.filter(isActiveCard)
   const byKey = new Map(active.map((c) => [c.sourceKey, c]))
   const byIdentity = new Map<string, ExistingCard>()
@@ -118,6 +122,16 @@ export function diffCatalog(entries: readonly LiveEntry[], existing: readonly Ex
   for (const entry of entries) {
     const ids = identitiesOf(entry.nameHe, entry.nameEn)
     const hit = byKey.get(brandSourceKey(entry.key)) ?? ids.map((i) => byIdentity.get(i)).find(Boolean)
+    // A network's own city listing is never a business of its own: it counts as the network's card when there is one, else it folds into the network.
+    const network = entry.source === 'listing' ? members.get(entry.key) : undefined
+    if (network !== undefined) {
+      const card = byKey.get(brandSourceKey(network))
+      if (card) matched.add(card.id)
+      if (hit) matched.add(hit.id)
+      if (card || hit) out.unchanged++
+      else out.folded.push(entry)
+      continue
+    }
     if (hit) { matched.add(hit.id); out.unchanged++; continue }
     if (entry.source === 'network' && !entry.nameHe) {
       const back = archivedByKey.get(brandSourceKey(entry.key))

@@ -5,6 +5,7 @@
 import { officialBrandName, type BrandLang } from './raayonitBrandNames'
 import { cleanLatin, hebrewQuotes, HOUSE_NUMBER, houseLatin, joinHouseLetter, splitStreetType, STREET_TYPE_WORDS, streetPair, VENUE_WORD } from './raayonitAddressFormat'
 import { cityName, localizePlace } from './raayonitPlaceNames'
+import { addressWithoutTitle } from './raayonitNetworkNames'
 
 export type BranchLang = 'he' | BrandLang
 export interface BranchTextIn { name: string; city: string; address: string }
@@ -77,12 +78,13 @@ export function localizeBranchName(nameHe: string, brandHe: string | undefined, 
   return cleanLatin(localizePlace(name, lang, brand || undefined))
 }
 
+/** A branch in a language. A branch titled by its venue ("מלון סבוי") does not repeat the venue at the start of its address line. */
 export function localizeBranch(branch: BranchTextIn, brandHe: string | undefined, lang: BranchLang): BranchTextIn {
   const city = norm(hebrewQuotes(branch.city))
   return {
     name: localizeBranchName(branch.name, brandHe, lang),
     city: lang === 'he' || !city ? city : cleanLatin(cityOr(city, lang)),
-    address: localizeAddress(branch.address, lang),
+    address: localizeAddress(addressWithoutTitle(branch.address, branch.name), lang),
   }
 }
 

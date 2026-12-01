@@ -55,7 +55,7 @@ export const isActiveRaayonitCard = (c: Pick<ReconCard, 'sourceKey'>): boolean =
 
 export function planPrintReconcile(cards: readonly ReconCard[], list: PrintList): ReconcilePlan {
   const active = cards.filter(isActiveRaayonitCard)
-  const { byKey, unmatched } = classifyPrint(list, active.map((c) => ({ key: c.id, nameHe: c.brandName, nameEn: c.nameEn })))
+  const { byKey, unmatched } = classifyPrint(list, active.map((c) => ({ key: c.id, nameHe: c.brandName, nameEn: c.nameEn, network: /^raayonit:\d+$/.test(c.sourceKey) })))
   const plan: ReconcilePlan = { updates: [], hide: [], unlisted: unmatched, active: active.length, matched: 0, unchanged: 0 }
   // Raayonit prints a network's businesses under their own names (ADAM HOTELS as its four hotels), never the network's: that is still listed.
   const printed = printIdentitySet(list)

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { formatIsraeliDateTime } from '@/lib/admin/formatDate'
 import { DIRECTORY_FILTERS, WORKFLOW_TABS, workflowOf, type CardTab, type DirectoryFilter, type WorkflowTab } from '@/lib/inventory/raayonitCardTabs'
 import { isDecisionState, linkedFailures, rowErrorKey, type ChangedRow } from '@/lib/inventory/raayonitChangedList'
-import type { RowError } from '@/components/admin/inventory/ChangedCard'
+import { ApproveIgnore, type RowError } from '@/components/admin/inventory/changeLines'
 import { Check, Info } from 'lucide-react'
 import { adminCategoryOf, groupByRaayonitCategory, keepCategory } from '@/lib/inventory/raayonitCardGroups'
 import { isRaayonitCategoryId, raayonitCategoryName } from '@/lib/offers/raayonitCategories'
@@ -19,7 +19,6 @@ import ChangesTable from '@/components/admin/inventory/ChangesTable'
 import { announceRaayonitReview } from '@/lib/admin/raayonitReviewCount'
 import { scrollRevealIntoView } from '@/lib/admin/scrollReveal'
 import StatusBadge from '@/components/admin/StatusBadge'
-import { BUSINESS_CATEGORIES } from '@/lib/categories'
 import { ADMIN_SELECT, PRIMARY_BUTTON, SECONDARY_BUTTON } from '@/components/admin/formStyles'
 
 // Two places: what to decide (the review table; a business not on the site yet waits there too) and the directory of every card.
@@ -56,7 +55,6 @@ export default function RaayonitCardsPanel({ onChanged }: { onChanged: () => voi
   }, [tab, dirFilter])
   const [category, setCategory] = useState('all')
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set())
-  const [categories, setCategories] = useState<Record<string, string>>({})
 
   const load = useCallback(async () => {
     try {
@@ -173,14 +171,15 @@ export default function RaayonitCardsPanel({ onChanged }: { onChanged: () => voi
     }
   }
 
-  const review = async (action: 'approve' | 'reject', id: string, category?: string) => {
+  // A business not on the site yet (staged by the sync, or a draft): Approve publishes it, Ignore keeps it off the site. Same pair as the review table.
+  const review = async (action: 'approve' | 'reject', card: Card) => {
     setBusy('publish')
     setMessage(null)
     try {
-      const res = await adminFetch('/api/admin/raayonit/review', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, ids: [id], ...(category ? { category } : {}) }) })
+      const res = await adminFetch('/api/admin/raayonit/review', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, ids: [card.id] }) })
       const data = await res.json().catch(() => ({}))
       if (!res.ok) throw new Error(data.error)
-      setMessage(done(t(action === 'approve' ? 'rs.approved' : 'rs.rejected', { n: data.changed }), data))
+      setMessage(done(t(action === 'approve' ? 'rc.tbl.approved' : 'rc.tbl.ignored', { name: card.brandName || card.title }), data))
       await load()
       onChanged()
     } catch (err) {
@@ -190,8 +189,7 @@ export default function RaayonitCardsPanel({ onChanged }: { onChanged: () => voi
     }
   }
 
-  const renderRow = (card: Card) => (
-    <li key={card.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
+  const cardInfo = (card: Card) => (
       <div className="min-w-0 flex-1 basis-48">
         <p dir="auto" className="line-clamp-2 text-sm font-semibold text-adm-text">{card.title}</p>
         <p className="mt-0.5 text-xs text-adm-muted">
@@ -208,23 +206,24 @@ export default function RaayonitCardsPanel({ onChanged }: { onChanged: () => voi
           <p className="mt-0.5 text-xs text-adm-muted">{t('rc.archivedReason')} · {t('rc.removedOn')} <bdi dir="ltr" className="tabular-nums">{formatIsraeliDateTime(card.archivedAt)}</bdi></p>
         )}
       </div>
+  )
+
+  // A business not on the site yet, in the review tab: its details and the one Approve with a quiet Ignore.
+  const renderNewRow = (card: Card) => (
+    <li key={card.id} className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-start" data-testid="new-business">
+      {cardInfo(card)}
+      <ApproveIgnore t={t} busy={busy !== null} onApprove={() => void review('approve', card)} onIgnore={() => void review('reject', card)} />
+    </li>
+  )
+
+  const renderRow = (card: Card) => (
+    <li key={card.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
+      {cardInfo(card)}
 
       {card.tab === 'active' && (
         <>
           <StatusBadge tone="emerald" icon="fa-circle-check">{t('rc.live')}</StatusBadge>
           <button type="button" className={SECONDARY_BUTTON} disabled={busy !== null} onClick={() => publish(false, [card.id])}>{t('rc.unpublish')}</button>
-        </>
-      )}
-
-      {card.tab === 'pending' && (
-        <>
-          <StatusBadge tone="blue" icon="fa-hourglass-half">{t('rs.pendingBadge')}</StatusBadge>
-          <label className="sr-only" htmlFor={`cat-${card.id}`}>{t('rs.category')}</label>
-          <select id={`cat-${card.id}`} dir="ltr" className={`${ADMIN_SELECT} w-full sm:w-56`} value={categories[card.id] ?? card.category} onChange={(e) => setCategories((c) => ({ ...c, [card.id]: e.target.value }))} disabled={busy !== null}>
-            {[...new Set([card.category, ...BUSINESS_CATEGORIES].filter(Boolean))].map((c) => <option key={c} value={c}>{c}</option>)}
-          </select>
-          <button type="button" className={PRIMARY_BUTTON} disabled={busy !== null} onClick={() => review('approve', card.id, categories[card.id] ?? card.category)}>{t('rs.approve')}</button>
-          <button type="button" className={SECONDARY_BUTTON} disabled={busy !== null} onClick={() => review('reject', card.id)}>{t('rs.reject')}</button>
         </>
       )}
 
@@ -328,7 +327,7 @@ export default function RaayonitCardsPanel({ onChanged }: { onChanged: () => voi
             legacy={newCards.length > 0 && (
               <section aria-labelledby="rc-legacy-new" className="mt-4">
                 <h3 id="rc-legacy-new" className="mb-1.5 px-1 text-xs font-bold text-adm-muted">{t('rc.wf.new')} <bdi dir="ltr" className="tabular-nums">{newCards.length}</bdi></h3>
-                <ul className="divide-y divide-adm-line overflow-hidden rounded-2xl border border-adm-line bg-adm-surface">{newCards.map(renderRow)}</ul>
+                <ul className="divide-y divide-adm-line overflow-hidden rounded-2xl border border-adm-line bg-adm-surface">{newCards.map(renderNewRow)}</ul>
               </section>
             )} />
         ) : shown === null ? null : (

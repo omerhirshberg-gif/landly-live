@@ -74,8 +74,8 @@ export interface ChangedRow {
   nights?: number
 }
 
-export type SettledReason = 'already_archived' | 'listed_again' | 'already_in_catalog' | 'redundant_network' | 'duplicate'
-const SETTLED_REASONS: readonly string[] = ['already_archived', 'listed_again', 'already_in_catalog', 'redundant_network', 'duplicate']
+export type SettledReason = 'already_archived' | 'listed_again' | 'already_in_catalog' | 'redundant_network' | 'network_member' | 'duplicate'
+const SETTLED_REASONS: readonly string[] = ['already_archived', 'listed_again', 'already_in_catalog', 'redundant_network', 'network_member', 'duplicate']
 /** The key a change is grouped by across nights: its kind and its business, whichever form of the key it was stored under. */
 export const businessGroupKey = (kind: string, key: string): string => `${kind}|${key.replace(/^raayonit:/, '')}`
 
