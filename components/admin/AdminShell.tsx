@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { usePathname, useRouter } from 'next/navigation'
+import { usePathname, useRouter } from '@/lib/admin/adminNavigation'
 import { AdminCrumbProvider } from './AdminCrumbContext'
 import AdminDocumentTitle from './AdminDocumentTitle'
 import AdminGate from './AdminGate'
@@ -12,6 +12,8 @@ import { useNeedsReplyCount } from '@/lib/admin/needsReply'
 import { type AdminLocale } from '@/lib/admin/adminLocale'
 import { AdminLocaleProvider, useAdminT } from '@/lib/admin/translations'
 import { AdminThemeProvider, useAdminTheme } from '@/lib/admin/adminTheme'
+import { AdminBasePathProvider } from '@/lib/admin/adminNavigation'
+import { useMarkAdminPortal } from '@/lib/admin/adminPortalFlag'
 
 // The admin has its own language (English or Hebrew, AdminLangSwitch) and its own background (dark or light, AdminThemeSwitch) and
 // its own direction on the shell's wrapper, whatever the public site uses.
@@ -37,14 +39,20 @@ const FULL_BLEED = ['/admin/support']
 const MAIN = 'mx-auto w-full min-w-0 max-w-[1600px] flex-1 px-4 pt-6 pb-[max(2rem,env(safe-area-inset-bottom))] sm:px-6 xl:px-10 md:pt-8'
 const MAIN_FULL_BLEED = 'flex w-full flex-1 flex-col md:mx-auto md:block md:min-w-0 md:max-w-[1600px] md:px-6 xl:px-10 md:pt-8 md:pb-[max(2rem,env(safe-area-inset-bottom))]'
 
-export default function AdminShell({ children, initialLocale }: { children: React.ReactNode; initialLocale: AdminLocale }) {
+export default function AdminShell({ children, initialLocale, basePath }: { children: React.ReactNode; initialLocale: AdminLocale; basePath: string }) {
+  // Tells the site-wide widgets (WhatsApp, accessibility, passkey prompt) that this is the portal: the flag once mounted, the marker
+  // below before hydration (lib/admin/adminPortalFlag.ts).
+  useMarkAdminPortal()
   return (
-    <AdminLocaleProvider initialLocale={initialLocale}>
-      <AdminThemeProvider>
-        <AdminDocumentTitle />
-        <AdminShellContent>{children}</AdminShellContent>
-      </AdminThemeProvider>
-    </AdminLocaleProvider>
+    <AdminBasePathProvider base={basePath}>
+      <span data-admin-portal="" hidden />
+      <AdminLocaleProvider initialLocale={initialLocale}>
+        <AdminThemeProvider>
+          <AdminDocumentTitle />
+          <AdminShellContent>{children}</AdminShellContent>
+        </AdminThemeProvider>
+      </AdminLocaleProvider>
+    </AdminBasePathProvider>
   )
 }
 

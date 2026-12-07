@@ -46,3 +46,9 @@ export function parsePhones(raw: unknown): PhoneNumber[] {
 
 /** The first dialable number in a listing's phone text, or null. */
 export const firstPhone = (raw: unknown): PhoneNumber | null => parsePhones(raw)[0] ?? null
+
+/**
+ * Raayonit's hotel reservations line: the one way to book a hotel whose channel is 'raayonit' (its own "הערות" box says so). The link dials
+ * extension 4 once the call connects (`,` is a pause); the extension is shown beside the number, in the reader's language.
+ */
+export const RAAYONIT_BOOKING_LINE = { display: '03-9223392', ext: '4', href: 'tel:+97239223392,4' } as const

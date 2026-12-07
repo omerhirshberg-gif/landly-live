@@ -12,6 +12,7 @@
 // Next.js only inlines declared env vars into the browser bundle, so
 // next.config.js passes VERCEL/VERCEL_ENV through as LANDLY_VERCEL(_ENV).
 // Shared by client code, so nothing here may be server-only.
+import { isValidAdminSlug } from '../admin/adminPaths'
 
 export const PRODUCTION_FIREBASE_PROJECT_ID = 'landly-be752'
 export const STAGING_FIREBASE_PROJECT_ID = 'landly-dev'
@@ -123,5 +124,20 @@ export function assertAdminCredentials(params: {
   // the landly-dev project ID would otherwise slip through.
   if (!clientEmail.toLowerCase().endsWith(`@${projectId}.iam.gserviceaccount.com`)) {
     throw new Error(`Firebase Admin: FIREBASE_ADMIN_CLIENT_EMAIL isn't a ${projectId} service account.`)
+  }
+}
+
+/**
+ * The admin portal's secret prefix (lib/admin/adminPaths.ts). Vercel Preview and Production must set a valid ADMIN_ROUTE_SLUG, or the
+ * portal is closed there (every admin URL answers 404). Local development may leave it unset and keep `/admin`. The message never
+ * includes the value.
+ */
+export function assertAdminRouteSlug(slug: string | undefined, target: FirebaseDeployTarget): void {
+  if (target !== 'production' && target !== 'preview') {
+    if (slug !== undefined && slug.trim() !== '' && !isValidAdminSlug(slug.trim())) throw new Error('ADMIN_ROUTE_SLUG is set but invalid: use 24 to 64 characters of a-z, 0-9 and "-", not starting with "admin".')
+    return
+  }
+  if (!isValidAdminSlug(slug?.trim())) {
+    throw new Error(`ADMIN_ROUTE_SLUG is ${slug?.trim() ? 'invalid' : 'missing'} in Vercel's ${target === 'production' ? 'Production' : 'Preview'} environment: the admin portal would answer 404 everywhere. Set 24 to 64 characters of a-z, 0-9 and "-".`)
   }
 }

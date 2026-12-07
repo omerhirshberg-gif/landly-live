@@ -58,9 +58,11 @@ export default function CookieNotice() {
 export function CookieNoticeBar({ t, onDismiss }: { t: (key: TranslationKey) => string; onDismiss: () => void }) {
   return (
     // data-floating-clearance: floating buttons (the WhatsApp widget) rise above the bar while it shows.
+    // data-cookie-notice: a modal sheet hides the bar until it closes (app/globals.css).
     <div
       data-floating-clearance=""
       className="fixed bottom-0 inset-x-0 z-[900] bg-white/85 backdrop-blur-md border-t border-slate-200 text-slate-600 shadow-[0_-8px_30px_rgb(0,0,0,0.06)] ps-[calc(1.25rem+env(safe-area-inset-left,0px))] pe-[calc(1.25rem+env(safe-area-inset-right,0px))] pt-3.5 sm:ps-[calc(1.5rem+env(safe-area-inset-left,0px))] sm:pe-[calc(1.5rem+env(safe-area-inset-right,0px))]"
+      data-cookie-notice=""
       style={{ paddingBottom: 'calc(0.875rem + env(safe-area-inset-bottom, 0px))' }}
     >
       <div className="max-w-7xl mx-auto flex flex-col items-stretch gap-3 sm:flex-row sm:items-center">

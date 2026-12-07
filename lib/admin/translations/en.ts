@@ -1362,7 +1362,7 @@ export const en = {
   'rc.tbl.approved': 'Approved and updated in the catalogue: {name}',
   'rc.tbl.ignored': 'Ignored: {name}. It comes back only if Raayonit changes this business.',
   'rc.tbl.auto': 'Applied automatically',
-  'rc.tbl.autoHint': 'Phones, kosher flags, new branches and redemption methods the sync updated by itself. No approval needed.',
+  'rc.tbl.autoHint': 'Phones, kosher levels, new branches and redemption methods the sync updated by itself. No approval needed.',
   'rc.tbl.kind.added': 'New business',
   'rc.tbl.kind.returning': 'Back on Raayonit',
   'rc.tbl.kind.removed': 'Left Raayonit',

@@ -9,7 +9,7 @@ import { redemptionTagKey, type HotelChannel, type RedemptionMethod, type Redemp
 // photo, on the card and the offer page alike (the app: OfferTags.tsx). A long
 // category gives way to the method. `showCategory` is off in a list already
 // scoped to one category, where every card would repeat it.
-export default function OfferTags({ category, method, modes, bookingChannel, showCategory = true, className = '', categoryName }: { /** A Raayonit hotel's booking channel; replaces the method's label. */ bookingChannel?: HotelChannel; /** A Raayonit venue's own category name, exactly as the hub's rows show it; replaces the GoLandly category. */ categoryName?: string; category: string; method: RedemptionMethod; modes?: RedemptionMode[]; showCategory?: boolean; className?: string }) {
+export default function OfferTags({ category, method, modes, bookingChannel, showCategory = true, showMethod = true, className = '', categoryName }: { /** Off on an offer page, whose hero picture carries the method as a corner badge (RedemptionBadge). */ showMethod?: boolean; /** A Raayonit hotel's booking channel; replaces the method's label. */ bookingChannel?: HotelChannel; /** A Raayonit venue's own category name, exactly as the hub's rows show it; replaces the GoLandly category. */ categoryName?: string; category: string; method: RedemptionMethod; modes?: RedemptionMode[]; showCategory?: boolean; className?: string }) {
   const { t } = useLang()
   const tile = categoryName ? undefined : CATEGORY_TILES.find((c) => c.category === category)
   return (
@@ -20,10 +20,10 @@ export default function OfferTags({ category, method, modes, bookingChannel, sho
             {tile && <CategoryIcon category={tile.category} className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />}
             <span className="truncate">{tile ? t(tile.labelKey) : <span dir="auto">{categoryName ?? category}</span>}</span>
           </span>
-          <span aria-hidden="true" className="text-slate-400">·</span>
+          {showMethod && <span aria-hidden="true" className="text-slate-400">·</span>}
         </>
       )}
-      <span className="shrink-0">{t(redemptionTagKey({ redemptionMethod: method, redemptionModes: modes, bookingChannel }))}</span>
+      {showMethod && <span className="shrink-0">{t(redemptionTagKey({ redemptionMethod: method, redemptionModes: modes, bookingChannel }))}</span>}
     </div>
   )
 }

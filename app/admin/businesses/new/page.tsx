@@ -1,11 +1,11 @@
 'use client'
 
 import { useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { useRouter } from '@/lib/admin/adminNavigation'
 import PasswordField from '@/components/admin/PasswordField'
 import RevealableText, { CopyButton } from '@/components/admin/RevealableText'
 import { adminFetch } from '@/lib/admin/adminSession'
-import Link from 'next/link'
+import Link from '@/components/admin/AdminLink'
 import { BUSINESS_CATEGORIES } from '@/lib/categories'
 import OfferFormFields, { EMPTY_OFFER_TRANSLATIONS, EMPTY_VOUCHER_TERMS, voucherTermsPayload, type OfferFormValue } from '@/components/admin/OfferFormFields'
 import AddressAutocomplete from '@/components/admin/AddressAutocomplete'

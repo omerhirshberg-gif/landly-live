@@ -5,7 +5,7 @@ import { applyLocationFilter, partitionByLocation, sortByLocation, type Location
 import { normalizeQuery, offerMatchesSearch } from './perksFilter'
 import { matchRaayonitChains } from './raayonitReferral'
 
-// What a search typed on Home shows (web: components/home/HomeSearchResults.tsx, Expo: landly-mobile/src/components/HomeSearchResults.tsx): GoLandly's own
+// What a perks search shows beside the Raayonit businesses (web: components/home/HomeSearchResults.tsx, used by /categories): GoLandly's own
 // perks that match, then the Raayonit Card businesses that match ("Via Raayonit Card"). Every list obeys the active location filter (Near me radius, or a
 // picked city or region): a Raayonit business is placed by its branches and sorted closest-branch first; one with no placeable branch can't be judged by a location,
 // so it is listed apart as a nationwide chain. Pure and shared.

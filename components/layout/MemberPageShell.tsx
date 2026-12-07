@@ -28,7 +28,7 @@ export const PAGE_TITLE_GAP = 'mb-6'
 //
 // `globalSearch` puts the persistent search bar (components/discover/GlobalPerkSearchBar.tsx)
 // first in the column, in the same spot on every page that has it: the Mami-style
-// pill search, Near Me and Filter, right under the navbar. Home, Perks, Wishlist and My Pass use it.
+// pill search, Near Me and Filter, right under the navbar. Perks (/categories) uses it; Home has none, as in the app.
 // `contained` (Home, Perks) holds the whole fluid column, search bar included, in one centred box that widens with the screen (1152px, then 1200px from 1280px, 1440px from 1536px, 1680px from 1920px and a 1920px cap from 2200px; the wide columns inside keep their own gutters), so the greeting, search and sections share the same start and end edges.
 export default function MemberPageShell({ children, footer, fluid = false, globalSearch = false, contained = false }: { children: ReactNode; footer?: ReactNode; fluid?: boolean; globalSearch?: boolean; contained?: boolean }) {
   const searchRow = globalSearch ? <GlobalPerkSearchRow wide={fluid} /> : null

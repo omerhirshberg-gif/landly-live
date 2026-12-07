@@ -34,6 +34,12 @@ const DEFAULT_STEP_KEYS: Record<RedemptionMethod, TranslationKey[]> = {
 /** How a Raayonit hotel or B&B takes bookings (set by the sync from the venue's own "הערות" box): through Raayonit, directly, or per branch. */
 export type HotelChannel = 'raayonit' | 'direct' | 'mixed'
 export const normalizeBookingChannel = (value: unknown): HotelChannel | undefined => (value === 'raayonit' || value === 'direct' || value === 'mixed' ? value : undefined)
+/**
+ * A hotel card with no `bookingChannel` stored yet: its method still says how it books. 'advance_booking' is the Raayonit-booked method (a hotel booked
+ * with the venue gets 'phone_booking'), so the card, its tag and its page all read "Book via Raayonit", never "By phone" beside "via Raayonit".
+ * The sync fills the channel in (lib/inventory/raayonitCatalogSync.ts).
+ */
+export const HOTEL_UNKNOWN_CHANNEL_KEY: TranslationKey = 'redeem_channel_hotel_raayonit'
 export const HOTEL_CHANNEL_LABEL_KEYS: Record<HotelChannel, TranslationKey> = {
   raayonit: 'redeem_channel_hotel_raayonit',
   direct: 'redeem_channel_hotel_direct',
@@ -41,7 +47,7 @@ export const HOTEL_CHANNEL_LABEL_KEYS: Record<HotelChannel, TranslationKey> = {
 }
 /** The title of the "before you pay" callout: the hotel's channel when it has one, else the method's own label. */
 export const redemptionCalloutKey = (method: RedemptionMethod, bookingChannel?: HotelChannel): TranslationKey =>
-  bookingChannel ? HOTEL_CHANNEL_LABEL_KEYS[bookingChannel] : REDEMPTION_METHOD_LABEL_KEYS[method]
+  bookingChannel ? HOTEL_CHANNEL_LABEL_KEYS[bookingChannel] : method === 'advance_booking' ? HOTEL_UNKNOWN_CHANNEL_KEY : REDEMPTION_METHOD_LABEL_KEYS[method]
 
 export function isRedemptionMethod(value: unknown): value is RedemptionMethod {
   return typeof value === 'string' && (REDEMPTION_METHODS as readonly string[]).includes(value)
@@ -132,6 +138,7 @@ export const REDEMPTION_CHANNEL_LABEL_KEYS: Record<RedemptionChannel, Translatio
 export function redemptionTagKey(offer: { redemptionModes?: unknown; redemptionMethod?: unknown; bookingChannel?: HotelChannel }): TranslationKey {
   if (offer.bookingChannel) return HOTEL_CHANNEL_LABEL_KEYS[offer.bookingChannel]
   const method = normalizeRedemptionMethod(offer.redemptionMethod)
+  if (method === 'advance_booking') return HOTEL_UNKNOWN_CHANNEL_KEY
   if (method !== 'in_store' && method !== 'online') return REDEMPTION_METHOD_LABEL_KEYS[method]
   return REDEMPTION_CHANNEL_LABEL_KEYS[redemptionChannel(offer)]
 }

@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useId, useRef, useState } from 'react'
-import Link from 'next/link'
+import Link from '@/components/admin/AdminLink'
 
 export interface RowAction {
   label: string

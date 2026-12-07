@@ -3,7 +3,7 @@
 import { AdminBrand } from '@/components/admin/AdminBrand'
 import Switch from '@/components/admin/Switch'
 import { useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { useRouter } from '@/lib/admin/adminNavigation'
 import { markSignedIn } from '@/lib/admin/adminSession'
 import Alert from '@/components/admin/Alert'
 import PasswordField from '@/components/admin/PasswordField'

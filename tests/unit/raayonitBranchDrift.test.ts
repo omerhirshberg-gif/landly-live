@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest'
 import { branchDrift, nameWithoutNotice } from '@/lib/inventory/raayonitBranchDrift'
 import type { ExistingCard, LiveDirectory } from '@/lib/inventory/raayonitLiveDiff'
 import type { ListingRow } from '@/lib/inventory/raayonitListing'
+import { applySafeDrift, branchCounters } from '@/lib/inventory/raayonitSafeApply'
+import { describeChange } from '@/lib/inventory/raayonitChangeLabels'
 
 const row = (sid: string, title: string, address: string, phone = '', kosher = false): ListingRow => ({ rowId: `r${sid}${address.length}`, sid, sectionId: '15', regionId: '1', title, address, phone, website: '', kosher })
 const live = (rows: ListingRow[], suspendedRows: ListingRow[] = []): LiveDirectory => ({ rows, sections: [{ id: '15', title: 'בתי קפה ומסעדות', description: '' }], entries: [], suspended: suspendedRows.map((r) => r.title), suspendedRows })
@@ -33,6 +35,27 @@ describe('branch drift', () => {
     expect(branchDrift(live([k]), [card('l-100', 'קפה נעמי', [{ address: k.address, phone: '031111111', kosher: false }])]).brands[0]!.changed).toEqual([{ address: k.address, field: 'kosher', before: 'false', after: 'true' }])
     const none = row('100', 'קפה נעמי', 'הרצל 1, תל אביב', '')
     expect(branchDrift(live([none]), [card('l-100', 'קפה נעמי', [{ address: none.address, phone: '' }])]).brands).toEqual([])
+  })
+
+  it('reports a change of kosher level, and reads a kosher card branch with no level as plain kosher', () => {
+    const m: ListingRow = { ...row('100', 'קפה נעמי', 'הרצל 1, תל אביב', '03-1111111', true), kosherLevel: 'mehadrin' }
+    expect(branchDrift(live([m]), [card('l-100', 'קפה נעמי', [{ address: m.address, phone: '031111111', kosher: true }])]).brands[0]!.changed).toEqual([{ address: m.address, field: 'kosher', before: 'true', after: 'mehadrin' }])
+    expect(branchDrift(live([m]), [card('l-100', 'קפה נעמי', [{ address: m.address, phone: '031111111', kosher: true, kosherLevel: 'mehadrin' }])]).brands).toEqual([])
+    const k: ListingRow = { ...m, kosherLevel: 'kosher' }
+    expect(branchDrift(live([k]), [card('l-100', 'קפה נעמי', [{ address: k.address, phone: '031111111', kosher: true }])]).brands).toEqual([])
+    expect(branchDrift(live([k]), [card('l-100', 'קפה נעמי', [{ address: k.address, phone: '031111111', kosher: true, kosherLevel: 'mehadrin' }])]).brands[0]!.changed).toEqual([{ address: k.address, field: 'kosher', before: 'mehadrin', after: 'true' }])
+  })
+
+  it('applies a level change to the card, labels it, and counts both levels', () => {
+    const branches = [{ name: 'א', address: 'הרצל 1, תל אביב', phone: '', kosher: true }, { name: 'ב', address: 'הרצל 2, תל אביב', phone: '', kosher: true, kosherLevel: 'mehadrin' }]
+    const entry = { key: 'l-100', nameHe: 'קפה נעמי', cardBranches: 2, liveBranches: 2, added: [], missing: [], changed: [{ address: 'הרצל 1, תל אביב', field: 'kosher' as const, before: 'true', after: 'mehadrin' }, { address: 'הרצל 2, תל אביב', field: 'kosher' as const, before: 'mehadrin', after: 'false' }] }
+    const next = applySafeDrift(branches, entry, 'קפה נעמי')
+    expect(next.map((b) => [b.kosher, b.kosherLevel])).toEqual([[true, 'mehadrin'], [false, undefined]])
+    expect(branchCounters(next)).toMatchObject({ kosherBranchCount: 1, mehadrinBranchCount: 1 })
+    expect(branchCounters(next).participatingChains[0]!.endsWith(' · כשר למהדרין')).toBe(true)
+    const said = describeChange({ businessId: 'raayonit:l-100', businessName: 'קפה נעמי', changeType: 'kosher', branch: 'הרצל 1', before: 'true', after: 'mehadrin' })
+    expect([said.beforeValue, said.afterValue]).toEqual(['כשר', 'כשר למהדרין'])
+    expect(describeChange({ businessId: 'x', businessName: 'x', changeType: 'kosher', branch: '', before: 'false', after: 'mehadrin' }, 'en').afterValue).toBe('Kosher Mehadrin')
   })
 
   it('never invents a phone: an empty live phone is reported as it is', () => {

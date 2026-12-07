@@ -1,6 +1,6 @@
 'use client'
 
-import Link from 'next/link'
+import Link from '@/components/admin/AdminLink'
 import { useCallback, useEffect, useState } from 'react'
 import { adminFetch } from '@/lib/admin/adminSession'
 import { formatIsraeliDate } from '@/lib/admin/formatDate'

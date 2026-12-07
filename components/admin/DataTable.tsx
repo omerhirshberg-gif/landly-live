@@ -1,8 +1,8 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import Link from 'next/link'
-import { useRouter } from 'next/navigation'
+import Link from '@/components/admin/AdminLink'
+import { useRouter } from '@/lib/admin/adminNavigation'
 import Card from './Card'
 import RowActionsMenu, { type RowAction } from './RowActionsMenu'
 import { useAdminT } from '@/lib/admin/translations'

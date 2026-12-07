@@ -2,7 +2,7 @@
 
 import { useAdminT } from '@/lib/admin/translations'
 import { useEffect, useState } from 'react'
-import Link from 'next/link'
+import Link from '@/components/admin/AdminLink'
 import { adminFetch } from '@/lib/admin/adminSession'
 import { formatIsraeliDate } from '@/lib/admin/formatDate'
 import { useNeedsReplyCount } from '@/lib/admin/needsReply'

@@ -22,7 +22,9 @@ import { RAAYONIT_LOGO_PATH } from '@/lib/payments/issuer'
 import { useDealImage } from '@/components/discover/useDealImage'
 import MerchantBadge from '@/components/discover/MerchantBadge'
 import OfferTags from '@/components/discover/OfferTags'
+import RedemptionBadge from '@/components/offers/RedemptionBadge'
 import FlagshipEyebrow from '@/components/offers/FlagshipEyebrow'
+import { KashrutStatus } from '@/components/offers/KashrutStatus'
 import { superTavHeadline } from '@/lib/offers/superTav'
 import DiscountBadge from '@/components/discover/DiscountBadge'
 import HowToRedeem, { Fold } from '@/components/offers/HowToRedeem'
@@ -281,6 +283,8 @@ export default function OfferDetailPage() {
                   <BackButton fallback={user ? '/' : '/categories'} contextLabel variant="glass" className="absolute start-1.5 top-1.5 fold:hidden" />
                   {/* The photo isn't clipped from 600px (the shadow, the sticky pane), so the ribbon rounds that corner itself. */}
                   <DiscountBadge percent={discount} className="fold:rounded-se-2xl" />
+                  {/* How it is redeemed, at the picture's top-start corner; on a phone just past the back button that sits there. */}
+                  {!isFlagship(offer) && <RedemptionBadge method={offer.redemptionMethod} modes={offer.redemptionModes} className="start-[62px] top-[18px] fold:start-3 fold:top-3" />}
                   {user && (
                     // At the picture's foot, clear of the ribbon and of the sheet rising over it on a phone.
                     // A 42px frosted-glass circle in a 48px tap target: the picture
@@ -316,7 +320,7 @@ export default function OfferDetailPage() {
               <div className="contents fold:block fold:col-start-2 lg:col-start-7 lg:col-span-6 lg:rounded-2xl lg:border lg:border-slate-200/80 lg:bg-white lg:p-8 lg:shadow-sm">
               {/* Its shadow falls upward only: below the sheet the page runs on in white. */}
               <div className="relative z-10 -mt-5 rounded-t-3xl bg-white px-5 pb-6 pt-11 shadow-[0_-8px_24px_rgba(15,23,42,0.08)] sm:px-8 fold:col-start-2 fold:mt-0 fold:rounded-none fold:bg-transparent fold:px-0 lg:px-0 fold:pb-5 fold:pt-0 fold:shadow-none">
-                {isFlagship(offer) ? <FlagshipEyebrow className="mb-2" /> : <OfferTags category={offer.category} method={offer.redemptionMethod} modes={offer.redemptionModes} className="mb-2" />}
+                {isFlagship(offer) ? <FlagshipEyebrow className="mb-2" /> : <OfferTags category={offer.category} method={offer.redemptionMethod} modes={offer.redemptionModes} showMethod={false} className="mb-2" />}
                 {/* The deal is the page's heading; the logo already carries the brand, named above it. */}
                 {/* <bdi>: a Latin name keeps its letters in order yet stays on the page's side in Hebrew. */}
                 {/* A Super Tav leads with its value ("Super Tav — ₪100 Value"), the business on the line below; any other perk keeps business then deal. */}
@@ -344,6 +348,8 @@ export default function OfferDetailPage() {
                   </>
                 )}
 
+                {/* Its kashrut, right under the name: "Kosher Mehadrin · in all 48 branches", "Kosher in 4 of 7 branches", ... */}
+                <KashrutStatus offer={offer} />
                 {/* Prices in <bdi>, in the body font with their "₪" (app/layout.tsx loads its subset). */}
                 {chainPage && !!headline && <p className="mt-5 text-sm font-bold text-ink tabular-nums"><bdi dir="auto">{headline}</bdi></p>}
                 {multi && <VariantSelector variants={variants} value={selected?.poolId ?? ''} onChange={setPickedPool} claimed={claimedPools} />}
@@ -380,9 +386,6 @@ export default function OfferDetailPage() {
 
                 {/* Only what the offer really states. */}
                 <div className="mt-5 flex flex-wrap items-center gap-2 empty:hidden">
-                  {!!offer.kosherBranchCount && (
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold leading-4 text-body">{t('offer_kosher_branches').split('{count}').flatMap((part, i) => (i === 0 ? [part] : [<bdi key={i} dir="ltr">{offer.kosherBranchCount}</bdi>, part]))}</span>
-                  )}
                   {remaining !== null && (
                     <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold leading-4 text-body">
                       <Ticket aria-hidden="true" className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />

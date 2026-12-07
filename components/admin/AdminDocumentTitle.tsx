@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect } from 'react'
-import { usePathname } from 'next/navigation'
+import { usePathname } from '@/lib/admin/adminNavigation'
 import { matchAdminRoute } from '@/lib/admin/routes'
 import { useAdminT } from '@/lib/admin/translations'
 

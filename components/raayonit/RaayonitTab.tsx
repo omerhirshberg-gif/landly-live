@@ -1,11 +1,11 @@
 'use client'
 
-import { memo, useEffect, useMemo, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useState } from 'react'
 import { clearFiltersOnUnload, clearModal, isModalTrip, readFilters, readModal, rememberModal, writeFilters } from '@/lib/offers/raayonitFilterMemory'
 import { Search } from 'lucide-react'
 import type { OfferDocument } from '@/lib/firebase/offers'
 import { useLang } from '@/lib/i18n/useLang'
-import { chainsByCategory, keepRaayonitFilter } from '@/lib/offers/discoverTab'
+import { chainsByCategory, keepRaayonitFilters, sameRaayonitCategories } from '@/lib/offers/discoverTab'
 import { raayonitCategoryName, type RaayonitCategoryId } from '@/lib/offers/raayonitCategories'
 import { chainsInLandlyCategory, landlyCategoryForIds, parseLandlyScope, parseRaayonitScope } from '@/lib/offers/landlyRaayonitCategories'
 import { CATEGORY_TILES } from '@/lib/categories'
@@ -20,10 +20,12 @@ import { raayonitRows, RAAYONIT_MORE_ROW } from '@/lib/offers/raayonitRows'
 import ChainTile from './ChainTile'
 import RaayonitCategoryRail from './RaayonitCategoryRail'
 import RaayonitCategoryDialog from './RaayonitCategoryDialog'
-import RaayonitFilterMenu, { NO_RAAYONIT_FILTERS, raayonitFilterCount, type RaayonitFilterValues } from './RaayonitFilterMenu'
+import RaayonitFilterMenu, { KASHRUT_FILTER_LABEL_KEYS, kashrutSubjects, NO_RAAYONIT_FILTERS, raayonitFilterCount, type RaayonitFilterValues } from './RaayonitFilterMenu'
+import FilterChips, { type FilterChip } from './FilterChips'
+import { isKashrutFilter, matchesKashrut, type KashrutFilter, kashrutOffered, kashrutScopes } from '@/lib/offers/kosher'
 
 // "Where to redeem" (native: landly-mobile/src/components/RaayonitTab.tsx): a title, one search field with a Filter button beside it (Category and
-// Region live in the button's popover / bottom sheet), a summary bar with "Clear filters" while any filter is on, the live result count and a grid
+// Region live in the button's popover / bottom sheet), a wrapping strip of removable chips (every filter in full) with "Clear all", the live result count and a grid
 // of framed venue cards. Tapping a card opens its page (/offers/[offerId]). `initialCategory` (?category=) pre-selects a category; `initialQuery` (?q=) fills the search.
 export default memo(function RaayonitTab({ offers: allOffers, initialCategory, initialLandly, initialQuery }: { offers: OfferDocument[]; initialCategory?: string; initialLandly?: string; initialQuery?: string }) {
   const { t, lang } = useLang()
@@ -35,47 +37,65 @@ export default memo(function RaayonitTab({ offers: allOffers, initialCategory, i
   const initialIds = useMemo(() => parseRaayonitScope(initialCategory), [initialCategory])
   const [scope, setScope] = useState<RaayonitCategoryId[] | null>(initialIds.length > 1 ? initialIds : null)
   const [filters, setFilters] = useState<RaayonitFilterValues>(() => {
-    if (initialIds.length > 0) return { ...NO_RAAYONIT_FILTERS, category: initialIds.length === 1 ? initialIds[0] : 'all' }
+    if (initialIds.length > 0) return { ...NO_RAAYONIT_FILTERS, categories: initialIds.length === 1 ? [initialIds[0]] : [] }
     const kept = readFilters()
-    return kept ? { category: kept.category as RaayonitCategoryId, mode: (['all', 'in_store', 'online'].includes(kept.mode ?? '') ? kept.mode : 'all') as RedemptionModeFilter } : NO_RAAYONIT_FILTERS
+    return kept ? { categories: kept.categories as RaayonitCategoryId[], mode: (['all', 'in_store', 'online'].includes(kept.mode ?? '') ? kept.mode : 'all') as RedemptionModeFilter, kashrut: isKashrutFilter(kept.kashrut) ? kept.kashrut : 'all' } : NO_RAAYONIT_FILTERS
   })
   useEffect(() => { writeFilters(filters) }, [filters])
   useEffect(() => clearFiltersOnUnload(), [])
   // Where: the one location filter Home, Perks and the categories share (Near me with a 5 / 15 / 25 km radius, a region or a city), chosen in the
-  // shared LocationSheet and committed once by its Apply. Only the category and the Redemption mode (the Filter) are this hub's own.
+  // shared LocationSheet and committed once by its Apply. Only the category, the Redemption mode and Kashrut (the Filter) are this hub's own.
   const { filter: loc, setOrigin, setAreaPick, setRadiusKm } = usePerksSearch()
   const clearLocation = () => { setOrigin(null); setAreaPick(null) }
   // Changing the category replaces a deep-link scope (?category= / ?landly=); a place or a search never does.
-  const applyFilters = (next: RaayonitFilterValues) => {
-    if (next.category !== filters.category) { setScope(null); setLandly(null) }
-    setFilters(next)
-  }
   const [query, setQuery] = useState(initialQuery ?? '')
   const q = normalizeQuery(query)
   const allGroups = useMemo(() => chainsByCategory(offers, lang, { membership: true }), [offers, lang])
-  const category = keepRaayonitFilter(filters.category, allGroups)
+  // Kashrut is offered only where a kosher venue is (food, not hotels or spas): a pick of a category without one resets it to "All".
+  const kosherScopes = useMemo(() => kashrutScopes(allGroups), [allGroups])
+  const applyFilters = (next: RaayonitFilterValues) => {
+    if (!sameRaayonitCategories(next.categories, filters.categories)) { setScope(null); setLandly(null) }
+    setFilters(kashrutOffered(kosherScopes, kashrutSubjects(next.categories)) ? next : { ...next, kashrut: 'all' })
+  }
+  // The picked categories (OR between them, AND with everything else); one the data no longer has drops out.
+  const categories = useMemo(() => keepRaayonitFilters(filters.categories, allGroups), [filters.categories, allGroups])
   const mode = filters.mode
+  // A deep-link scope (?category= with several, or ?landly=) answers for its own categories; a list with no kosher venue (a remembered pick
+  // included) never applies Kashrut.
+  const kashrut: KashrutFilter = kashrutOffered(kosherScopes, scope ?? kashrutSubjects(categories)) ? filters.kashrut : 'all'
+  // Kashrut changed inside a "Show all" list is the hub's own filter, so the hub's rows and count follow it.
+  const setKashrut = useCallback((k: KashrutFilter) => setFilters((f) => ({ ...f, kashrut: k })), [])
   // Back from a business opened inside a "Show all" list reopens that list, search included; a `?category=` / `?q=` entry never does.
   const [returning, setReturning] = useState(() => (initialIds.length > 0 || initialQuery ? null : readModal()))
   const [openId, setOpenId] = useState<string | null>(returning?.showAllCategoryId ?? null)
   // Leaving for another top-level route forgets the list; going to a business page (or a remount on the way back) keeps it.
   useEffect(() => () => { if (!isModalTrip(window.location.pathname)) clearModal() }, [])
-  const { visible, groups } = useMemo(() => {
-    // A place (radius or area) answers by each venue's branches, nearest branch first; the Filter's Redemption mode narrows it further.
+  const { visible, groups, anyKashrutGroups } = useMemo(() => {
+    // A place (radius or area) answers by each venue's branches, nearest branch first; the Filter's Redemption mode and Kashrut narrow it further.
     const byPlace = loc ? sortByLocation(offers.filter((o) => matchesLocation(o, loc)), loc) : offers
     const byRegion = mode === 'all' ? byPlace : byPlace.filter((o) => matchesRedemptionMode(o, mode))
     const bySearch = q ? byRegion.filter((o) => chainMatchesSearch(o, q, t, lang)) : byRegion
-    const grouped = chainsByCategory(bySearch, lang, { membership: true })
-    const picked = scope ? grouped.filter((g) => scope.includes(g.id)) : category === 'all' ? grouped : grouped.filter((g) => g.id === category)
+    const pick = (list: OfferDocument[]) => {
+      const grouped = chainsByCategory(list, lang, { membership: true })
+      return scope ? grouped.filter((g) => scope.includes(g.id)) : categories.length === 0 ? grouped : grouped.filter((g) => categories.includes(g.id))
+    }
+    const byKashrut = kashrut === 'all' ? bySearch : bySearch.filter((o) => matchesKashrut(o, kashrut))
+    const picked = pick(byKashrut)
     // A place lists the venues themselves, nearest first, not the category groups' alphabetical order.
-    return { visible: loc ? bySearch.filter((o) => picked.some((g) => g.offers.includes(o))) : [...new Map(picked.flatMap((g) => g.offers).map((o) => [o.id, o] as const)).values()], groups: picked }
-  }, [offers, mode, loc, q, category, scope, t, lang])
+    return {
+      visible: loc ? byKashrut.filter((o) => picked.some((g) => g.offers.includes(o))) : [...new Map(picked.flatMap((g) => g.offers).map((o) => [o.id, o] as const)).values()],
+      groups: picked,
+      // The rows without Kashrut: an open "Show all" list whose category has no match under a stricter pick stays open on its empty state.
+      anyKashrutGroups: kashrut === 'all' ? picked : pick(bySearch),
+    }
+  }, [offers, mode, kashrut, loc, q, categories, scope, t, lang])
   // Browsing (no search, no category) is one row per category; a search or a picked category lists the matches as a grid.
-  const rows = !q && category === 'all' && !loc && !scope && !landly
+  const rows = !q && categories.length === 0 && !loc && !scope && !landly
   const rowList = useMemo(() => raayonitRows(groups), [groups])
   const rowTitle = (id: string) => (id === RAAYONIT_MORE_ROW ? t('raayonit_row_more') : raayonitCategoryName(id as RaayonitCategoryId, lang))
-  const openRow = openId ? rowList.find((r) => r.id === openId) : undefined
-  const active: RaayonitFilterValues = { category, mode }
+  const anyKashrutRows = useMemo(() => raayonitRows(anyKashrutGroups), [anyKashrutGroups])
+  const openRow = openId ? rowList.find((r) => r.id === openId) ?? anyKashrutRows.find((r) => r.id === openId) : undefined
+  const active: RaayonitFilterValues = { categories, mode, kashrut }
   const count = raayonitFilterCount(active) + (loc ? 1 : 0) + (scope || landly ? 1 : 0)
   // Each card's nearest-branch line, worked out once per list or place (the labels are cached, so a card keeps its props and is not re-rendered).
   const places = useMemo(() => (loc ? new Map(visible.map((o) => [o.id, nearestBranchLabel(o, loc, lang)] as const)) : null), [visible, loc, lang])
@@ -83,7 +103,15 @@ export default memo(function RaayonitTab({ offers: allOffers, initialCategory, i
   const landlyTile = landly ? CATEGORY_TILES.find((tile) => tile.category === landly) : undefined
   const scopeLabel = landly ? (landlyTile ? t(landlyTile.labelKey) : landly) : scope ? (scopeTile ? t(scopeTile.labelKey) : scope.map((id) => raayonitCategoryName(id, lang)).join(', ')) : null
   const typed = query.trim()
-  const summary = [typed ? `“${typed}”` : null, scopeLabel, category !== 'all' ? raayonitCategoryName(category, lang) : null, loc?.kind === 'gps' ? `${t('geo_near_me_btn')} · ${loc.radiusKm} ${lang === 'he' ? 'ק״מ' : lang === 'ru' ? 'км' : 'km'}` : loc ? areaName(loc, lang) : null, mode !== 'all' ? t(REDEMPTION_MODE_LABEL_KEYS[mode]) : null].filter(Boolean).join(' · ')
+  // Every filter on, each in full as its own removable chip (a wrapping strip, never one truncated line).
+  const chips: FilterChip[] = [
+    typed ? { key: 'q', label: `“${typed}”`, onRemove: () => setQuery('') } : null,
+    scopeLabel ? { key: 'scope', label: scopeLabel, onRemove: () => { setScope(null); setLandly(null) } } : null,
+    ...categories.map((id) => ({ key: `c:${id}`, label: raayonitCategoryName(id, lang), onRemove: () => setFilters((f) => ({ ...f, categories: f.categories.filter((c) => c !== id) })) })),
+    loc ? { key: 'loc', label: loc.kind === 'gps' ? `${t('geo_near_me_btn')} · ${loc.radiusKm} ${lang === 'he' ? 'ק״מ' : lang === 'ru' ? 'км' : 'km'}` : areaName(loc, lang), onRemove: clearLocation } : null,
+    mode !== 'all' ? { key: 'mode', label: t(REDEMPTION_MODE_LABEL_KEYS[mode]), onRemove: () => setFilters((f) => ({ ...f, mode: 'all' })) } : null,
+    kashrut !== 'all' ? { key: 'kashrut', label: t(KASHRUT_FILTER_LABEL_KEYS[kashrut]), onRemove: () => setFilters((f) => ({ ...f, kashrut: 'all' })) } : null,
+  ].filter((c): c is FilterChip => c !== null)
   const clearAll = () => { clearLocation(); setScope(null); setLandly(null); setFilters(NO_RAAYONIT_FILTERS); setQuery('') }
   const emptyButton = 'min-h-11 rounded-full border border-brand/30 bg-white px-5 text-sm font-bold text-brand transition-colors [@media(hover:hover)]:hover:bg-brandTint focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand'
   const list = visible.length === 0 ? (
@@ -108,15 +136,12 @@ export default memo(function RaayonitTab({ offers: allOffers, initialCategory, i
             <Search aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-400" strokeWidth={2} />
             <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('raayonit_search_business')} aria-label={t('raayonit_search_business')} className="min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-slate-400" />
           </label>
-          <RaayonitFilterMenu values={active} onApply={applyFilters} categories={allGroups.map((g) => ({ id: g.id, label: raayonitCategoryName(g.id, lang) }))} />
+          <RaayonitFilterMenu values={active} onApply={applyFilters} categories={allGroups.map((g) => ({ id: g.id, label: raayonitCategoryName(g.id, lang) }))} kashrutScopes={kosherScopes} />
           <LocationSheet />
         </div>
         <LocationFilterBar className="mt-3" filter={loc} onRadius={setRadiusKm} onClear={clearLocation} />
         {(count > 0 || typed) && (
-          <div className="mt-3 flex min-h-10 items-center gap-3 rounded-xl bg-brandTint px-3">
-            <bdi dir="auto" className="min-w-0 flex-1 truncate text-[13px] font-semibold text-brand">{summary}</bdi>
-            <button type="button" onClick={clearAll} className="min-h-10 shrink-0 text-[13px] font-bold text-brand underline">{t('raayonit_filter_clear_all')}</button>
-          </div>
+          <FilterChips className="mt-3" chips={chips} onClearAll={clearAll} />
         )}
         <p role="status" className="mt-4 text-sm font-bold text-ink">{t('raayonit_results').split('{count}').map((part, i, all) => <span key={i}>{part}{i < all.length - 1 && <bdi dir="ltr">{visible.length}</bdi>}</span>)}</p>
         {list}
@@ -129,7 +154,7 @@ export default memo(function RaayonitTab({ offers: allOffers, initialCategory, i
           ))}
         </div>
       )}
-      {openRow && <RaayonitCategoryDialog title={rowTitle(openRow.id)} offers={openRow.all} initialQuery={returning?.showAllCategoryId === openRow.id ? returning.showAllSearch : ''} initialSub={returning?.showAllCategoryId === openRow.id ? returning.showAllSub : 'all'} onLeave={(search, sub) => rememberModal({ showAllCategoryId: openRow.id, showAllSearch: search, showAllSub: sub })} onClose={() => { clearModal(); setReturning(null); setOpenId(null) }} />}
+      {openRow && <RaayonitCategoryDialog title={rowTitle(openRow.id)} offers={openRow.all} kashrut={kashrut} onKashrutChange={setKashrut} initialQuery={returning?.showAllCategoryId === openRow.id ? returning.showAllSearch : ''} initialSub={returning?.showAllCategoryId === openRow.id ? returning.showAllSub : 'all'} onLeave={(search, sub) => rememberModal({ showAllCategoryId: openRow.id, showAllSearch: search, showAllSub: sub })} onClose={() => { clearModal(); setReturning(null); setOpenId(null) }} />}
     </div>
   )
 })

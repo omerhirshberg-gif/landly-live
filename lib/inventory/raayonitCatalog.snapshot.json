@@ -97,7 +97,8 @@
      "name": "מנדרין קניון חיפה",
      "address": "קניון חיפה, חיפה",
      "phone": "04-8551880",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "kosher"
     }
    ],
    "logoFile": "22.png",
@@ -130,7 +131,8 @@
      "name": "קפה קפה קריית שמונה",
      "address": "קניון נחמיה",
      "phone": "04-6789220",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "קפה קפה מעיליא",
@@ -141,7 +143,8 @@
      "name": "קפה קפה נהריה",
      "address": "הגעתון 35, נהריה",
      "phone": "04-9818020",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "קפה קפה קצרין",
@@ -162,7 +165,8 @@
      "name": "קפה קפה עכו",
      "address": "קניון עזריאלי, עכו",
      "phone": "04-8507294",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "kosher"
     },
     {
      "name": "קפה קפה טמרה",
@@ -173,7 +177,8 @@
      "name": "קפה קפה קריית ים",
      "address": "האירוס 1, קריית ים",
      "phone": "04-8704296",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "kosher"
     },
     {
      "name": "קפה קפה קריית ביאליק",
@@ -199,13 +204,15 @@
      "name": "קפה קפה חיפה",
      "address": "גרנד קניון, חיפה",
      "phone": "04-8133542",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "kosher"
     },
     {
      "name": "קפה קפה טבריה",
      "address": "מתחם BIG FASHION, יהודה הלוי 1, טבריה",
      "phone": "04-6723400",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "kosher"
     },
     {
      "name": "קפה קפה כפר כנא",
@@ -221,13 +228,15 @@
      "name": "קפה קפה מגדל העמק",
      "address": "מתחם פרץ סנטר, מגדל העמק",
      "phone": "04-6023535",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "קפה קפה עפולה",
      "address": "קניון העמקים, עפולה",
      "phone": "04-6404083",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "קפה קפה כפר קרע",
@@ -238,67 +247,78 @@
      "name": "קפה קפה חדרה",
      "address": "קניון לב, חדרה",
      "phone": "04-6218162",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "kosher"
     },
     {
      "name": "קפה קפה נתניה",
      "address": "חוף סירונית, נתניה",
      "phone": "09-7444104",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "kosher"
     },
     {
      "name": "קפה קפה נתניה",
      "address": "מחלף השרון, מתחם תחנת דלק סונול, נתניה",
      "phone": "09-8825460",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "kosher"
     },
     {
      "name": "קפה קפה בקעת הירדן",
      "address": "מתחם מפגש הבקעה, בקעת הירדן",
      "phone": "02-9400808",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "kosher"
     },
     {
      "name": "קפה קפה הרצליה",
      "address": "יורדי הים 1, מרינה, הרצליה",
      "phone": "09-9560404",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "קפה קפה תל אביב",
      "address": "דיזנגוף סנטר, תל אביב",
      "phone": "077-5582556",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "kosher"
     },
     {
      "name": "קפה קפה תל אביב",
      "address": "קניון עזריאלי, תל אביב",
      "phone": "03-6094770",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "קפה קפה תל אביב",
      "address": "נמל, תל אביב",
      "phone": "03-5440054",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "קפה קפה גבעת שמואל",
      "address": "קניון הגבעה, גבעת שמואל",
      "phone": "03-5324573",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "קפה קפה חולון",
      "address": "סוקולוב 48, חולון",
      "phone": "03-5036699",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "קפה קפה בת ים",
      "address": "בן גוריון 81, טיילת בת ים",
      "phone": "03-5021177",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "קפה קפה רמלה",
@@ -309,7 +329,8 @@
      "name": "קפה קפה גדרה",
      "address": "ביל'ויים 5, גדרה",
      "phone": "08-8694590",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "kosher"
     },
     {
      "name": "קפה קפה אשדוד",
@@ -325,7 +346,8 @@
      "name": "קפה קפה נתיבות",
      "address": "בעלי המלאכה 203, נתיבות",
      "phone": "050-2007220",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "קפה קפה רהט",
@@ -336,25 +358,29 @@
      "name": "קפה קפה ערד",
      "address": "מרכז צים, ערד",
      "phone": "08-6581688",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "kosher"
     },
     {
      "name": "קפה קפה באר שבע",
      "address": "גרנד קניון, באר שבע",
      "phone": "08-9918698",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "קפה קפה באר שבע",
      "address": "מתחם One Plaza, באר שבע",
      "phone": "08-6607870",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "kosher"
     },
     {
      "name": "קפה קפה דימונה",
      "address": "קניון פרץ סנטר, דימונה",
      "phone": "08-6698040",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "mehadrin"
     }
    ],
    "logoFile": "25.png",
@@ -566,7 +592,8 @@
      "name": "4Chef - הרצליה",
      "address": "קניון ארנה, הרצליה",
      "phone": "08-9110900",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "kosher"
     },
     {
      "name": "4Chef - הוד השרון",
@@ -894,7 +921,8 @@
      "name": "ג'ויה ראש פינה",
      "address": "הגליל 12, ראש פינה",
      "phone": "04-8589099",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "kosher"
     },
     {
      "name": "ג'ויה תל אביב",
@@ -922,7 +950,8 @@
      "name": "מקסיקנה ראשון לציון",
      "address": "קניון ראשונים, ראשון לציון",
      "phone": "1-700-500-993",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "kosher"
     },
     {
      "name": "מקסיקנה רמת השרון",
@@ -933,13 +962,15 @@
      "name": "מקסיקנה פתח תקווה",
      "address": "תוצרת הארץ 3, מתחם שופ טיים, פתח תקווה",
      "phone": "1-700-500-993",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "kosher"
     },
     {
      "name": "מקסיקנה תל אביב",
      "address": "ראול וולנברג 20, תל אביב",
      "phone": "03-9772494",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "kosher"
     },
     {
      "name": "מקסיקנה תל אביב",
@@ -950,7 +981,8 @@
      "name": "מקסיקנה תל אביב",
      "address": "שרונה מרקט, תל אביב",
      "phone": "03-696-0616",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "kosher"
     },
     {
      "name": "מקסיקנה ראשון לציון",
@@ -1227,13 +1259,15 @@
      "name": "סיציליאנו רעננה",
      "address": "קניון רננים, רעננה",
      "phone": "09-8339992",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "סיציליאנו רחובות",
      "address": "קניון רחובות, רחובות",
      "phone": "08-6990191",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "kosher"
     }
    ],
    "logoFile": "177.png",
@@ -1297,61 +1331,71 @@
      "name": "פיצה עגבניה חיפה",
      "address": "חורב 15, חיפה",
      "phone": "1700-700-780",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "kosher"
     },
     {
      "name": "פיצה עגבניה רמת גן",
      "address": "ז'בוטינסקי 155, רמת גן",
      "phone": "03-6773332",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה עגבניה תל אביב",
      "address": "ברודצקי 43, תל אביב",
      "phone": "03-7303957",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה עגבניה תל אביב",
      "address": "אבן גבירול 88, תל אביב",
      "phone": "03-5467996",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה עגבניה תל אביב",
      "address": "דיזינגוף סנטר, הגשר קומה 2, תל אביב",
      "phone": "03-6202859",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה עגבניה תל אביב",
      "address": "שינקין 19, תל אביב",
      "phone": "03-9020833",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה עגבניה גבעתיים",
      "address": "סירקין 15, גבעתיים",
      "phone": "03-6522515",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה עגבניה חולון",
      "address": "הרוקמים 26, פארק עזריאלי, חולון",
      "phone": "03-6702071",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה עגבניה רמלה",
      "address": "קניון עזריאלי, קומה 2, רמלה",
      "phone": "08-6532312",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה עגבניה אשקלון",
      "address": "הנמל 9 ,מרינה, אשקלון",
      "phone": "08-9108030",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה עגבניה באר שבע",
@@ -1363,7 +1407,8 @@
      "name": "פיצה עגבניה אילת",
      "address": "מרכז תיירות, מפלס תחתון",
      "phone": "08-9327747",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "mehadrin"
     }
    ],
    "logoFile": "183.png",
@@ -1494,55 +1539,64 @@
      "name": "ביסקוטי אור עקיבא",
      "address": "פרדס רימונים 2, אור עקיבא",
      "phone": "077-2302557",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "kosher"
     },
     {
      "name": "ביסקוטי נתניה",
      "address": "שושנה דמארי 10, מתחם פיאנו, נתניה",
      "phone": "09-8848734",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "kosher"
     },
     {
      "name": "ביסקוטי תל מונד",
      "address": "הדקל 47, תל מונד",
      "phone": "077-8801747",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "kosher"
     },
     {
      "name": "ביסקוטי כפר סבא",
      "address": "נעמי שמר 15, כפר סבא",
      "phone": "077-6091798",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "kosher"
     },
     {
      "name": "ביסקוטי ראש העין",
      "address": "מתחם שפיר סנטר, ראש העין",
      "phone": "077-9800363",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "kosher"
     },
     {
      "name": "ביסקוטי פתח תקווה",
      "address": "העצמאות 104, נוה עוז, פתח תקווה",
      "phone": "03-9444149",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "kosher"
     },
     {
      "name": "ביסקוטי בני ברק",
      "address": "הירקון 67, בני ברק",
      "phone": "03-5704015",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "kosher"
     },
     {
      "name": "ביסקוטי באר יעקב",
      "address": "שדרות יצחק שמיר 16, באר יעקב",
      "phone": "077-3034012",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "kosher"
     },
     {
      "name": "ביסקוטי קריית גת",
      "address": "מרכז כרמי גת סנטר, קריית גת",
      "phone": "077-9386466",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "kosher"
     }
    ],
    "logoFile": "189.png",
@@ -1699,79 +1753,92 @@
      "name": "ג'אפן ג'אפן טבריה - התו תקף לטייק - אווי ומשלוחים טלפונית בלבד",
      "address": "יהודה הלוי 1, מתחם ביג, טבריה",
      "phone": "*3304",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "ג'אפן ג'אפן יקנעם עילית - התו תקף לטייק - אווי ומשלוחים טלפונית בלבד",
      "address": "שדרות יצחק רבין 9, מתחם ביג, יקנעם עילית",
      "phone": "*3304",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "kosher"
     },
     {
      "name": "ג'אפן ג'אפן אור עקיבא - התו תקף לטייק -אווי ומשלוחים טלפונית בלבד",
      "address": "השקמים 8, מתחם נוף ים סנטר, אור עקיבא",
      "phone": "*3304",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "kosher"
     },
     {
      "name": "ג'פאן ג'פאן חדרה - התו תקף לטייק - אווי ומשלוחים טלפונית בלבד",
      "address": "הלל יפה 11, בניין קורן, חדרה",
      "phone": "*3304",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "kosher"
     },
     {
      "name": "ג'אפן ג'אפן אריאל - התו תקף לטייק - אווי ומשלוחים טלפונית בלבד",
      "address": "הבנאי 6, קניון מגה אור, קומה ב', אריאל",
      "phone": "*3304",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "ג'פאן ג'פאן פתח תקווה - התו תקף לטייק - אווי ומשלוחים טלפונית בלבד",
      "address": "העצמאות 63, קניון הכיכר, פתח תקווה",
      "phone": "*3304",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "ג'אפן ג'אפן גבעת שמואל - התו תקף לטייק - אווי ומשלוחים טלפונית בלבד",
      "address": "מוטה גור 14, מתחם עמי בוטיק, גבעת שמואל",
      "phone": "*3304",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "ג'אפן ג'אפן ירושלים - התו תקף לטייק - אווי ומשלוחים טלפונית בלבד",
      "address": "ההגנה 21, ירושלים",
      "phone": "*3304",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "ג'אפן ג'אפן ירושלים - התו תקף לטייק - אווי ומשלוחים טלפונית בלבד",
      "address": "צומת גוש עציון, קניון הרים, ירושלים",
      "phone": "*3304",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "ג'אפן ג'אפן ירושלים - התו תקף לטייק - אווי ומשלוחים טלפונית בלבד",
      "address": "דרך חברון 101, ירושלים",
      "phone": "*3304",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "ג'אפן ג'אפן בית שמש - התו תקף לטייק - אווי ומשלוחים טלפונית בלבד",
      "address": "יגאל אלון 3, קניון ביג פאשן, בית שמש",
      "phone": "*3304",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "ג'אפן ג'אפן באר שבע - התו תקף לטייק - אווי ומשלוחים טלפונית בלבד",
      "address": "ראובן רובין 5, מתחם הבלוק, באר שבע",
      "phone": "*3304",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "ג'אפן ג'אפן מצפה רמון - התו תקף לטייק - אווי ומשלוחים טלפונית בלבד",
      "address": "קניון אבן דרך, מצפה רמון",
      "phone": "*3304",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "kosher"
     }
    ],
    "logoFile": "209.png",
@@ -1856,37 +1923,43 @@
      "name": "נוף הגליל - BLEECKER Bakery",
      "address": "מתחם מול הרים, גלבוע 1, נוף הגליל",
      "phone": "04-6393777",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "BLEECKER Bakery - רמת גן",
      "address": "קניון ביאליק, רמת גן",
      "phone": "03-6577779",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "מודיעין - BLEECKER Bakery",
      "address": "קניון עזריאלי, מודיעין",
      "phone": "08-9331055",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "BLEECKER Bakery - אשדוד",
      "address": "קניון סינמול, אשדוד",
      "phone": "08-9757800",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "בית שמש - BLEECKER Bakery",
      "address": "יגאל אלון 6, בית שמש",
      "phone": "02-9919700",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "קריית גת - BLEECKER Bakery",
      "address": "דרך הדרום 22, מתחם I-Solomon, קריית גת",
      "phone": "08-6806969",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "mehadrin"
     }
    ],
    "logoFile": "216.png",
@@ -2041,79 +2114,92 @@
      "name": "Mr. Pretzels - חיפה",
      "address": "גרנד קניון, חיפה",
      "phone": "050-6668334",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "kosher"
     },
     {
      "name": "Mr. Pretzels - טבריה",
      "address": "ביג פאשן, טבריה",
      "phone": "050-7617624",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "kosher"
     },
     {
      "name": "Mr. Pretzels - נתניה",
      "address": "קניון עיר ימים, נתניה",
      "phone": "09-7660751",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "kosher"
     },
     {
      "name": "Mr. Pretzels - כפר סבא",
      "address": "קניון G, כפר סבא",
      "phone": "050-2811211",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "kosher"
     },
     {
      "name": "Mr. Pretzels - פתח תקווה",
      "address": "מתחם דן טאון, פתח תקווה",
      "phone": "03-5479995",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "Mr. Pretzels - רמת גן",
      "address": "קניון עופר מרום נווה, רמת גן",
      "phone": "054-2501636",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "kosher"
     },
     {
      "name": "Mr. Pretzels - תל אביב",
      "address": "קניון עזריאלי, תל אביב",
      "phone": "1-700-501037",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "kosher"
     },
     {
      "name": "Mr. Pretzels - גבעתיים",
      "address": "קניון, גבעתיים",
      "phone": "1-700-501037",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "kosher"
     },
     {
      "name": "Mr. Pretzels - קריית אונו",
      "address": "קניון, קרית אונו",
      "phone": "050-9392446",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "kosher"
     },
     {
      "name": "Mr. Pretzels - חולון",
      "address": "קניון עזריאלי, חולון",
      "phone": "050-8629284",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "kosher"
     },
     {
      "name": "Mr. Pretzels - ראשון לציון",
      "address": "קניון הזהב, ראשון לציון",
      "phone": "050-8629284",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "kosher"
     },
     {
      "name": "Mr. Pretzels - מודיעין",
      "address": "קניון עזריאלי, מודיעין",
      "phone": "053-2863532",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "Mr. Pretzels - רחובות",
      "address": "קניון עופר, רחובות",
      "phone": "053-2863532",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "Mr. Pretzels - קריית עקרון",
@@ -2124,7 +2210,8 @@
      "name": "Mr. Pretzels - באר שבע",
      "address": "גרנד קניון, באר שבע",
      "phone": "054-4290091",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "kosher"
     }
    ],
    "logoFile": "231.png",
@@ -2150,289 +2237,337 @@
      "name": "פיצה סטורי נוף הגליל",
      "address": "הלולב 25, נוף הגליל",
      "phone": "04-9595111",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי נהריה",
      "address": "הרצל 64, נהריה",
      "phone": "04-8255530",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי עכו",
      "address": "אחד העם 1, עכו",
      "phone": "04-9999441",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי קריית ים",
      "address": "ויצמן 26, קריית ים",
      "phone": "04-6118118",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי קריית מוצקין",
      "address": "ויצמן 6, קריית מוצקין",
      "phone": "04-8882131",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי קריית ביאליק",
      "address": "קרן היסוד 37, קריית ביאליק",
      "phone": "04-8666444",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי חיפה",
      "address": "דרך צרפת 63, חיפה",
      "phone": "04-8609909",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי חיפה",
      "address": "חניתה 40, חיפה",
      "phone": "1-700-558584",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי קריית אתא",
      "address": "המגינים 6 , קריית אתא",
      "phone": "04-6141234",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי טירת כרמל",
      "address": "זבוטינסקי 50, טירת כרמל",
      "phone": "04-8430444",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי מגדל העמק",
      "address": "דרך העמק 5, מגדל העמק",
      "phone": "04-8368606",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי יקנעם",
      "address": "התמר 6, יקנעם",
      "phone": "04-8111354",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי עפולה",
      "address": "ארלוזרוב 18, עפולה",
      "phone": "04-8483392",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי אור עקיבא",
      "address": "הכרמל 1, אור עקיבא",
      "phone": "04-6406330",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי חריש",
      "address": "דרך ארץ 58, חריש",
      "phone": "076-5432203",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי פרדס חנה",
      "address": "גלעד 1 , פרדס חנה",
      "phone": "04-9059090",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי חדרה",
      "address": "הלל יפה 21, חדרה",
      "phone": "04-9999899",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי כפר סבא",
      "address": "ויצמן 57, כפר סבא",
      "phone": "09-8907772",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי ראש העין",
      "address": "שבזי 30, ראש העין",
      "phone": "* 3606",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי רמת גן",
      "address": "שדרות ירושלים 42, רמת גן",
      "phone": "03-7217777",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי אלעד",
      "address": "רבי שמעון בן שטח 8, אלעד",
      "phone": "03-9339969",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי אור יהודה",
      "address": "חיים בר לב 10, אור יהודה",
      "phone": "03-6744448",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי חולון",
      "address": "אילת 18, חולון",
      "phone": "03-5053353",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי בת ים",
      "address": "הנביאים 3, בת ים",
      "phone": "03-5050750",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי בת ים",
      "address": "אנה פרנק 29, בת ים",
      "phone": "03-5585854",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי בת ים",
      "address": "בלפור 101, בת ים",
      "phone": "03-6485558",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי ראשון לציון",
      "address": "הרצל 28, ראשון לציון",
      "phone": "03-5522302",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי ראשון לציון",
      "address": "זלמן שזר 27, ראשון לציון",
      "phone": "03-6320321",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי לוד",
      "address": "האיילון 12, לוד",
      "phone": "08-6631361",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי באר יעקב",
      "address": "קרן היסוד 5, באר יעקב",
      "phone": "08-9155157",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי מודיעין",
      "address": "עמק זבולון 24, מודיעין",
      "phone": "08-9969090",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי מודיעין עילית",
      "address": "נתיבות המשפט 5, מודיעין עילית",
      "phone": "08-9333354",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי רמלה",
      "address": "משה לוי 16, רמלה",
      "phone": "08-6103010",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי נס ציונה",
      "address": "ויצמן 12, נס ציונה",
      "phone": "08-8692323",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי רחובות",
      "address": "הרצל 94, רחובות",
      "phone": "08-6265000",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי יבנה",
      "address": "העצמאות 44, יבנה",
      "phone": "08-6414144",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי גדרה",
      "address": "ויצמן 26, גדרה",
      "phone": "08-8699799",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי אשדוד",
      "address": "רוגוזין 13, אשדוד",
      "phone": "08-9460480",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי מעלה אדומים",
      "address": "הרכס 35, מעלה אדומים",
      "phone": "02-5368888",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי ירושלים",
      "address": "הממציא 1, הר חומה, ירושלים",
      "phone": "02-6441191",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי ירושלים",
      "address": "עולי הגרדום 2, ארמון הנציב, ירושלים",
      "phone": "02-6255525",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי ירושלים",
      "address": "צביה ויצחק 800, שכונת גילה, ירושלים",
      "phone": "02-6337700",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי קריית מלאכי",
      "address": "זבוטינסקי 22, קריית מלאכי",
      "phone": "08-6657607",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי אשקלון",
      "address": "אלי כהן 37, אשקלון",
      "phone": "08-8562562",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי שדרות",
      "address": "הרצל 39, שדרות",
      "phone": "08-9512021",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי נתיבות",
      "address": "יוסף סמילו 16, נתיבות",
      "phone": "08-6371510",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי אופקים",
      "address": "הרצל 40, אופקים",
      "phone": "08-6671550",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי באר שבע",
      "address": "דרך מצדה 266, באר שבע",
      "phone": "08-6284284",
-     "kosher": true
+     "kosher": true,
+     "kosherLevel": "mehadrin"
     }
    ],
    "logoFile": "232.png",
@@ -2884,7 +3019,8 @@
      "address": "אגם מונפורט, צומת חוסן, מעלות",
      "phone": "04-9571831",
      "kosher": true,
-     "city": "מעלות"
+     "city": "מעלות",
+     "kosherLevel": "kosher"
     }
    ],
    "section": "מסעדות שף",
@@ -3242,7 +3378,8 @@
      "address": "רמב”ן 8, ירושלים",
      "phone": "02-5612007",
      "kosher": true,
-     "city": "ירושלים"
+     "city": "ירושלים",
+     "kosherLevel": "mehadrin"
     }
    ],
    "section": "מסעדות שף",
@@ -3270,7 +3407,8 @@
      "address": "מושב כפר יובל",
      "phone": "052-6388783",
      "kosher": true,
-     "city": "מושב כפר יובל"
+     "city": "מושב כפר יובל",
+     "kosherLevel": "kosher"
     }
    ],
    "section": "בתי קפה ומסעדות",
@@ -3325,7 +3463,8 @@
      "address": "הגליל 12, ראש פינה",
      "phone": "04-8589099",
      "kosher": true,
-     "city": "ראש פינה"
+     "city": "ראש פינה",
+     "kosherLevel": "kosher"
     }
    ],
    "section": "בתי קפה ומסעדות",
@@ -3350,7 +3489,8 @@
      "address": "התפוח 5, ראש פינה",
      "phone": "04-6801191",
      "kosher": true,
-     "city": "ראש פינה"
+     "city": "ראש פינה",
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "גרג כפר סבא",
@@ -3369,14 +3509,16 @@
      "address": "הקניון הגדול, פתח תקווה",
      "phone": "03-6428888",
      "kosher": true,
-     "city": "פתח תקווה"
+     "city": "פתח תקווה",
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "גרג ירושלים",
      "address": "קניון מלחה, ירושלים",
      "phone": "02-6232023",
      "kosher": true,
-     "city": "ירושלים"
+     "city": "ירושלים",
+     "kosherLevel": "mehadrin"
     }
    ],
    "section": "בתי קפה ומסעדות",
@@ -3404,7 +3546,8 @@
      "address": "דרך הגליל 11, ראש פינה",
      "phone": "04-6860834",
      "kosher": true,
-     "city": "ראש פינה"
+     "city": "ראש פינה",
+     "kosherLevel": "kosher"
     }
    ],
    "section": "בתי קפה ומסעדות",
@@ -3574,7 +3717,8 @@
      "address": "הגליל 74, נווה שאנן, חיפה",
      "phone": "04-8121141",
      "kosher": true,
-     "city": "חיפה"
+     "city": "חיפה",
+     "kosherLevel": "kosher"
     }
    ],
    "section": "בתי קפה ומסעדות",
@@ -3629,7 +3773,8 @@
      "address": "קניון חיפה, חיפה",
      "phone": "04-8551880",
      "kosher": true,
-     "city": "חיפה"
+     "city": "חיפה",
+     "kosherLevel": "kosher"
     }
    ],
    "section": "בתי קפה ומסעדות",
@@ -3681,7 +3826,8 @@
      "address": "החרושת 26, חוצות המפרץ, חיפה",
      "phone": "04-8406002",
      "kosher": true,
-     "city": "חיפה"
+     "city": "חיפה",
+     "kosherLevel": "kosher"
     }
    ],
    "section": "בתי קפה ומסעדות",
@@ -3709,7 +3855,8 @@
      "address": "שדרות ההגנה 32, חיפה",
      "phone": "04-8809967",
      "kosher": true,
-     "city": "חיפה"
+     "city": "חיפה",
+     "kosherLevel": "mehadrin"
     }
    ],
    "section": "בתי קפה ומסעדות",
@@ -3737,7 +3884,8 @@
      "address": "דרך הים 2, עתלית",
      "phone": "04-7799844",
      "kosher": true,
-     "city": "עתלית"
+     "city": "עתלית",
+     "kosherLevel": "mehadrin"
     }
    ],
    "section": "בתי קפה ומסעדות",
@@ -3765,7 +3913,8 @@
      "address": "מרכז המושבה, יקנעם",
      "phone": "04-9590323",
      "kosher": true,
-     "city": "יקנעם"
+     "city": "יקנעם",
+     "kosherLevel": "kosher"
     }
    ],
    "section": "בתי קפה ומסעדות",
@@ -3793,7 +3942,8 @@
      "address": "קניון העמקים, עפולה",
      "phone": "077-7000333",
      "kosher": true,
-     "city": "עפולה"
+     "city": "עפולה",
+     "kosherLevel": "kosher"
     }
    ],
    "section": "בתי קפה ומסעדות",
@@ -3821,7 +3971,8 @@
      "address": "השמורה 2 , זכרון יעקב",
      "phone": "04-6444722",
      "kosher": true,
-     "city": "זכרון יעקב"
+     "city": "זכרון יעקב",
+     "kosherLevel": "kosher"
     }
    ],
    "section": "בתי קפה ומסעדות",
@@ -3879,7 +4030,8 @@
      "address": "גד מכנס 6, נתניה",
      "phone": "072-3314144",
      "kosher": true,
-     "city": "נתניה"
+     "city": "נתניה",
+     "kosherLevel": "kosher"
     }
    ],
    "section": "בתי קפה ומסעדות",
@@ -3934,7 +4086,8 @@
      "address": "ז'בוטינסקי 3, מרכז גירון, רעננה",
      "phone": "09-7728340",
      "kosher": true,
-     "city": "רעננה"
+     "city": "רעננה",
+     "kosherLevel": "mehadrin"
     }
    ],
    "section": "בתי קפה ומסעדות",
@@ -4047,7 +4200,8 @@
      "address": "המלאכה 8, ראש העין",
      "phone": "03-5479560",
      "kosher": true,
-     "city": "ראש העין"
+     "city": "ראש העין",
+     "kosherLevel": "mehadrin"
     }
    ],
    "section": "בתי קפה ומסעדות",
@@ -4072,7 +4226,8 @@
      "address": "גורדון 28, פתח תקווה",
      "phone": "03-9342510",
      "kosher": true,
-     "city": "פתח תקווה"
+     "city": "פתח תקווה",
+     "kosherLevel": "mehadrin"
     }
    ],
    "section": "בתי קפה ומסעדות",
@@ -4100,7 +4255,8 @@
      "address": "מתחם יכן סנטר, פתח תקווה",
      "phone": "03-9234000",
      "kosher": true,
-     "city": "פתח תקווה"
+     "city": "פתח תקווה",
+     "kosherLevel": "mehadrin"
     }
    ],
    "section": "בתי קפה ומסעדות",
@@ -4153,7 +4309,8 @@
      "address": "הלח\"י 31, בני ברק",
      "phone": "052-8781859",
      "kosher": true,
-     "city": "בני ברק"
+     "city": "בני ברק",
+     "kosherLevel": "mehadrin"
     }
    ],
    "section": "בתי קפה ומסעדות",
@@ -4181,7 +4338,8 @@
      "address": "החוגה 2, רמת אפעל, רמת גן",
      "phone": "077-4070604",
      "kosher": true,
-     "city": "רמת גן"
+     "city": "רמת גן",
+     "kosherLevel": "mehadrin"
     }
    ],
    "section": "בתי קפה ומסעדות",
@@ -4209,7 +4367,8 @@
      "address": "תובל 9, רמת גן",
      "phone": "*2932",
      "kosher": true,
-     "city": "רמת גן"
+     "city": "רמת גן",
+     "kosherLevel": "kosher"
     }
    ],
    "section": "בתי קפה ומסעדות",
@@ -4237,7 +4396,8 @@
      "address": "אצ\"ל 54, תל אביב",
      "phone": "03-6879918",
      "kosher": true,
-     "city": "תל אביב"
+     "city": "תל אביב",
+     "kosherLevel": "kosher"
     }
    ],
    "section": "בתי קפה ומסעדות",
@@ -4695,7 +4855,8 @@
      "address": "בוגרשוב 25, תל אביב",
      "phone": "03-6297060",
      "kosher": true,
-     "city": "תל אביב"
+     "city": "תל אביב",
+     "kosherLevel": "kosher"
     }
    ],
    "section": "בתי קפה ומסעדות",
@@ -4720,7 +4881,8 @@
      "address": "בוגרשוב 21, תל אביב",
      "phone": "03-5281957",
      "kosher": true,
-     "city": "תל אביב"
+     "city": "תל אביב",
+     "kosherLevel": "kosher"
     }
    ],
    "section": "בתי קפה ומסעדות",
@@ -4775,7 +4937,8 @@
      "address": "פנחס אילון 13, חולון",
      "phone": "",
      "kosher": true,
-     "city": "חולון"
+     "city": "חולון",
+     "kosherLevel": "kosher"
     }
    ],
    "section": "בתי קפה ומסעדות",
@@ -4803,7 +4966,8 @@
      "address": "בן גוריון 81, בת ים",
      "phone": "077-4101422",
      "kosher": true,
-     "city": "בת ים"
+     "city": "בת ים",
+     "kosherLevel": "mehadrin"
     }
    ],
    "section": "בתי קפה ומסעדות",
@@ -4859,7 +5023,8 @@
      "address": "הערבה 2, קריית שדה התעופה",
      "phone": "03-9791812",
      "kosher": true,
-     "city": "קריית שדה התעופה"
+     "city": "קריית שדה התעופה",
+     "kosherLevel": "kosher"
     }
    ],
    "section": "בתי קפה ומסעדות",
@@ -4968,7 +5133,8 @@
      "address": "אופנהיימר 10, פארק המדע, רחובות",
      "phone": "*9338",
      "kosher": true,
-     "city": "רחובות"
+     "city": "רחובות",
+     "kosherLevel": "kosher"
     }
    ],
    "section": "בתי קפה ומסעדות",
@@ -5023,7 +5189,8 @@
      "address": "קרן היסוד 38, ירושלים",
      "phone": "1-599-599-779",
      "kosher": true,
-     "city": "ירושלים"
+     "city": "ירושלים",
+     "kosherLevel": "kosher"
     }
    ],
    "section": "בתי קפה ומסעדות",
@@ -5108,7 +5275,8 @@
      "address": "מדרגות הרומאים, עין כרם, ירושלים",
      "phone": "02-5353000",
      "kosher": true,
-     "city": "ירושלים"
+     "city": "ירושלים",
+     "kosherLevel": "kosher"
     }
    ],
    "section": "בתי קפה ומסעדות",
@@ -5139,7 +5307,8 @@
      "address": "האורגים 11, אשדוד",
      "phone": "08-8606606",
      "kosher": true,
-     "city": "אשדוד"
+     "city": "אשדוד",
+     "kosherLevel": "kosher"
     }
    ],
    "section": "בתי קפה ומסעדות",
@@ -5170,7 +5339,8 @@
      "address": "הקליטה 3, אשדוד",
      "phone": "08-8655993",
      "kosher": true,
-     "city": "אשדוד"
+     "city": "אשדוד",
+     "kosherLevel": "mehadrin"
     }
    ],
    "section": "בתי קפה ומסעדות",
@@ -5198,7 +5368,8 @@
      "address": "הטיילת 10, חוף מי עמי, אשדוד",
      "phone": "08-8562437",
      "kosher": true,
-     "city": "אשדוד"
+     "city": "אשדוד",
+     "kosherLevel": "kosher"
     }
    ],
    "section": "בתי קפה ומסעדות",
@@ -5253,7 +5424,8 @@
      "address": "מרינה, אשקלון",
      "phone": "08-6818317",
      "kosher": true,
-     "city": "אשקלון"
+     "city": "אשקלון",
+     "kosherLevel": "kosher"
     }
    ],
    "section": "בתי קפה ומסעדות",
@@ -5281,7 +5453,8 @@
      "address": "בת גלים 1, מרינה, אשקלון",
      "phone": "08-6712711",
      "kosher": true,
-     "city": "אשקלון"
+     "city": "אשקלון",
+     "kosherLevel": "mehadrin"
     }
    ],
    "section": "בתי קפה ומסעדות",
@@ -5309,7 +5482,8 @@
      "address": "ההסתדרות 22, באר שבע",
      "phone": "072-3303700",
      "kosher": true,
-     "city": "באר שבע"
+     "city": "באר שבע",
+     "kosherLevel": "kosher"
     }
    ],
    "section": "בתי קפה ומסעדות",
@@ -5337,7 +5511,8 @@
      "address": "מקס נורדאו 5, באר שבע",
      "phone": "08-6281291",
      "kosher": true,
-     "city": "באר שבע"
+     "city": "באר שבע",
+     "kosherLevel": "kosher"
     }
    ],
    "section": "בתי קפה ומסעדות",
@@ -5365,7 +5540,8 @@
      "address": "אליהו נאוי 24, באר שבע",
      "phone": "08-6287675",
      "kosher": true,
-     "city": "באר שבע"
+     "city": "באר שבע",
+     "kosherLevel": "kosher"
     }
    ],
    "section": "בתי קפה ומסעדות",
@@ -5474,7 +5650,8 @@
      "address": "שדרות התמרים 13, אילת",
      "phone": "08-6318457",
      "kosher": true,
-     "city": "אילת"
+     "city": "אילת",
+     "kosherLevel": "kosher"
     }
    ],
    "section": "בתי קפה ומסעדות",
@@ -5542,7 +5719,8 @@
      "address": "קניון נחמיה",
      "phone": "04-6789220",
      "kosher": true,
-     "city": "קניון נחמיה"
+     "city": "קניון נחמיה",
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "קפה קפה מעיליא",
@@ -5555,7 +5733,8 @@
      "address": "הגעתון 35, נהריה",
      "phone": "04-9818020",
      "kosher": true,
-     "city": "נהריה"
+     "city": "נהריה",
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "קפה קפה קצרין",
@@ -5580,7 +5759,8 @@
      "address": "קניון עזריאלי, עכו",
      "phone": "04-8507294",
      "kosher": true,
-     "city": "עכו"
+     "city": "עכו",
+     "kosherLevel": "kosher"
     },
     {
      "name": "קפה קפה טמרה",
@@ -5593,7 +5773,8 @@
      "address": "האירוס 1, קריית ים",
      "phone": "04-8704296",
      "kosher": true,
-     "city": "קריית ים"
+     "city": "קריית ים",
+     "kosherLevel": "kosher"
     },
     {
      "name": "קפה קפה קריית ביאליק",
@@ -5624,14 +5805,16 @@
      "address": "גרנד קניון, חיפה",
      "phone": "04-8133542",
      "kosher": true,
-     "city": "חיפה"
+     "city": "חיפה",
+     "kosherLevel": "kosher"
     },
     {
      "name": "קפה קפה טבריה",
      "address": "מתחם BIG FASHION, יהודה הלוי 1, טבריה",
      "phone": "04-6723400",
      "kosher": true,
-     "city": "טבריה"
+     "city": "טבריה",
+     "kosherLevel": "kosher"
     },
     {
      "name": "קפה קפה כפר כנא",
@@ -5650,14 +5833,16 @@
      "address": "מתחם פרץ סנטר, מגדל העמק",
      "phone": "04-6023535",
      "kosher": true,
-     "city": "מגדל העמק"
+     "city": "מגדל העמק",
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "קפה קפה עפולה",
      "address": "קניון העמקים, עפולה",
      "phone": "04-6404083",
      "kosher": true,
-     "city": "עפולה"
+     "city": "עפולה",
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "קפה קפה כפר קרע",
@@ -5670,70 +5855,80 @@
      "address": "קניון לב, חדרה",
      "phone": "04-6218162",
      "kosher": true,
-     "city": "חדרה"
+     "city": "חדרה",
+     "kosherLevel": "kosher"
     },
     {
      "name": "קפה קפה נתניה",
      "address": "חוף סירונית, נתניה",
      "phone": "09-7444104",
      "kosher": true,
-     "city": "נתניה"
+     "city": "נתניה",
+     "kosherLevel": "kosher"
     },
     {
      "name": "קפה קפה נתניה",
      "address": "מחלף השרון, מתחם תחנת דלק סונול, נתניה",
      "phone": "09-8825460",
      "kosher": true,
-     "city": "נתניה"
+     "city": "נתניה",
+     "kosherLevel": "kosher"
     },
     {
      "name": "קפה קפה הרצליה",
      "address": "יורדי הים 1, מרינה, הרצליה",
      "phone": "09-9560404",
      "kosher": true,
-     "city": "הרצליה"
+     "city": "הרצליה",
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "קפה קפה תל אביב",
      "address": "קניון עזריאלי, תל אביב",
      "phone": "03-6094770",
      "kosher": true,
-     "city": "תל אביב"
+     "city": "תל אביב",
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "קפה קפה תל אביב",
      "address": "נמל, תל אביב",
      "phone": "03-5440054",
      "kosher": true,
-     "city": "תל אביב"
+     "city": "תל אביב",
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "קפה קפה תל אביב",
      "address": "דיזנגוף סנטר, תל אביב",
      "phone": "077-5582556",
      "kosher": true,
-     "city": "תל אביב"
+     "city": "תל אביב",
+     "kosherLevel": "kosher"
     },
     {
      "name": "קפה קפה גבעת שמואל",
      "address": "קניון הגבעה, גבעת שמואל",
      "phone": "03-5324573",
      "kosher": true,
-     "city": "גבעת שמואל"
+     "city": "גבעת שמואל",
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "קפה קפה חולון",
      "address": "סוקולוב 48, חולון",
      "phone": "03-5036699",
      "kosher": true,
-     "city": "חולון"
+     "city": "חולון",
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "קפה קפה בת ים",
      "address": "בן גוריון 81, טיילת בת ים",
      "phone": "03-5021177",
      "kosher": true,
-     "city": "טיילת בת ים"
+     "city": "טיילת בת ים",
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "קפה קפה רמלה",
@@ -5746,7 +5941,8 @@
      "address": "מתחם מפגש הבקעה, בקעת הירדן",
      "phone": "02-9400808",
      "kosher": true,
-     "city": "בקעת הירדן"
+     "city": "בקעת הירדן",
+     "kosherLevel": "kosher"
     },
     {
      "name": "קפה קפה ירושלים",
@@ -5759,7 +5955,8 @@
      "address": "ביל'ויים 5, גדרה",
      "phone": "08-8694590",
      "kosher": true,
-     "city": "גדרה"
+     "city": "גדרה",
+     "kosherLevel": "kosher"
     },
     {
      "name": "קפה קפה אשדוד",
@@ -5772,7 +5969,8 @@
      "address": "בעלי המלאכה 203, נתיבות",
      "phone": "050-2007220",
      "kosher": true,
-     "city": "נתיבות"
+     "city": "נתיבות",
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "קפה קפה רהט",
@@ -5785,28 +5983,32 @@
      "address": "מרכז צים, ערד",
      "phone": "08-6581688",
      "kosher": true,
-     "city": "ערד"
+     "city": "ערד",
+     "kosherLevel": "kosher"
     },
     {
      "name": "קפה קפה באר שבע",
      "address": "גרנד קניון, באר שבע",
      "phone": "08-9918698",
      "kosher": true,
-     "city": "באר שבע"
+     "city": "באר שבע",
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "קפה קפה באר שבע",
      "address": "מתחם One Plaza, באר שבע",
      "phone": "08-6607870",
      "kosher": true,
-     "city": "באר שבע"
+     "city": "באר שבע",
+     "kosherLevel": "kosher"
     },
     {
      "name": "קפה קפה דימונה",
      "address": "קניון פרץ סנטר, דימונה",
      "phone": "08-6698040",
      "kosher": true,
-     "city": "דימונה"
+     "city": "דימונה",
+     "kosherLevel": "mehadrin"
     }
    ],
    "section": "בתי קפה - סניפי קפה קפה",
@@ -5833,70 +6035,80 @@
      "address": "חורב 15, חיפה",
      "phone": "1700-700-780",
      "kosher": true,
-     "city": "חיפה"
+     "city": "חיפה",
+     "kosherLevel": "kosher"
     },
     {
      "name": "פיצה עגבניה רמת גן",
      "address": "ז'בוטינסקי 155, רמת גן",
      "phone": "03-6773332",
      "kosher": true,
-     "city": "רמת גן"
+     "city": "רמת גן",
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה עגבניה תל אביב",
      "address": "ברודצקי 43, תל אביב",
      "phone": "03-7303957",
      "kosher": true,
-     "city": "תל אביב"
+     "city": "תל אביב",
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה עגבניה תל אביב",
      "address": "אבן גבירול 88, תל אביב",
      "phone": "03-5467996",
      "kosher": true,
-     "city": "תל אביב"
+     "city": "תל אביב",
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה עגבניה תל אביב",
      "address": "דיזינגוף סנטר, הגשר קומה 2, תל אביב",
      "phone": "03-6202859",
      "kosher": true,
-     "city": "תל אביב"
+     "city": "תל אביב",
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה עגבניה תל אביב",
      "address": "שינקין 19, תל אביב",
      "phone": "03-9020833",
      "kosher": true,
-     "city": "תל אביב"
+     "city": "תל אביב",
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה עגבניה גבעתיים",
      "address": "סירקין 15, גבעתיים",
      "phone": "03-6522515",
      "kosher": true,
-     "city": "גבעתיים"
+     "city": "גבעתיים",
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה עגבניה חולון",
      "address": "הרוקמים 26, פארק עזריאלי, חולון",
      "phone": "03-6702071",
      "kosher": true,
-     "city": "חולון"
+     "city": "חולון",
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה עגבניה רמלה",
      "address": "קניון עזריאלי, קומה 2, רמלה",
      "phone": "08-6532312",
      "kosher": true,
-     "city": "רמלה"
+     "city": "רמלה",
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה עגבניה אשקלון",
      "address": "הנמל 9 ,מרינה, אשקלון",
      "phone": "08-9108030",
      "kosher": true,
-     "city": "אשקלון"
+     "city": "אשקלון",
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה עגבניה באר שבע",
@@ -5910,7 +6122,8 @@
      "address": "מרכז תיירות, מפלס תחתון",
      "phone": "08-9327747",
      "kosher": true,
-     "city": "מפלס תחתון"
+     "city": "מפלס תחתון",
+     "kosherLevel": "mehadrin"
     }
    ],
    "section": "פיצה - רשת פיצה עגבנייה",
@@ -5937,336 +6150,384 @@
      "address": "הלולב 25, נוף הגליל",
      "phone": "04-9595111",
      "kosher": true,
-     "city": "נוף הגליל"
+     "city": "נוף הגליל",
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי נהריה",
      "address": "הרצל 64, נהריה",
      "phone": "04-8255530",
      "kosher": true,
-     "city": "נהריה"
+     "city": "נהריה",
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי עכו",
      "address": "אחד העם 1, עכו",
      "phone": "04-9999441",
      "kosher": true,
-     "city": "עכו"
+     "city": "עכו",
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי קריית ים",
      "address": "ויצמן 26, קריית ים",
      "phone": "04-6118118",
      "kosher": true,
-     "city": "קריית ים"
+     "city": "קריית ים",
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי קריית מוצקין",
      "address": "ויצמן 6, קריית מוצקין",
      "phone": "04-8882131",
      "kosher": true,
-     "city": "קריית מוצקין"
+     "city": "קריית מוצקין",
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי קריית ביאליק",
      "address": "קרן היסוד 37, קריית ביאליק",
      "phone": "04-8666444",
      "kosher": true,
-     "city": "קריית ביאליק"
+     "city": "קריית ביאליק",
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי חיפה",
      "address": "חניתה 40, חיפה",
      "phone": "1-700-558584",
      "kosher": true,
-     "city": "חיפה"
+     "city": "חיפה",
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי חיפה",
      "address": "דרך צרפת 63, חיפה",
      "phone": "04-8609909",
      "kosher": true,
-     "city": "חיפה"
+     "city": "חיפה",
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי קריית אתא",
      "address": "המגינים 6 , קריית אתא",
      "phone": "04-6141234",
      "kosher": true,
-     "city": "קריית אתא"
+     "city": "קריית אתא",
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי טירת כרמל",
      "address": "זבוטינסקי 50, טירת כרמל",
      "phone": "04-8430444",
      "kosher": true,
-     "city": "טירת כרמל"
+     "city": "טירת כרמל",
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי מגדל העמק",
      "address": "דרך העמק 5, מגדל העמק",
      "phone": "04-8368606",
      "kosher": true,
-     "city": "מגדל העמק"
+     "city": "מגדל העמק",
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי יקנעם",
      "address": "התמר 6, יקנעם",
      "phone": "04-8111354",
      "kosher": true,
-     "city": "יקנעם"
+     "city": "יקנעם",
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי עפולה",
      "address": "ארלוזרוב 18, עפולה",
      "phone": "04-8483392",
      "kosher": true,
-     "city": "עפולה"
+     "city": "עפולה",
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי אור עקיבא",
      "address": "הכרמל 1, אור עקיבא",
      "phone": "04-6406330",
      "kosher": true,
-     "city": "אור עקיבא"
+     "city": "אור עקיבא",
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי חריש",
      "address": "דרך ארץ 58, חריש",
      "phone": "076-5432203",
      "kosher": true,
-     "city": "חריש"
+     "city": "חריש",
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי חדרה",
      "address": "הלל יפה 21, חדרה",
      "phone": "04-9999899",
      "kosher": true,
-     "city": "חדרה"
+     "city": "חדרה",
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי פרדס חנה",
      "address": "גלעד 1 , פרדס חנה",
      "phone": "04-9059090",
      "kosher": true,
-     "city": "פרדס חנה"
+     "city": "פרדס חנה",
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי כפר סבא",
      "address": "ויצמן 57, כפר סבא",
      "phone": "09-8907772",
      "kosher": true,
-     "city": "כפר סבא"
+     "city": "כפר סבא",
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי ראש העין",
      "address": "שבזי 30, ראש העין",
      "phone": "* 3606",
      "kosher": true,
-     "city": "ראש העין"
+     "city": "ראש העין",
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי רמת גן",
      "address": "שדרות ירושלים 42, רמת גן",
      "phone": "03-7217777",
      "kosher": true,
-     "city": "רמת גן"
+     "city": "רמת גן",
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי אלעד",
      "address": "רבי שמעון בן שטח 8, אלעד",
      "phone": "03-9339969",
      "kosher": true,
-     "city": "אלעד"
+     "city": "אלעד",
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי אור יהודה",
      "address": "חיים בר לב 10, אור יהודה",
      "phone": "03-6744448",
      "kosher": true,
-     "city": "אור יהודה"
+     "city": "אור יהודה",
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי חולון",
      "address": "אילת 18, חולון",
      "phone": "03-5053353",
      "kosher": true,
-     "city": "חולון"
+     "city": "חולון",
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי בת ים",
      "address": "הנביאים 3, בת ים",
      "phone": "03-5050750",
      "kosher": true,
-     "city": "בת ים"
+     "city": "בת ים",
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי בת ים",
      "address": "בלפור 101, בת ים",
      "phone": "03-6485558",
      "kosher": true,
-     "city": "בת ים"
+     "city": "בת ים",
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי בת ים",
      "address": "אנה פרנק 29, בת ים",
      "phone": "03-5585854",
      "kosher": true,
-     "city": "בת ים"
+     "city": "בת ים",
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי ראשון לציון",
      "address": "הרצל 28, ראשון לציון",
      "phone": "03-5522302",
      "kosher": true,
-     "city": "ראשון לציון"
+     "city": "ראשון לציון",
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי ראשון לציון",
      "address": "זלמן שזר 27, ראשון לציון",
      "phone": "03-6320321",
      "kosher": true,
-     "city": "ראשון לציון"
+     "city": "ראשון לציון",
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי לוד",
      "address": "האיילון 12, לוד",
      "phone": "08-6631361",
      "kosher": true,
-     "city": "לוד"
+     "city": "לוד",
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי רמלה",
      "address": "משה לוי 16, רמלה",
      "phone": "08-6103010",
      "kosher": true,
-     "city": "רמלה"
+     "city": "רמלה",
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי נס ציונה",
      "address": "ויצמן 12, נס ציונה",
      "phone": "08-8692323",
      "kosher": true,
-     "city": "נס ציונה"
+     "city": "נס ציונה",
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי רחובות",
      "address": "הרצל 94, רחובות",
      "phone": "08-6265000",
      "kosher": true,
-     "city": "רחובות"
+     "city": "רחובות",
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי יבנה",
      "address": "העצמאות 44, יבנה",
      "phone": "08-6414144",
      "kosher": true,
-     "city": "יבנה"
+     "city": "יבנה",
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי מודיעין",
      "address": "עמק זבולון 24, מודיעין",
      "phone": "08-9969090",
      "kosher": true,
-     "city": "מודיעין"
+     "city": "מודיעין",
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי מודיעין עילית",
      "address": "נתיבות המשפט 5, מודיעין עילית",
      "phone": "08-9333354",
      "kosher": true,
-     "city": "מודיעין עילית"
+     "city": "מודיעין עילית",
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי מעלה אדומים",
      "address": "הרכס 35, מעלה אדומים",
      "phone": "02-5368888",
      "kosher": true,
-     "city": "מעלה אדומים"
+     "city": "מעלה אדומים",
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי ירושלים",
      "address": "צביה ויצחק 800, שכונת גילה, ירושלים",
      "phone": "02-6337700",
      "kosher": true,
-     "city": "ירושלים"
+     "city": "ירושלים",
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי ירושלים",
      "address": "עולי הגרדום 2, ארמון הנציב, ירושלים",
      "phone": "02-6255525",
      "kosher": true,
-     "city": "ירושלים"
+     "city": "ירושלים",
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי ירושלים",
      "address": "הממציא 1, הר חומה, ירושלים",
      "phone": "02-6441191",
      "kosher": true,
-     "city": "ירושלים"
+     "city": "ירושלים",
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי באר יעקב",
      "address": "קרן היסוד 5, באר יעקב",
      "phone": "08-9155157",
      "kosher": true,
-     "city": "באר יעקב"
+     "city": "באר יעקב",
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי גדרה",
      "address": "ויצמן 26, גדרה",
      "phone": "08-8699799",
      "kosher": true,
-     "city": "גדרה"
+     "city": "גדרה",
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי אשדוד",
      "address": "רוגוזין 13, אשדוד",
      "phone": "08-9460480",
      "kosher": true,
-     "city": "אשדוד"
+     "city": "אשדוד",
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי קריית מלאכי",
      "address": "זבוטינסקי 22, קריית מלאכי",
      "phone": "08-6657607",
      "kosher": true,
-     "city": "קריית מלאכי"
+     "city": "קריית מלאכי",
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי אשקלון",
      "address": "אלי כהן 37, אשקלון",
      "phone": "08-8562562",
      "kosher": true,
-     "city": "אשקלון"
+     "city": "אשקלון",
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי שדרות",
      "address": "הרצל 39, שדרות",
      "phone": "08-9512021",
      "kosher": true,
-     "city": "שדרות"
+     "city": "שדרות",
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי נתיבות",
      "address": "יוסף סמילו 16, נתיבות",
      "phone": "08-6371510",
      "kosher": true,
-     "city": "נתיבות"
+     "city": "נתיבות",
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי אופקים",
      "address": "הרצל 40, אופקים",
      "phone": "08-6671550",
      "kosher": true,
-     "city": "אופקים"
+     "city": "אופקים",
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "פיצה סטורי באר שבע",
      "address": "דרך מצדה 266, באר שבע",
      "phone": "08-6284284",
      "kosher": true,
-     "city": "באר שבע"
+     "city": "באר שבע",
+     "kosherLevel": "mehadrin"
     }
    ],
    "section": "פיצה - רשת פיצה סטורי",
@@ -6303,84 +6564,96 @@
      "address": "גרנד קניון, חיפה",
      "phone": "050-6668334",
      "kosher": true,
-     "city": "חיפה"
+     "city": "חיפה",
+     "kosherLevel": "kosher"
     },
     {
      "name": "Mr. Pretzels - טבריה",
      "address": "ביג פאשן, טבריה",
      "phone": "050-7617624",
      "kosher": true,
-     "city": "טבריה"
+     "city": "טבריה",
+     "kosherLevel": "kosher"
     },
     {
      "name": "Mr. Pretzels - נתניה",
      "address": "קניון עיר ימים, נתניה",
      "phone": "09-7660751",
      "kosher": true,
-     "city": "נתניה"
+     "city": "נתניה",
+     "kosherLevel": "kosher"
     },
     {
      "name": "Mr. Pretzels - כפר סבא",
      "address": "קניון G, כפר סבא",
      "phone": "050-2811211",
      "kosher": true,
-     "city": "כפר סבא"
+     "city": "כפר סבא",
+     "kosherLevel": "kosher"
     },
     {
      "name": "Mr. Pretzels - פתח תקווה",
      "address": "מתחם דן טאון, פתח תקווה",
      "phone": "03-5479995",
      "kosher": true,
-     "city": "פתח תקווה"
+     "city": "פתח תקווה",
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "Mr. Pretzels - רמת גן",
      "address": "קניון עופר מרום נווה, רמת גן",
      "phone": "054-2501636",
      "kosher": true,
-     "city": "רמת גן"
+     "city": "רמת גן",
+     "kosherLevel": "kosher"
     },
     {
      "name": "Mr. Pretzels - תל אביב",
      "address": "קניון עזריאלי, תל אביב",
      "phone": "1-700-501037",
      "kosher": true,
-     "city": "תל אביב"
+     "city": "תל אביב",
+     "kosherLevel": "kosher"
     },
     {
      "name": "Mr. Pretzels - גבעתיים",
      "address": "קניון, גבעתיים",
      "phone": "1-700-501037",
      "kosher": true,
-     "city": "גבעתיים"
+     "city": "גבעתיים",
+     "kosherLevel": "kosher"
     },
     {
      "name": "Mr. Pretzels - קריית אונו",
      "address": "קניון, קרית אונו",
      "phone": "050-9392446",
      "kosher": true,
-     "city": "קרית אונו"
+     "city": "קרית אונו",
+     "kosherLevel": "kosher"
     },
     {
      "name": "Mr. Pretzels - חולון",
      "address": "קניון עזריאלי, חולון",
      "phone": "050-8629284",
      "kosher": true,
-     "city": "חולון"
+     "city": "חולון",
+     "kosherLevel": "kosher"
     },
     {
      "name": "Mr. Pretzels - ראשון לציון",
      "address": "קניון הזהב, ראשון לציון",
      "phone": "050-8629284",
      "kosher": true,
-     "city": "ראשון לציון"
+     "city": "ראשון לציון",
+     "kosherLevel": "kosher"
     },
     {
      "name": "Mr. Pretzels - רחובות",
      "address": "קניון עופר, רחובות",
      "phone": "053-2863532",
      "kosher": true,
-     "city": "רחובות"
+     "city": "רחובות",
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "Mr. Pretzels - קריית עקרון",
@@ -6393,14 +6666,16 @@
      "address": "קניון עזריאלי, מודיעין",
      "phone": "053-2863532",
      "kosher": true,
-     "city": "מודיעין"
+     "city": "מודיעין",
+     "kosherLevel": "mehadrin"
     },
     {
      "name": "Mr. Pretzels - באר שבע",
      "address": "גרנד קניון, באר שבע",
      "phone": "054-4290091",
      "kosher": true,
-     "city": "באר שבע"
+     "city": "באר שבע",
+     "kosherLevel": "kosher"
     }
    ],
    "section": "פרצל - רשת Mr. Pretzels",
@@ -6425,7 +6700,8 @@
      "address": "קיבוץ עין זיוון, רמת הגולן",
      "phone": "04-6993624",
      "kosher": true,
-     "city": "רמת הגולן"
+     "city": "רמת הגולן",
+     "kosherLevel": "mehadrin"
     }
    ],
    "section": "מכל הטעמים (שוקולד, יין, פרחים ופינוקים)",
@@ -6460,7 +6736,8 @@
      "address": "חנות אינטרנטית",
      "phone": "054-7527522",
      "kosher": true,
-     "city": "חנות אינטרנטית"
+     "city": "חנות אינטרנטית",
+     "kosherLevel": "kosher"
     }
    ],
    "section": "מכל הטעמים (שוקולד, יין, פרחים ופינוקים)",

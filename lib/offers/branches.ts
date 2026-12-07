@@ -2,13 +2,14 @@ import { relocateBundledImage } from './imageUrl'
 import { branchI18n, localizeAddress, localizeBranch } from '../inventory/raayonitBranchText'
 import { noteKey, NOTE_LANGS } from '../inventory/raayonitDescription'
 import type { LocalizedName, PlaceSnapshot } from '../geo'
+import { kosherLevelOf, type KosherLevel } from './kosher'
 
-// A participating branch as the offer carries it (Raayonit): a clean name, where it is, and whether it is kosher.
+// A participating branch as the offer carries it (Raayonit): a clean name, where it is, and whether it is kosher ("כשר" or "כשר למהדרין").
 export type BranchText = { name: string; city: string; address: string }
 /** A branch's name, city and street per reader language (Hebrew is the base text); written by the Raayonit sync. */
 export type BranchI18n = Partial<Record<'en' | 'ru' | 'fr' | 'es', BranchText>>
 /** `note` is this branch's own description exactly as Raayonit wrote it (Hebrew), present only when the branches of the business differ; `noteI18n` is that text per reader language. */
-export interface OfferBranch { name: string; city: string; address: string; phone: string; kosher: boolean; /** Where the branch is, resolved offline by the Raayonit sync (lib/branchPlace.ts); absent on a branch it could not place. */ lat?: number; lng?: number; bookingChannel?: 'raayonit' | 'direct'; i18n?: BranchI18n; note?: string; noteI18n?: Partial<Record<'en' | 'ru' | 'fr' | 'es', string>> }
+export interface OfferBranch { name: string; city: string; address: string; phone: string; kosher: boolean; /** Set when `kosher` is true; a kosher branch stored before levels existed reads as 'kosher' (lib/offers/kosher.ts). */ kosherLevel?: KosherLevel; /** Where the branch is, resolved offline by the Raayonit sync (lib/branchPlace.ts); absent on a branch it could not place. */ lat?: number; lng?: number; bookingChannel?: 'raayonit' | 'direct'; i18n?: BranchI18n; note?: string; noteI18n?: Partial<Record<'en' | 'ru' | 'fr' | 'es', string>> }
 
 /** The branch's own description in the reader's language: the translation when there is one, else the Hebrew text (the page sets its direction). '' when it has none. */
 export function localizedNote(branch: Pick<OfferBranch, 'note' | 'noteI18n'>, lang: string): { text: string; lang: string } {
@@ -64,7 +65,7 @@ export function parseBranches(raw: unknown, brandHe?: string, noteTranslations?:
     const note = typeof b?.note === 'string' ? b.note.trim() : ''
     const noteSet = note && noteTranslations && typeof noteTranslations === 'object' ? (noteTranslations as Record<string, Record<string, unknown> | undefined>)[noteKey(note)] : undefined
     const noteI18n = noteSet ? Object.fromEntries(NOTE_LANGS.flatMap((l) => (typeof noteSet[l] === 'string' && (noteSet[l] as string).trim() ? [[l, (noteSet[l] as string).trim()]] : []))) : {}
-    out.push({ ...(note ? { note } : {}), ...(Object.keys(noteI18n).length > 0 ? { noteI18n } : {}), name: he.name, city: he.city, address: he.address, ...(typeof b?.lat === 'number' && typeof b?.lng === 'number' && Number.isFinite(b.lat) && Number.isFinite(b.lng) ? { lat: b.lat, lng: b.lng } : {}), phone: str(b?.phone), kosher: b?.kosher === true, ...(b?.bookingChannel === 'raayonit' || b?.bookingChannel === 'direct' ? { bookingChannel: b.bookingChannel } : {}), ...(i18n ? { i18n } : {}) })
+    out.push({ ...(note ? { note } : {}), ...(Object.keys(noteI18n).length > 0 ? { noteI18n } : {}), name: he.name, city: he.city, address: he.address, ...(typeof b?.lat === 'number' && typeof b?.lng === 'number' && Number.isFinite(b.lat) && Number.isFinite(b.lng) ? { lat: b.lat, lng: b.lng } : {}), phone: str(b?.phone), kosher: b?.kosher === true, ...(b?.kosher === true ? { kosherLevel: kosherLevelOf(b)! } : {}), ...(b?.bookingChannel === 'raayonit' || b?.bookingChannel === 'direct' ? { bookingChannel: b.bookingChannel } : {}), ...(i18n ? { i18n } : {}) })
   }
   return out
 }

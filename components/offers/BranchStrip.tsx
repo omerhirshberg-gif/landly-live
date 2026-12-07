@@ -8,7 +8,7 @@ import { branchLine, localizedBranch, localizedNote, type OfferBranch } from '@/
 import RailArrows, { useRail } from './RailArrows'
 import BranchNavigationModal, { type BranchTarget } from './BranchNavigationModal'
 
-// A single brand's branches as a row of cards (a swipeable rail below lg; from lg a vertical list that scrolls, with no arrows): name, city and street, a kosher tag when it is, its phone with a Call action, and a Directions action that opens
+// A single brand's branches as a row of cards (a swipeable rail below lg; from lg a vertical list that scrolls, with no arrows): name, city and street, a kosher tag when it is ("כשר" or "כשר למהדרין"), its phone with a Call action, and a Directions action that opens
 // the Waze / Google Maps chooser. Past 8 branches a city filter narrows the row. Expo: landly-mobile/src/components/BranchStrip.tsx.
 // A branch's own description, as Raayonit wrote it for that branch (shown only when the business's branches differ; one shared text lives in "About the business").
 // The whole text is in the page; a long one starts at four lines and opens with Read more.
@@ -51,14 +51,14 @@ export default function BranchStrip({ branches, brand, showChannel = false }: { 
       {shown.length === 0 ? (
         <p className="text-sm text-muted">{t('branch_no_results')}</p>
       ) : (
-        <ul ref={rail.ref} onScroll={rail.measure} className="-mx-1 flex snap-x scroll-px-1 gap-3 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:max-h-[420px] lg:snap-none lg:flex-col lg:gap-2.5 lg:overflow-x-hidden lg:overflow-y-auto lg:pb-0 lg:pe-2 lg:[scrollbar-color:theme(colors.slate.300)_transparent] lg:[scrollbar-width:thin] lg:[&::-webkit-scrollbar]:block lg:[&::-webkit-scrollbar]:w-1.5 lg:[&::-webkit-scrollbar-thumb]:rounded-full lg:[&::-webkit-scrollbar-thumb]:bg-slate-300">
+        <ul ref={rail.ref} onScroll={rail.measure} className="-mx-1 flex items-stretch snap-x scroll-px-1 gap-3 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:max-h-[420px] lg:snap-none lg:flex-col lg:gap-2.5 lg:overflow-x-hidden lg:overflow-y-auto lg:pb-0 lg:pe-2 lg:[scrollbar-color:theme(colors.slate.300)_transparent] lg:[scrollbar-width:thin] lg:[&::-webkit-scrollbar]:block lg:[&::-webkit-scrollbar]:w-1.5 lg:[&::-webkit-scrollbar-thumb]:rounded-full lg:[&::-webkit-scrollbar-thumb]:bg-slate-300">
           {shown.map((b, i) => {
             const text = localizedBranch(b, lang)
             const phones = parsePhones(b.phone).slice(0, 3)
             const phone = phones[0] ?? null
             const where = [text.address, text.city && !text.address.includes(text.city) ? text.city : ''].filter(Boolean).join(', ')
             return (
-              <li key={`${b.name}-${i}`} className="flex min-h-[140px] w-[248px] min-w-[200px] shrink-0 snap-start flex-col lg:min-h-0 lg:w-full gap-1.5 rounded-2xl border border-slate-200/90 border-s-4 border-s-brand bg-white p-3.5">
+              <li key={`${b.name}-${i}`} className="flex min-h-[140px] w-[248px] min-w-[200px] shrink-0 snap-start flex-col justify-between gap-1.5 self-stretch rounded-2xl border border-slate-200/90 border-s-4 border-s-brand bg-white p-3.5 pb-3.5 lg:min-h-0 lg:w-full">
                 <bdi className="line-clamp-2 text-[15px] font-bold leading-tight text-ink" dir={lang === 'he' ? 'auto' : 'ltr'}>{text.name}</bdi>
                 {where && <bdi className="line-clamp-2 text-[13px] leading-snug text-muted" dir={lang === 'he' ? 'auto' : 'ltr'}>{where}</bdi>}
                 <BranchNote branch={b} />
@@ -68,7 +68,7 @@ export default function BranchStrip({ branches, brand, showChannel = false }: { 
                     {t(b.bookingChannel === 'direct' ? 'branch_book_direct' : 'branch_book_raayonit')}
                   </span>
                 )}
-                {b.kosher && <span className="self-start rounded-lg bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-ink">{t('branch_kosher')}</span>}
+                {b.kosher && <span className="self-start rounded-lg bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-ink">{t(b.kosherLevel === 'mehadrin' ? 'branch_kosher_mehadrin' : 'branch_kosher')}</span>}
                 {phones.map((p) => <bdi key={p.href} dir="ltr" className="self-start text-[13px] font-semibold leading-snug text-ink">{p.display}</bdi>)}
                 <div className="mt-auto flex items-center gap-4">
                   <button

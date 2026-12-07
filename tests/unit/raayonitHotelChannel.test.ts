@@ -132,7 +132,9 @@ describe('offer fields and labels', () => {
   })
   it('titles the callout by channel, else by method', () => {
     expect(redemptionCalloutKey('advance_booking', 'direct')).toBe('redeem_channel_hotel_direct')
-    expect(redemptionCalloutKey('advance_booking')).toBe('redeem_method_advance_booking')
+    // A hotel with no channel stored: 'advance_booking' is the Raayonit-booked method.
+    expect(redemptionCalloutKey('advance_booking')).toBe('redeem_channel_hotel_raayonit')
+    expect(redemptionCalloutKey('phone_booking')).toBe('redeem_method_phone_booking')
   })
   it('has the channel labels in all five languages', () => {
     for (const lang of ['he', 'en', 'ru', 'fr', 'es'] as const) {
@@ -183,8 +185,8 @@ describe('outer chain cards say how a hotel books, like its own page', () => {
     const mixed = { redemptionMethod: 'advance_booking' as const, bookingChannel: 'mixed' as const }
     expect(text('en', raay)).toBe('Book via Raayonit')
     expect(text('he', raay)).toBe('הזמנה דרך רעיונית')
-    expect(text('en', direct)).toBe('Book directly with the venue')
-    expect(text('he', direct)).toBe('הזמנה ישירות מול המלון')
+    expect(text('en', direct)).toBe('Book via the hotel')
+    expect(text('he', direct)).toBe('הזמנה דרך המלון')
     expect(text('en', mixed)).toBe('Booking varies by property')
     expect(text('he', mixed)).toBe('הזמנה לפי סניף')
     for (const lang of ['ru', 'fr', 'es'] as const) for (const o of [raay, direct, mixed]) expect(text(lang, o)).toBeTruthy()

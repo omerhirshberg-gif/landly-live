@@ -2,7 +2,18 @@
 /** The hub's filters survive opening a business and coming back (the page remounts): kept for the tab session only, nothing leaves the device. */
 const KEY = 'landly_raayonit_filters'
 /** The hub's own filters (category, Nationwide / Online). Never the location: that lives in PerksSearchProvider only, so a restored page can't overwrite or revert a place the member just applied (and coordinates are never written to storage). */
-export interface RememberedFilters { category: string; /** Redemption mode ('all' | 'in_store' | 'online'). */ mode?: string }
+export interface RememberedFilters { /** The picked categories, any of which a venue may be in; [] is every category. */ categories: string[]; /** Redemption mode ('all' | 'in_store' | 'online'). */ mode?: string; /** Kashrut ('all' | 'kosher' | 'mehadrin'). */ kashrut?: string }
+
+/**
+ * The stored categories, in the multi-select form: `categories: [...]`, or a memory written before it (`category: 'cafes-restaurants'`, 'all' for
+ * none). Null when neither is there.
+ */
+export function rememberedCategories(raw: { categories?: unknown; category?: unknown } | null | undefined): string[] | null {
+  if (!raw) return null
+  if (Array.isArray(raw.categories)) return [...new Set(raw.categories.filter((c): c is string => typeof c === 'string' && c !== '' && c !== 'all'))]
+  if (typeof raw.category === 'string') return raw.category && raw.category !== 'all' ? [raw.category] : []
+  return null
+}
 
 export function clearFilters(): void {
   try { sessionStorage.removeItem(KEY) } catch { /* nothing to clear */ }
@@ -74,11 +85,12 @@ export function clearFiltersOnUnload(target: Pick<Window, 'addEventListener' | '
 
 export function readFilters(): RememberedFilters | null {
   try {
-    const raw = JSON.parse(sessionStorage.getItem(KEY) ?? 'null') as (Partial<RememberedFilters> & { doc?: number }) | null
+    const raw = JSON.parse(sessionStorage.getItem(KEY) ?? 'null') as (Partial<RememberedFilters> & { category?: unknown; doc?: number }) | null
     // Only the filters are dropped here: the "Show all" ticket is read right after, and a refresh must not take it with it (see readModal).
     if (raw && raw.doc !== pageLoadId() && isReloadNavigation()) { sessionStorage.removeItem(KEY); return null }
-    if (!raw || typeof raw.category !== 'string') return null
-    return { category: raw.category, mode: typeof raw.mode === 'string' ? raw.mode : 'all' }
+    const categories = rememberedCategories(raw)
+    if (!raw || !categories) return null
+    return { categories, mode: typeof raw.mode === 'string' ? raw.mode : 'all', ...(typeof raw.kashrut === 'string' ? { kashrut: raw.kashrut } : {}) }
   } catch { return null }
 }
 

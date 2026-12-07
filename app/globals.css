@@ -40,6 +40,9 @@ body{background:var(--canvas);}
 html{scroll-behavior:smooth;}
 /* Sideways overscroll stays with the browser, so its edge swipe (iOS Safari) and back gesture (Chrome) step back through every page (settings, offers, checkout); never set it to none or contain on the page, and never touch-action:none on html/body (tests/unit/backNavigation.test.ts) */
 html,body{overscroll-behavior-x:auto;}
+/* The admin portal (served under a secret prefix, lib/admin/adminPaths.ts) hides the site-wide floating widgets before hydration;
+   after it, lib/admin/adminPortalFlag.ts unmounts them. */
+html:has([data-admin-portal]) [data-public-widget]{display:none !important;}
 /* Anchor targets get top offset so smooth-scroll lands cleanly below the fixed navbar (65px) instead of hiding the section heading behind it */
 #deals, #how, #pricing, #faq, #waitlist{scroll-margin-top:80px;}
 /* Sideways clipping lives on the page wrapper (app/layout.tsx), never on <body>: overflow on body reaches the viewport, and iOS in-app browsers can stop touch scrolling for it. clip makes no scroll container, so sticky keeps working; iOS 15 takes hidden. */
@@ -367,6 +370,13 @@ body #enable-toolbar-trigger{top:calc(-1 * (var(--floating-base) + var(--floatin
 .wa-widget{transition:transform .25s ease;}
 /* A tab that closed the widget (lib/support/whatsapp.ts WHATSAPP_HIDDEN_SCRIPT). */
 html.wa-hidden .wa-widget{display:none;}
+/* A modal sheet or dialog (aria-modal="true": the Filter sheet, "Show all", the location sheet) owns the screen. The WhatsApp button (z-890)
+   and the cookie bar (z-900) sit above every sheet (z-70), where they covered a sheet's options and its Apply button on phones, so they
+   step aside until it closes. Non-blocking panels say aria-modal="false" and keep them. */
+html:has([aria-modal="true"]) .wa-widget,html:has([aria-modal="true"]) [data-cookie-notice]{display:none !important;}
+/* The accessibility button (the enable.co.il toolbar's trigger, bottom start) sat on a sheet's footer, over Reset beside Apply. It steps
+   aside the same way while a sheet, a dialog or the Filter popover is open; the toolbar's own panel (its ids start "enable") never hides it. */
+html:has([aria-modal="true"]:not([id^="enable"]):not([id^="enable"] *)) #enable-toolbar-trigger,html:has(.perks-pop) #enable-toolbar-trigger{display:none !important;}
 .wa-glow{animation:wa-breathe 3.2s ease-in-out infinite;}
 @keyframes wa-breathe{0%,100%{transform:scale(1);opacity:.35;}50%{transform:scale(1.32);opacity:0;}}
 .wa-bubble{animation:wa-bubble-in .32s cubic-bezier(.2,.8,.2,1) both;transform-origin:bottom right;}

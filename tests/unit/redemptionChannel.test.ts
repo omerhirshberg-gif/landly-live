@@ -16,7 +16,8 @@ describe('redemption channel', () => {
     expect(redemptionChannel({})).toBe('in_store')
   })
   it('keeps booking methods on their own wording', () => {
-    expect(redemptionTagKey({ redemptionMethod: 'advance_booking', redemptionModes: ['in_store'] })).toBe('redeem_method_advance_booking')
+    expect(redemptionTagKey({ redemptionMethod: 'advance_booking', redemptionModes: ['in_store'] })).toBe('redeem_channel_hotel_raayonit')
+    expect(redemptionTagKey({ redemptionMethod: 'phone_booking', redemptionModes: ['in_store'] })).toBe('redeem_method_phone_booking')
     expect(redemptionTagKey({ redemptionMethod: 'in_store', redemptionModes: ['online', 'in_store'] })).toBe('redeem_channel_both')
   })
   it('classifies babycakes - gift boutique as an online store', () => {

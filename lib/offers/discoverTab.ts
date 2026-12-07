@@ -39,6 +39,12 @@ export function chainsByCategory<T extends Chain>(offers: readonly T[], locale =
 }
 
 /** The selected filter after the list changed: kept only while its category still has chains. */
+/** The picked categories that still have venues (a category emptied by the data drops out); [] is every category. */
+export const keepRaayonitFilters = (selected: readonly RaayonitCategoryId[], groups: readonly CategoryGroup<unknown>[]): RaayonitCategoryId[] => selected.filter((id) => groups.some((g) => g.id === id))
+/** A category row tapped in the Filter's list: on if it was off, off if it was on (the order picked is kept). */
+export const toggleRaayonitCategory = <T extends string>(selected: readonly T[], id: T): T[] => (selected.includes(id) ? selected.filter((c) => c !== id) : [...selected, id])
+/** Whether two picks hold the same categories, in any order. */
+export const sameRaayonitCategories = (a: readonly string[], b: readonly string[]): boolean => a.length === b.length && a.every((c) => b.includes(c))
 export const keepRaayonitFilter = (selected: RaayonitCategoryId | 'all', groups: readonly CategoryGroup<unknown>[]): RaayonitCategoryId | 'all' => (selected === 'all' || groups.some((g) => g.id === selected) ? selected : 'all')
 
 /** A chain whose card has no branch table of its own (a "רשתות" network tile): its note says the branches vary. */

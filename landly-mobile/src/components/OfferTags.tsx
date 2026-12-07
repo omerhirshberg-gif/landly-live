@@ -10,7 +10,7 @@ import { colors } from '../theme'
 // photo, on the card and the offer screen alike (web: components/discover/
 // OfferTags.tsx). A long category gives way to the method. `showCategory` is off
 // in a list already scoped to one category, where every card would repeat it.
-export default function OfferTags({ category, method, modes, bookingChannel, showCategory = true, categoryName }: { /** A Raayonit hotel's booking channel; replaces the method's label. */ bookingChannel?: HotelChannel; /** A Raayonit venue's own category name, exactly as the hub's rows show it; replaces the GoLandly category. */ categoryName?: string; category: string; method: RedemptionMethod; modes?: RedemptionMode[]; showCategory?: boolean }) {
+export default function OfferTags({ category, method, modes, bookingChannel, showCategory = true, showMethod = true, categoryName }: { /** Off on an offer page, whose hero picture carries the method as a corner badge (RedemptionBadge). */ showMethod?: boolean; /** A Raayonit hotel's booking channel; replaces the method's label. */ bookingChannel?: HotelChannel; /** A Raayonit venue's own category name, exactly as the hub's rows show it; replaces the GoLandly category. */ categoryName?: string; category: string; method: RedemptionMethod; modes?: RedemptionMode[]; showCategory?: boolean }) {
   const { t } = useLang()
   const tile = categoryName ? undefined : CATEGORY_TILES.find((c) => c.category === category)
   return (
@@ -21,10 +21,10 @@ export default function OfferTags({ category, method, modes, bookingChannel, sho
             {tile && <CategoryIcon category={tile.category} size={14} color={TEXT} />}
             <AppText style={[styles.text, styles.categoryText]} numberOfLines={1}>{tile ? t(tile.labelKey) : categoryName ?? category}</AppText>
           </View>
-          <AppText style={[styles.text, styles.dot]} accessibilityElementsHidden importantForAccessibility="no">·</AppText>
+          {showMethod && <AppText style={[styles.text, styles.dot]} accessibilityElementsHidden importantForAccessibility="no">·</AppText>}
         </>
       )}
-      <AppText style={styles.text} numberOfLines={1}>{t(redemptionTagKey({ redemptionMethod: method, redemptionModes: modes, bookingChannel }))}</AppText>
+      {showMethod && <AppText style={styles.text} numberOfLines={1}>{t(redemptionTagKey({ redemptionMethod: method, redemptionModes: modes, bookingChannel }))}</AppText>}
     </View>
   )
 }

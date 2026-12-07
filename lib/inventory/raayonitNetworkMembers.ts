@@ -7,6 +7,7 @@
 // Only a network page anchors the rule: two businesses that merely share a stem and a city suffix (אורכידאה אילת, אורכידאה תל אביב) stay apart.
 // Pure (no I/O): the daily sync, the drift check, the stale-change cleanup and the tests share it.
 import { dedupeTerms } from '../offers/dedupeTerms'
+import { withStricterKosher } from '../offers/kosher'
 import { inferMethods, type RaayonitBranch, type RaayonitBrand } from './raayonitCatalog'
 import { brandIdentities } from './raayonitIdentity'
 import { brandOfRow, type ListingRow } from './raayonitListing'
@@ -62,7 +63,7 @@ const placeOf = (b: Pick<RaayonitBranch, 'address' | 'name'>) => addrNorm(b.addr
 
 /**
  * The network brand with its members' rows merged in. The network leads (its name, key, logo, branch order); a member branch at the same address
- * gives it its kosher flag, city, phone, booking channel and description; a member branch the network page does not list is added. Repeated
+ * gives it its kosher flag (the stricter level of the two), city, phone, booking channel and description; a member branch the network page does not list is added. Repeated
  * own-name titles become the venue each branch sits in (raayonitNetworkNames.ts). Idempotent.
  */
 export function mergeNetworkMembers<T extends RaayonitBrand>(network: T, members: readonly RaayonitBrand[]): T {
@@ -74,9 +75,9 @@ export function mergeNetworkMembers<T extends RaayonitBrand>(network: T, members
     if (!own) return b
     used.add(placeOf(b))
     return {
-      ...b,
+      // The stricter kosher level of the two copies ("כשר למהדרין" over "כשר").
+      ...withStricterKosher(b, own),
       phone: b.phone || own.phone,
-      ...(b.kosher === true || own.kosher === true ? { kosher: true } : {}),
       ...(b.city || own.city ? { city: b.city || own.city } : {}),
       ...(b.bookingChannel || own.bookingChannel ? { bookingChannel: b.bookingChannel ?? own.bookingChannel } : {}),
       ...(b.note !== undefined || own.note !== undefined ? { note: b.note || own.note || '' } : {}),

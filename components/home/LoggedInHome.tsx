@@ -7,8 +7,6 @@ import Avatar from '@/components/ui/Avatar'
 import AvatarLightbox from '@/components/ui/AvatarLightbox'
 import ActivePassCard from './ActivePassCard'
 import HomeCategoryRails from './HomeCategoryRails'
-import HomeSearchResults from './HomeSearchResults'
-import { useHomeQuery } from '@/lib/perks/homeQueryStore'
 import RaayonitPromoStrip from '@/components/raayonit/RaayonitPromoStrip'
 import SectionBoundary from '@/components/errors/SectionBoundary'
 import { useRaayonitDisplay } from '@/lib/flags/raayonitDisplayStore'
@@ -28,7 +26,7 @@ import { useLang } from '@/lib/i18n/useLang'
 // The signed-in home: the member's greeting, the blue member-pass card with
 // their live active-pass count, then a row for every GoLandly category with ten
 // slots (HomeCategoryRails; lib/home/categoryRails.ts buildHomeCategorySlots):
-// real perks first, "Coming soon" placeholders after. No Raayonit here. The greeting, card and rails
+// real perks first, "Coming soon" placeholders after. No Raayonit here and no search bar (as in the app). The greeting, card and rails
 // share one fluid column up to 2200px (below 1024px the greeting and a card up to
 // 680px wide form one centred hero; from there a text-only welcome on the start
 // edge replaces both, since the navbar has My Pass and the avatar); the rails reach the screen's edges below 1024px and fill the column from
@@ -70,9 +68,6 @@ export default function LoggedInHome({ user }: { user: User }) {
   // While GoLandly has no direct perk the live Raayonit section (HomeCategoryRails) replaces this strip: it would repeat the same count. The strip returns with the first perk.
   const homeEmpty = useMemo(() => (located ? homeIsEmpty(buildHomeCategorySlots(located)) : false), [located])
   const liveShown = homeEmpty && showBanner && chainCount > 0
-  // A search typed in the bar answers here, in place of the rails.
-  const homeQuery = useHomeQuery()
-  const searching = homeQuery.trim().length > 0
   const locEmpty = !!filter && !!located && !located.some((o) => o.perkScope !== 'multi_chain')
 
   return (
@@ -81,7 +76,6 @@ export default function LoggedInHome({ user }: { user: User }) {
       <MemberPageShell
         fluid
         contained
-        globalSearch
         footer={
           <p className="text-center text-sm text-body">
             {t('home_faq_prompt_pre')}{' '}
@@ -93,7 +87,7 @@ export default function LoggedInHome({ user }: { user: User }) {
       >
         <div className="mx-auto mb-4 w-full max-w-[760px] px-4 sm:px-0 lg:max-w-[1200px]">
           <LocationFilterBar filter={filter} onRadius={setRadiusKm} onClear={() => { setOrigin(null); setAreaPick(null) }} />
-          {locEmpty && !searching && (
+          {locEmpty && (
             <div className="mt-4 rounded-2xl border border-slate-100 bg-white px-5 py-6 text-center" aria-live="polite">
               <p className="text-base font-bold text-ink">{t('loc_empty_title').replace('{km}', String(filter?.kind === 'gps' ? filter.radiusKm : ''))}</p>
               <p className="mx-auto mt-1 max-w-xs text-sm text-body">{t('loc_empty_sub')}</p>
@@ -104,11 +98,8 @@ export default function LoggedInHome({ user }: { user: User }) {
           )}
         </div>
 
-        {searching && offers ? (
-          <div className="mb-8 mt-2"><HomeSearchResults offers={offers} query={homeQuery} filter={filter} /></div>
-        ) : (<>
         <MemberColumn wide className="lg:hidden">
-          {/* Phones and tablets (under 1024px): one centred hero, 16px (24px from 640px) under the search bar: the greeting row on the start edge, then the pass card (both up to 680px, so their start edges line up). From 1024px both go: My Pass is in the navbar, and a text-only welcome opens the category section below. */}
+          {/* Phones and tablets (under 1024px): one centred hero at the top of the column (no search bar: searching lives on /categories, as in the app's Perks tab): the greeting row on the start edge, then the pass card (both up to 680px, so their start edges line up). From 1024px both go: My Pass is in the navbar, and a text-only welcome opens the category section below. */}
           <div className="mx-auto -mt-2 flex w-full max-w-[760px] flex-col items-center gap-5 sm:gap-6">
           <header className={`mx-auto flex w-full max-w-[680px] flex-row items-center justify-start gap-3 sm:gap-3.5 min-w-0 min-h-14 text-start ${loaded && period ? 'greet-in' : 'invisible'}`}>
             {/* With a photo, the avatar opens it full size; a monogram has nothing to zoom, so it opens /profile. */}
@@ -150,7 +141,6 @@ export default function LoggedInHome({ user }: { user: User }) {
         <div className="mb-8 mt-6 sm:mt-8 lg:mt-6">
           <HomeCategoryRails offers={located} chains={raayonitOffers} showChains={showBanner} />
         </div>
-        </>)}
       </MemberPageShell>
     </main>
   )

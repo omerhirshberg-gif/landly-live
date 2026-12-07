@@ -1,7 +1,7 @@
 'use client'
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
-import { usePathname } from 'next/navigation'
+import { usePathname } from '@/lib/admin/adminNavigation'
 import { adminParent, adminTrail, type Crumb, type CrumbContext } from '@/lib/admin/routes'
 
 // What the route tree (lib/admin/routes.ts) can't know from the path alone:

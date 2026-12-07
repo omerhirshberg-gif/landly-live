@@ -51,7 +51,8 @@ describe('the shell places it', () => {
   })
 
   it.each([
-    ['components/home/LoggedInHome.tsx', true],
+    // Home has no search bar, as in the app's Home tab (searching lives on /categories).
+    ['components/home/LoggedInHome.tsx', false],
     ['app/categories/page.tsx', true],
     ['app/wishlist/page.tsx', false],
     ['app/member/page.tsx', false],
@@ -99,7 +100,9 @@ describe('native tab bar', () => {
     const native = read('landly-mobile/src/app/(tabs)/_layout.tsx')
     expect(order(native, /<NativeTabs\.Trigger name="(\w+)"/g)).toEqual(['index', 'perks', 'raayonit', 'wallet', 'profile'])
     expect(native).toContain('{raayonit && (')
-    const web = read('landly-mobile/src/app/(tabs)/_layout.web.tsx')
+    // Web and Android share the JS tab bar.
+    for (const layout of ['_layout.web.tsx', '_layout.android.tsx']) expect(read(`landly-mobile/src/app/(tabs)/${layout}`)).toContain('<JsTabsLayout')
+    const web = read('landly-mobile/src/components/tabs/JsTabsLayout.tsx')
     expect(order(web, /<Tabs\.Screen\s+name="(\w+)"/g)).toEqual(['index', 'perks', 'raayonit', 'wallet', 'profile'])
     expect(web).toContain('href: raayonit ? undefined : null')
   })

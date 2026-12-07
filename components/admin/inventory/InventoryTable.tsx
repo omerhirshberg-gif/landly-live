@@ -6,7 +6,7 @@ import BidiText from '@/components/admin/BidiText'
 import DataTable from '@/components/admin/DataTable'
 import StatusBadge from '@/components/admin/StatusBadge'
 import { SECONDARY_BUTTON } from '@/components/admin/formStyles'
-import Link from 'next/link'
+import Link from '@/components/admin/AdminLink'
 
 /** A perk's stock: the number over a bar. Amber once low, red at zero; a local perk with no limit has none. */
 function StockBar({ row }: { row: InventoryRow }) {

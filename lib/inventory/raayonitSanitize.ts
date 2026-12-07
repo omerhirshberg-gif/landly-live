@@ -2,6 +2,7 @@
 // pages and the full listing overlap), and an explicit category for each brand. Pure and idempotent, so the sync, the dev
 // cleanup and the tests share it.
 import { dedupeTerms } from '../offers/dedupeTerms'
+import { withStricterKosher } from '../offers/kosher'
 import { cleanBrandTerms } from './raayonitTermsCleanup'
 import type { RaayonitBranch, RaayonitBrand } from './raayonitCatalog'
 import { inferMethods, knownCategory } from './raayonitCatalog'
@@ -31,7 +32,7 @@ export function branchNotice(name: string): string {
 /**
  * Drops junk and suspended rows, strips noisy tails, removes duplicates (same name and address). The first copy of a duplicate is kept, but
  * it takes `kosher: true` from any later copy: a branch on a network page (no kosher flag) and in the listing (flagged) is one kosher branch.
- * A flag that is only ever false or absent stays as it is.
+ * The stricter level wins in either order ("כשר למהדרין" over "כשר"). A flag that is only ever false or absent stays as it is.
  */
 export function sanitizeBranches(branches: readonly RaayonitBranch[]): RaayonitBranch[] {
   const seen = new Map<string, number>()
@@ -43,7 +44,7 @@ export function sanitizeBranches(branches: readonly RaayonitBranch[]): RaayonitB
     const key = `${name}|${b.address.replace(/\s+/g, ' ').trim()}`.toLowerCase()
     const at = seen.get(key)
     if (at !== undefined) {
-      if (b.kosher === true && out[at]!.kosher !== true) out[at] = { ...out[at]!, kosher: true }
+      out[at] = withStricterKosher(out[at]!, b)
       continue
     }
     seen.set(key, out.length)

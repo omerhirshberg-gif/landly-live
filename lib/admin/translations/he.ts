@@ -1352,7 +1352,7 @@ export const he: Record<AdminKey, string> = {
   'rc.tbl.approved': 'אושר ועודכן בקטלוג: {name}',
   'rc.tbl.ignored': 'הוסתר: {name}. יופיע שוב רק אם רעיונית תשנה את פרטי העסק.',
   'rc.tbl.auto': 'עודכן אוטומטית',
-  'rc.tbl.autoHint': 'טלפונים, כשרות, סניפים חדשים ואופן מימוש שהסנכרון עדכן בעצמו. אין צורך באישור.',
+  'rc.tbl.autoHint': 'טלפונים, רמת כשרות, סניפים חדשים ואופן מימוש שהסנכרון עדכן בעצמו. אין צורך באישור.',
   'rc.tbl.kind.added': 'עסק חדש',
   'rc.tbl.kind.returning': 'חזר לרעיונית',
   'rc.tbl.kind.removed': 'ירד מרעיונית',

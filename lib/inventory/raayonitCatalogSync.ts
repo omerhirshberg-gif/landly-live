@@ -1,5 +1,6 @@
 import 'server-only'
 import { dedupeTerms } from '../offers/dedupeTerms'
+import { kosherCounts, kosherFields, kosherLevelOf, kosherSuffix } from '../offers/kosher'
 import { cleanBrandTerms } from './raayonitTermsCleanup'
 import { FieldValue, Timestamp, type Firestore } from 'firebase-admin/firestore'
 import { DEFAULT_REDEMPTION_METHOD } from '@/lib/offers/redemption'
@@ -11,13 +12,13 @@ import venueGeo from './raayonitVenueGeo.json'
 import { DEFAULT_VOUCHER_VALIDITY_DAYS } from '@/lib/payments/voucherTerms'
 import { offerPlaceFields } from '@/lib/geo'
 import { resolveBranchPlace } from '@/lib/branchPlace'
-import { buildOfferTranslations } from '@/lib/translate/offerTranslations'
+import { buildOfferTranslations, hashSource } from '@/lib/translate/offerTranslations'
 import { businessTranslationsForSave } from '@/lib/translate/translateBusinessOnSave'
 import { offerTextSource, translationsForSave } from '@/lib/translate/translateOfferOnSave'
 import { activeTranslator } from '@/lib/translate/cloudTranslate'
 import { NAME_GLOSSARY_VERSION, protectedTranslator } from '@/lib/translate/protectNames'
 import { settleDescriptions, type NoteTranslations } from './raayonitDescription'
-import { newReport, reusableTranslations, translateNotes } from './raayonitDescriptionTranslate'
+import { hebrewOnlyDescriptionLangs, newReport, reusableTranslations, reviewedDescriptionOverrides, translateNotes } from './raayonitDescriptionTranslate'
 import { parseOfferTranslations } from '@/lib/offers/offerText'
 import { RAAYONIT_LOGO_PATH } from '@/lib/payments/issuer'
 import { raayonitCategoryOf } from '@/lib/offers/raayonitCategories'
@@ -25,13 +26,15 @@ import categoryByKey from '@/lib/offers/raayonitCategoryByKey.json'
 import { createSharedPool } from './poolAdmin'
 import { translationCacheFromOffers } from './raayonitPromote'
 import { finalizeCatalog } from './raayonitSanitize'
+import { HOTEL_CATEGORY, withHotelChannel, withoutSectionBlurb } from './raayonitHotelChannel'
+import { brandOfRow, groupListing, isSuspended, type ListingRow, type ListingSection, type SupplierInfo } from './raayonitListing'
 import { POOL_COLLECTION } from './types'
 import { firstPhone, normalizeWebsiteUrl } from '@/lib/offers/contact'
 import { MAX_OFFER_BRANCHES } from '@/lib/offers/branches'
 import { brandSourceKey, planRaayonitMigration } from './raayonitMigration'
 import type { OfferVariant } from '@/lib/offers/variants'
 import {
-  branchLabel, indexUrl, logoFileName, networkUrl, showNetworksUrl, parseNetworkIndex, parseNetworkPage, type RaayonitBrand,
+  branchLabel, indexUrl, logoFileName, networkUrl, showNetworksUrl, parseNetworkIndex, parseNetworkPage, type RaayonitBranch, type RaayonitBrand,
 } from './raayonitCatalog'
 import snapshot from './raayonitCatalog.snapshot.json'
 import { applyCanonical, NO_IMAGE_BRAND_KEYS } from './raayonitCanonicalCatalog'
@@ -71,6 +74,11 @@ function withText(base: Overrides, plan: ReturnType<typeof inferRedemption> | nu
     out[lang] = { ...(base[lang] ?? {}), ...(plan ? { redemptionInstructions: plan.instructions[lang] } : {}), ...terms }
   }
   return out
+}
+/** The text a card is translated from: its new description, or, when this write does not set one, the description the card already holds. */
+export function keptDescriptionSource<T extends { description: string }>(text: T, data: Record<string, unknown>, held: Record<string, unknown> | undefined): T {
+  if ('description' in data || !held || typeof held.description !== 'string' || !held.description.trim()) return text
+  return { ...text, description: held.description }
 }
 const mergeOverrides = (a: unknown, b: unknown): Overrides => Object.fromEntries(OTHER_LANGS.map((l) => [l, { ...((a as Overrides)?.[l] ?? {}), ...((b as Overrides)?.[l] ?? {}) }]))
 /** The title in a non-Hebrew language: "FOX — Super Tav", or the multi-chain card's name. The value lives in the variant, not the title. */
@@ -278,8 +286,9 @@ export async function syncRaayonitCatalog(db: Firestore, input: { brands: Snapsh
       const instructions = plan ? plan.instructions.he : ''
       const modes = brand && plan ? inferRedemptionModes(brand, plan) : (['online', 'in_store'] as const)
       const onlineOnly = modes.length === 1 && modes[0] === 'online'
-      const chains = general ? brands.map((b) => b.nameHe) : brand.branches.map((b) => (b.kosher ? `${branchLabel(b)} · כשר` : branchLabel(b)))
-      const kosherBranchCount = general ? 0 : brand.branches.filter((b) => b.kosher).length
+      // A kosher branch's entry names its level (" · כשר" or " · כשר למהדרין"); the counts are both levels, and the mehadrin ones among them.
+      const chains = general ? brands.map((b) => b.nameHe) : brand.branches.map((b) => `${branchLabel(b)}${kosherSuffix(kosherLevelOf(b))}`)
+      const { kosherBranchCount, mehadrinBranchCount } = general ? { kosherBranchCount: 0, mehadrinBranchCount: 0 } : kosherCounts(brand.branches)
       const scopeFields = general
         ? { perkScope: 'multi_chain', universalRedemptionGuide: {
             he: 'מגיעים לאחת הרשתות או העסקים המשתתפים ומציגים או מקריאים את קוד התו בקופה. ההגבלות של כל עסק מופיעות בעמוד ההטבה שלו.',
@@ -301,8 +310,9 @@ export async function syncRaayonitCatalog(db: Firestore, input: { brands: Snapsh
         participatingChains: [...new Set(chains)],
         chainsCount: new Set(chains).size,
         kosherBranchCount,
+        mehadrinBranchCount,
         // The clean branch list (city and street for each), for the branch strip and the location filter.
-        branches: general ? [] : brand.branches.slice(0, MAX_OFFER_BRANCHES).map((b, bi) => ({ name: b.name, city: b.city ?? '', address: b.address, ...branchCoords(b), phone: b.phone, kosher: b.kosher === true, ...(b.bookingChannel ? { bookingChannel: b.bookingChannel } : {}), ...(desc?.notes[bi] ? { note: desc.notes[bi] } : b.note && !desc?.checked ? { note: b.note } : {}), i18n: branchI18n({ name: b.name, city: b.city ?? '', address: b.address }, brand.nameHe) })),
+        branches: general ? [] : brand.branches.slice(0, MAX_OFFER_BRANCHES).map((b, bi) => ({ name: b.name, city: b.city ?? '', address: b.address, ...branchCoords(b), phone: b.phone, ...kosherFields(kosherLevelOf(b)), ...(b.bookingChannel ? { bookingChannel: b.bookingChannel } : {}), ...(desc?.notes[bi] ? { note: desc.notes[bi] } : b.note && !desc?.checked ? { note: b.note } : {}), i18n: branchI18n({ name: b.name, city: b.city ?? '', address: b.address }, brand.nameHe) })),
         isNationwide: true,
         fulfillmentType: 'raayonit_pool',
         businessName: brandName,
@@ -362,7 +372,11 @@ export async function syncRaayonitCatalog(db: Firestore, input: { brands: Snapsh
     const batch = db.batch()
     for (const w of writes.slice(start, start + CHUNK)) {
       const now = current.get(w.ref.id)
-      const built = await buildOfferTranslations(w.text, reusableTranslations(parseOfferTranslations(now?.translations), now?.descriptionGlossaryV, now?.descriptionReviewed), w.overrides as never, null)
+      // A write that leaves the description as it is (a catalogue built without the detail panes) translates against the description the card holds,
+      // so its translations are kept rather than dropped (a Hebrew text with no translation shows Hebrew in every language).
+      w.text = keptDescriptionSource(w.text, w.data, now)
+      // A reviewed description (written by a person for this same Hebrew) is passed on as an override, so the save keeps it.
+      const built = await buildOfferTranslations(w.text, reusableTranslations(parseOfferTranslations(now?.translations), now?.descriptionGlossaryV, now?.descriptionReviewed), mergeOverrides(w.overrides, reviewedDescriptionOverrides(now?.translations, hashSource(w.text.description))) as never, null)
       if (now && w.desc && !w.desc.checked && Array.isArray(w.data.branches)) {
         const held = new Map((Array.isArray(now.branches) ? (now.branches as { name?: string; address?: string; note?: string }[]) : []).map((b) => [`${b.name}|${b.address}`, b.note]))
         w.data.branches = (w.data.branches as { name: string; address: string }[]).map((b) => (held.get(`${b.name}|${b.address}`) ? { ...b, note: held.get(`${b.name}|${b.address}`) } : b))
@@ -399,9 +413,12 @@ export async function syncRaayonitCatalog(db: Firestore, input: { brands: Snapsh
         // The venue's paragraphs are the only free text the sync translates: names in them are protected, and a text whose Hebrew did not change is never sent again.
         const held = (await w.ref.get()).data() as Record<string, unknown> | undefined
         const report = newReport()
-        const translated = await translationsForSave(w.text, reusableTranslations(parseOfferTranslations(held?.translations), held?.descriptionGlossaryV, held?.descriptionReviewed), mergeOverrides(w.overrides, titleOverrides({ general: w.meta.general, names: Object.fromEntries(OTHER_LANGS.map((l) => [l, nameIn(l, w.meta.nameHe)])), fallback: w.meta.nameHe })), (t) => protectedTranslator(t, report))
+        const translated = await translationsForSave(w.text, reusableTranslations(parseOfferTranslations(held?.translations), held?.descriptionGlossaryV, held?.descriptionReviewed), mergeOverrides(mergeOverrides(w.overrides, reviewedDescriptionOverrides(held?.translations, hashSource(w.text.description))), titleOverrides({ general: w.meta.general, names: Object.fromEntries(OTHER_LANGS.map((l) => [l, nameIn(l, w.meta.nameHe)])), fallback: w.meta.nameHe })), (t) => protectedTranslator(t, report))
         const notes = w.desc?.checked ? await translateNotes(w.desc.notes, held?.noteTranslations as NoteTranslations | undefined, activeTranslator(), report) : null
         if (report.unmapped.size > 0) console.warn('Raayonit description names not in the glossary (left in Hebrew):', [...report.unmapped].join(', '))
+        // A description no language could be given (translation switched off, a name lost, an API error) is reported, never left silently in Hebrew.
+        const hebrewOnly = hebrewOnlyDescriptionLangs(w.text.description, translated.ok ? translated.translations : held?.translations, hashSource(w.text.description))
+        if (hebrewOnly.length > 0) console.warn(`Raayonit card ${w.ref.id} (${w.brandName}): "About the business" is still Hebrew-only in ${hebrewOnly.join(', ')}${activeTranslator() ? '' : ' (automatic translation is switched off: LANDLY_TRANSLATION_ENABLED)'}`)
         if (translated.ok) await w.ref.update({
           translations: translated.translations,
           ...(w.desc?.checked ? { descriptionGlossaryV: NAME_GLOSSARY_VERSION, noteTranslations: notes && Object.keys(notes).length > 0 ? notes : FieldValue.delete() } : {}),
@@ -417,3 +434,121 @@ export async function syncRaayonitCatalog(db: Firestore, input: { brands: Snapsh
 }
 
 export { logoFileName }
+
+// ── Hotel booking channel ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+// A hotel card says how it is booked (`bookingChannel`: through Raayonit, directly with the venue, or per branch), and its steps and fine print
+// follow. Cards written before the channel existed have none, and the daily sync only writes changes, so it never filled them: the card then
+// said "By phone" while its page said "via Raayonit". `backfillHotelChannels` fills the channel in from each hotel's live "הערות" box, for
+// the daily sync (every card missing one) and the one-off backfill script. Nothing else on the card is touched.
+
+export interface HotelCard { id: string; data: Record<string, any> }
+export interface HotelChannelRow { id: string; key: string; nameHe: string; channel: string; method: string; termsChanged: boolean }
+export interface HotelChannelReport { hotels: number; missing: number; written: number; rows: HotelChannelRow[]; skipped: { id: string; nameHe: string; reason: string }[] }
+
+const isBrandCard = (sourceKey: unknown): sourceKey is string => typeof sourceKey === 'string' && /^raayonit:[^:]+$/.test(sourceKey) && sourceKey !== brandSourceKey('general')
+
+/** Every Raayonit card in our Hotels category (also one Raayonit files elsewhere, such as Leonardo), retired cards left out. */
+export async function readHotelCards(db: Firestore): Promise<HotelCard[]> {
+  const [byList, byOne] = await Promise.all([
+    db.collection('offers').where('raayonitCategories', 'array-contains', 'hotels').get(),
+    db.collection('offers').where('raayonitCategory', '==', 'hotels').get(),
+  ])
+  const out = new Map<string, HotelCard>()
+  for (const d of [...byList.docs, ...byOne.docs]) if (isBrandCard(d.data().sourceKey)) out.set(d.id, { id: d.id, data: d.data() })
+  return [...out.values()]
+}
+
+type LiveHotel = ReturnType<typeof withHotelChannel<{ restrictions: string[]; branches: RaayonitBranch[] }>>
+
+/**
+ * Each hotel card's live brand: its own listing rows (a network card, BROWN, takes its members' rows, `members`: listing key -> network key),
+ * every row's detail pane read through `readPane`. A card with no live row, or with a pane that could not be read, is skipped: a missing
+ * notes box would otherwise read as "book directly".
+ */
+export async function liveHotelBrands(
+  cards: readonly HotelCard[],
+  live: { rows: readonly ListingRow[]; sections: ListingSection[] },
+  members: ReadonlyMap<string, string>,
+  readPane: (row: ListingRow) => Promise<SupplierInfo | null>,
+): Promise<Map<string, LiveHotel | { skip: string }>> {
+  const out = new Map<string, LiveHotel | { skip: string }>()
+  for (const card of cards) {
+    const key = String(card.data.sourceKey).replace(/^raayonit:/, '')
+    const keys = new Set([key, ...[...members].filter(([, net]) => net === key).map(([k]) => k)])
+    let rows = live.rows.filter((r) => !isSuspended(r.title) && keys.has(brandOfRow(r).key))
+    // A network card known by its number (BROWN, 227) whose hotels Raayonit lists under another name ("בראון" / "Brown Hotels"): its rows are
+    // the listing brand whose English name starts with the card's own name, or whose Hebrew name is the card's.
+    if (rows.length === 0 && /^\d+$/.test(key)) {
+      const own = String(card.data.brandName ?? card.data.businessName ?? '').trim().toLowerCase()
+      rows = own ? live.rows.filter((r) => { const b = brandOfRow(r); return !isSuspended(r.title) && (b.nameHe.trim().toLowerCase() === own || b.nameEn.trim().toLowerCase().split(/\s+/)[0] === own) }) : []
+    }
+    if (rows.length === 0) { out.set(card.id, { skip: 'not on the live listing' }); continue }
+    const infos = new Map<string, SupplierInfo>()
+    for (const row of rows) { const info = await readPane(row); if (info) infos.set(row.sid, info) }
+    if (infos.size < rows.length) { out.set(card.id, { skip: `${rows.length - infos.size} of ${rows.length} detail panes could not be read` }); continue }
+    const brands = groupListing([...rows], live.sections, infos).brands
+    out.set(card.id, withHotelChannel({ restrictions: dedupeTerms(brands.flatMap((b) => b.restrictions)), branches: brands.flatMap((b) => b.branches) }))
+  }
+  return out
+}
+
+const placeOfBranch = (b: { address?: string; name?: string }) => (b.address || b.name || '').normalize('NFC').toLowerCase().replace(/[.‎‏'"׳״,]/g, '').replace(/[\s\-–]+/g, ' ').trim()
+const OTHER_TRANSLATION_LANGS = ['en', 'ru', 'fr', 'es'] as const
+
+/**
+ * The update that gives a hotel card its channel: `bookingChannel`, each stored branch's own (matched to a live row by address, else the brand's),
+ * the method and the steps for that channel in every language, and the fine print without the section's page-wide blurb. Field paths for
+ * `update()`; a null value deletes the field. Pure.
+ */
+export function hotelChannelPatch(card: HotelCard, brand: LiveHotel): Record<string, unknown> {
+  const d = card.data
+  const plan = inferRedemption({ nameHe: String(d.brandName ?? d.businessName ?? ''), nameEn: '', category: HOTEL_CATEGORY, restrictions: brand.restrictions, methods: [], branches: brand.branches, bookingChannel: brand.bookingChannel })
+  const liveBy = new Map(brand.branches.map((b) => [placeOfBranch(b), b.bookingChannel ?? brand.own]))
+  const branches = Array.isArray(d.branches) ? (d.branches as Record<string, unknown>[]).map((b) => ({ ...b, bookingChannel: liveBy.get(placeOfBranch(b as { address?: string; name?: string })) ?? brand.own })) : d.branches
+  const steps = plan.instructions.he
+  const patch: Record<string, unknown> = { bookingChannel: brand.bookingChannel, ...(branches ? { branches } : {}), redemptionMethod: plan.method, redemptionInstructions: steps }
+  for (const lang of OTHER_TRANSLATION_LANGS) patch[`translations.fields.${lang}.redemptionInstructions`] = { text: plan.instructions[lang], sourceHash: hashSource(steps), machine: false }
+  const fields = (d.translations?.fields ?? {}) as Record<string, { redemptionTerms?: { text?: string; machine?: boolean } }>
+  const terms = withoutSectionBlurb(String(d.redemptionTerms ?? ''), Object.fromEntries(OTHER_TRANSLATION_LANGS.map((l) => [l, fields[l]?.redemptionTerms?.text])))
+  if (terms) {
+    patch.redemptionTerms = terms.he
+    for (const lang of OTHER_TRANSLATION_LANGS) {
+      if (!fields[lang]?.redemptionTerms) continue
+      const text = terms.translated[lang]
+      patch[`translations.fields.${lang}.redemptionTerms`] = text ? { text, sourceHash: hashSource(terms.he), machine: fields[lang]!.redemptionTerms!.machine !== false } : null
+    }
+  }
+  return patch
+}
+
+/**
+ * Fills in the booking channel of the hotel cards that have none (`all`: every hotel card, to refresh them), from Raayonit's live listing.
+ * `dry` reads and reports only. A card that cannot be read live is reported and left as it is.
+ */
+export async function backfillHotelChannels(
+  db: Firestore,
+  input: { live: { rows: readonly ListingRow[]; sections: ListingSection[] }; members: ReadonlyMap<string, string>; readPane: (row: ListingRow) => Promise<SupplierInfo | null>; dry?: boolean; all?: boolean; cards?: readonly HotelCard[] },
+): Promise<HotelChannelReport> {
+  const hotels = input.cards ?? (await readHotelCards(db))
+  const todo = input.all ? hotels : hotels.filter((c) => !c.data.bookingChannel)
+  const report: HotelChannelReport = { hotels: hotels.length, missing: hotels.filter((c) => !c.data.bookingChannel).length, written: 0, rows: [], skipped: [] }
+  if (todo.length === 0) return report
+  const brands = await liveHotelBrands(todo, input.live, input.members, input.readPane)
+  const writes: { ref: FirebaseFirestore.DocumentReference; patch: Record<string, unknown> }[] = []
+  for (const card of todo) {
+    const nameHe = String(card.data.brandName ?? card.data.businessName ?? '')
+    const brand = brands.get(card.id)
+    if (!brand || 'skip' in brand) { report.skipped.push({ id: card.id, nameHe, reason: brand ? brand.skip : 'not read' }); continue }
+    const patch = hotelChannelPatch(card, brand)
+    report.rows.push({ id: card.id, key: String(card.data.sourceKey), nameHe, channel: String(patch.bookingChannel), method: String(patch.redemptionMethod), termsChanged: 'redemptionTerms' in patch })
+    writes.push({ ref: db.collection('offers').doc(card.id), patch: Object.fromEntries(Object.entries(patch).map(([k, v]) => [k, v === null ? FieldValue.delete() : v])) })
+  }
+  if (input.dry) return report
+  for (let i = 0; i < writes.length; i += 300) {
+    const batch = db.batch()
+    for (const w of writes.slice(i, i + 300)) batch.update(w.ref, { ...w.patch, hotelChannelSetAt: Timestamp.now() })
+    await batch.commit()
+    report.written += writes.slice(i, i + 300).length
+  }
+  return report
+}

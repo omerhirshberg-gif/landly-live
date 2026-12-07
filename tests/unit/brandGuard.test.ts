@@ -6,7 +6,8 @@ import { existsSync, readFileSync } from 'node:fs'
 // the lower-case `landly` (Firebase projects, bundle ids, storage keys, the
 // `landly-mobile/` folder, `landly://`), so this guard looks only for the old
 // capitalised brand and for the Hebrew transliteration.
-const OLD_BRAND = /(?<!Go)Landly|לנדלי/
+// A `Landly` glued to another letter (`setLandly`, `chainsInLandlyCategory`, `LandlyAppSigning`) is a code identifier, not copy.
+const OLD_BRAND = /(?<![A-Za-z])Landly(?![A-Za-z])|לנדלי/
 
 // Files and lines allowed to keep the old spelling.
 const SKIP_FILES = new Set([

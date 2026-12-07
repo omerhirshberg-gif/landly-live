@@ -1,6 +1,6 @@
 'use client'
 
-import Link from 'next/link'
+import Link from '@/components/admin/AdminLink'
 import { useAdminT } from '@/lib/admin/translations'
 
 // The admin's one back control: a 44px chevron-and-label button, as a link

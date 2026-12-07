@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import Link from 'next/link'
+import Link from '@/components/admin/AdminLink'
 import { formatIsraeliDate } from '@/lib/admin/formatDate'
 import Card from './Card'
 import BidiText from './BidiText'

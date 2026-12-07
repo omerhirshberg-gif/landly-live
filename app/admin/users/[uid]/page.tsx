@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import { useParams, useRouter } from 'next/navigation'
+import { useParams, useRouter } from '@/lib/admin/adminNavigation'
 import { adminFetch } from '@/lib/admin/adminSession'
 import { formatIsraeliDate, formatIsraeliDateTime } from '@/lib/admin/formatDate'
 import type { KycTier, UserStatus } from '@/lib/admin/userStatus'

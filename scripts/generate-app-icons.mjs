@@ -15,7 +15,7 @@
 // centre line x = SIZE / 2. The Star of David's apex and the bottom of the
 // arrow tail + arch (the two feet) are both centred on that axis, so the
 // symmetric star-and-arch body reads dead-centre and the arrow sweeps out to
-// the right, as in the original Landly icon.
+// the right, as in the original GoLandly icon.
 // iOS: the glyph's box fills ICON_FILL of the canvas width, on an opaque
 // background (iOS rejects transparency), vertically centred; the arrow tip
 // keeps CORNER_CLEARANCE inside the home screen's rounded-square mask.
