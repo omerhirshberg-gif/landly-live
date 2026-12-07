@@ -1,5 +1,6 @@
 import 'server-only'
 import { SUPPORT_EMAIL } from '@/lib/config'
+import { adminPublicPath } from '@/lib/admin/adminRoute.server'
 import { sendToTeamInbox } from '@/lib/email/teamInboxEmail'
 import type { Lang } from '@/lib/i18n/translations'
 import { INQUIRY_CATEGORY_LABELS, isolateName, type InquiryCategory } from './supportBot'
@@ -33,7 +34,7 @@ export function escalationEmail({ waId, lang, origin, name, uid, email, inquiry,
     rows: [
       { label: 'Topic', value: INQUIRY_CATEGORY_LABELS[category] },
       { label: 'Name', value: name || '(not shared)' },
-      { label: 'Support inbox', value: 'Open the chat in GoLandly Admin', href: `${origin}/admin/support?c=${waId}` },
+      { label: 'Support inbox', value: 'Open the chat in GoLandly Admin', href: `${origin}${adminPublicPath('/admin/support')}?c=${waId}` }, // the portal's secret prefix (lib/admin/adminPaths.ts)
       { label: 'WhatsApp', value: `+${waId}`, href: `https://wa.me/${waId}` },
       { label: 'Member UID', value: uid ?? 'No GoLandly account matches this number' },
       ...(email ? [{ label: 'Email', value: email, href: `mailto:${email}` }] : []),

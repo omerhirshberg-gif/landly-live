@@ -2,6 +2,7 @@
 // Pure (no I/O, no Firebase), so the daily sync, the CLI and the tests share it. The listing page alone names every brand
 // that is a single business or a chain section; the 74 "רשתות" network pages are known by their NetworkNum only, and their
 // names are fetched by the caller for the few that match no card.
+import type { KosherLevel } from '../offers/kosher'
 import { isSuspended, brandOfRow, parseListingRows, parseListingSections, type ListingRow, type ListingSection } from './raayonitListing'
 import { knownCategory, parseNetworkIndex } from './raayonitCatalog'
 import { brandIdentities } from './raayonitIdentity'
@@ -54,7 +55,7 @@ export interface ExistingCard {
   /** The `raayonit:…` key an archived card had before it became `retired:{id}`. */
   archivedSourceKey?: string
   /** The card's branch list as stored (address, phone and kosher flag are what the drift check compares). */
-  branches?: { name?: string; address?: string; phone?: string; kosher?: boolean }[]
+  branches?: { name?: string; address?: string; phone?: string; kosher?: boolean; kosherLevel?: KosherLevel }[]
   /** An admin restored this card by hand: the nightly sync must not archive it again until Raayonit lists it and later drops it. */
   restored?: boolean
   /** Branches an admin settled by hand (lib/inventory/raayonitChangeHash.ts, branchLockId): 'removed' is never added back, 'keep' is never reported missing. */

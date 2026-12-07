@@ -4,6 +4,7 @@ import ArrowLeft from 'lucide-react-native/icons/arrow-left'
 import ArrowRight from 'lucide-react-native/icons/arrow-right'
 import ArrowUpRight from 'lucide-react-native/icons/arrow-up-right'
 import Award from 'lucide-react-native/icons/award'
+import BadgeCheck from 'lucide-react-native/icons/badge-check'
 import Banknote from 'lucide-react-native/icons/banknote'
 import Building2 from 'lucide-react-native/icons/building'
 import Calendar from 'lucide-react-native/icons/calendar'
@@ -114,6 +115,8 @@ const ICONS = {
   layers: Layers,
   piggyBank: PiggyBank,
   circleCheck: CircleCheck,
+  // Kashrut: the offer header's status line and each business card's kashrut line.
+  badgeCheck: BadgeCheck,
   store: Store,
   arrowUpEnd: ArrowUpRight,
   arrowEnd: ArrowRight,

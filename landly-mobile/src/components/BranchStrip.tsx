@@ -11,7 +11,7 @@ import useRailStart from '../lib/useRailStart'
 import { webOnly } from '../lib/webStyles'
 import { colors } from '../theme'
 
-// A single brand's branches as a row of cards: the branch's name, its city and street, a kosher tag when it is, its phone with a Call action, and a Directions
+// A single brand's branches as a row of cards: the branch's name, its city and street, a kosher tag when it is ("כשר" or "כשר למהדרין"), its phone with a Call action, and a Directions
 // action that opens the Waze / Google Maps chooser. Past 8 branches a city filter narrows the row. Web: components/offers/BranchStrip.tsx.
 // A branch's own description, as Raayonit wrote it for that branch (shown only when the business's branches differ; one shared text lives in "About the business").
 // The whole text is in the card; a long one starts at four lines and opens with Read more.
@@ -78,7 +78,7 @@ export default function BranchStrip({ branches, brand, showChannel = false }: { 
                     <AppText style={styles.channelText}>{t(b.bookingChannel === 'direct' ? 'branch_book_direct' : 'branch_book_raayonit')}</AppText>
                   </View>
                 )}
-                {b.kosher && <AppText style={styles.kosher}>{t('branch_kosher')}</AppText>}
+                {b.kosher && <AppText style={styles.kosher}>{t(b.kosherLevel === 'mehadrin' ? 'branch_kosher_mehadrin' : 'branch_kosher')}</AppText>}
                 {phones.map((p) => <AppText key={p.href} ltr style={styles.phone}>{p.display}</AppText>)}
                 <View style={styles.actions}>
                   <Pressable accessibilityRole="button" accessibilityLabel={`${t('branch_directions')}: ${text.name}`} onPress={() => setPicked({ label: branchLine(b, lang), name: branchLine(b, 'he'), brand })} style={({ pressed }) => [styles.go, pressed && styles.goPressed]}>
@@ -109,11 +109,12 @@ const styles = StyleSheet.create({
   pillOn: { backgroundColor: colors.brand, borderColor: colors.brand },
   pillText: { fontSize: 13, fontWeight: '600', color: colors.textStrong },
   pillTextOn: { color: '#FFFFFF' },
-  rail: { flexDirection: 'row', gap: 10, paddingVertical: 2, minWidth: '100%' },
+  // Every card in the row takes the tallest one's height (stretch); its Directions / Call row sits at its foot (space-between, actions last).
+  rail: { flexDirection: 'row', alignItems: 'stretch', gap: 10, paddingVertical: 2, minWidth: '100%' },
   columnScroll: { maxHeight: 420 },
   column: { gap: 10, paddingVertical: 2 },
   cardColumn: { width: '100%', minHeight: 0 },
-  card: { width: 232, minHeight: 132, gap: 6, padding: 14, borderRadius: 16, borderCurve: 'continuous', borderWidth: 1, borderColor: '#E2E8F0', backgroundColor: '#FFFFFF' },
+  card: { width: 232, minHeight: 132, justifyContent: 'space-between', gap: 6, padding: 14, paddingBottom: 14, borderRadius: 16, borderCurve: 'continuous', borderWidth: 1, borderColor: '#E2E8F0', backgroundColor: '#FFFFFF' },
   // The accent stripe sits at the card's start edge: logical, since a physical left/right border is mirrored by the root's `direction: rtl` on iOS.
   accent: { borderStartWidth: 4, borderStartColor: colors.brand },
   name: { fontSize: 15, lineHeight: 20, fontWeight: '700', color: colors.textStrong },

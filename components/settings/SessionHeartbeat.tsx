@@ -3,6 +3,7 @@
 import { useEffect } from 'react'
 import { usePathname } from 'next/navigation'
 import { useAuth } from '@/lib/firebase/useAuth'
+import { useInAdminPortal } from '@/lib/admin/adminPortalFlag'
 import { beatWebSession } from '@/lib/account/webSession'
 
 // Keeps this browser's row in Privacy & Security › Sessions fresh while a
@@ -12,7 +13,9 @@ import { beatWebSession } from '@/lib/account/webSession'
 export default function SessionHeartbeat() {
   const { user } = useAuth()
   const pathname = usePathname() ?? ''
-  const portal = pathname.startsWith('/business') || pathname.startsWith('/admin')
+  // The admin portal's real URL is a secret prefix; its shell raises a flag instead (lib/admin/adminPortalFlag.ts).
+  const inAdmin = useInAdminPortal()
+  const portal = pathname.startsWith('/business') || pathname.startsWith('/admin') || inAdmin
   const uid = user && user.emailVerified && !portal ? user.uid : null
 
   useEffect(() => {

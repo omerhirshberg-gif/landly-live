@@ -41,18 +41,21 @@ const WORDS = {
   he: {
     noPhone: 'ללא מספר', branch: 'סניף', empty: '-',
     field: { kosher: 'כשרות', phone: 'טלפון', branch_added: 'הוספת סניף', branch_removed: 'הסרת סניף', redemption_method: 'אופן מימוש', other: 'עדכון בפרטי העסק' },
-    kosherYes: 'כשר', kosherNo: 'לא כשר', notListed: 'לא ברשימת הסניפים', addedToList: 'נוסף לרשימת הסניפים', listed: 'קיים ברשימת הסניפים', removedFromList: 'הוסר מרשימת הסניפים',
+    kosherYes: 'כשר', kosherMehadrin: 'כשר למהדרין', kosherNo: 'לא כשר', notListed: 'לא ברשימת הסניפים', addedToList: 'נוסף לרשימת הסניפים', listed: 'קיים ברשימת הסניפים', removedFromList: 'הוסר מרשימת הסניפים',
     methods: { listing: 'רשימת עסקים', network: 'עמוד רשת', online: 'אתר', phone: 'טלפון' } as Record<string, string>,
   },
   en: {
     noPhone: 'No number', branch: 'Branch', empty: '-',
     field: { kosher: 'Kosher status', phone: 'Phone', branch_added: 'Branch added', branch_removed: 'Branch removed', redemption_method: 'Redemption method', other: 'Business details updated' },
-    kosherYes: 'Kosher', kosherNo: 'Not kosher', notListed: 'Not in the branch list', addedToList: 'Added to the branch list', listed: 'In the branch list', removedFromList: 'Removed from the branch list',
+    kosherYes: 'Kosher', kosherMehadrin: 'Kosher Mehadrin', kosherNo: 'Not kosher', notListed: 'Not in the branch list', addedToList: 'Added to the branch list', listed: 'In the branch list', removedFromList: 'Removed from the branch list',
     methods: { listing: 'Business list', network: 'Network page', online: 'Website', phone: 'Phone' } as Record<string, string>,
   },
 } as const
 
 export const NO_PHONE_HE = WORDS.he.noPhone
+
+/** A recorded kosher value: `'mehadrin'`, `'true'` (plain kosher) or `'false'`. */
+const kosherWord = (v: string, lang: LabelLang): string => (v === 'mehadrin' ? WORDS[lang].kosherMehadrin : v === 'true' ? WORDS[lang].kosherYes : WORDS[lang].kosherNo)
 
 /** `listing+online+phone` as `רשימת עסקים, אתר, טלפון`. An unknown token is shown as it is. */
 export function methodLabel(fingerprint: string, lang: LabelLang = 'he'): string {
@@ -66,7 +69,7 @@ export function describeChange(c: StructuredChange, lang: LabelLang = 'he'): Des
   const base = { businessId: c.businessId, businessName: c.businessName, changeType: c.changeType, fieldLabel: w.field[c.changeType], branchLabel: c.branch ? `${w.branch} ${c.branch}` : '', branchAddress: c.branch, branchWord: w.branch, beforeLtr: false, afterLtr: false }
   switch (c.changeType) {
     case 'kosher':
-      return { ...base, beforeValue: c.before === 'true' ? w.kosherYes : w.kosherNo, afterValue: c.after === 'true' ? w.kosherYes : w.kosherNo }
+      return { ...base, beforeValue: kosherWord(c.before, lang), afterValue: kosherWord(c.after, lang) }
     case 'phone':
       return { ...base, beforeValue: c.before || w.noPhone, afterValue: c.after || w.noPhone, beforeLtr: !!c.before, afterLtr: !!c.after }
     case 'branch_added':

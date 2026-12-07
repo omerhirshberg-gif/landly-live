@@ -21,12 +21,16 @@ describe('Raayonit Filter: progressive disclosure', () => {
     }
   })
 
-  it('drills in on tap, returns on pick, and commits only on Apply, with Reset and Apply pinned in the footer', () => {
+  it('drills in on tap, toggles categories in place (Show all clears them), and commits only on Apply, with Reset and Apply pinned in the footer', () => {
     for (const path of SURFACES) {
       const src = read(path)
-      expect(src, path).toMatch(/setDraft\(\(d\) => \(\{ \.\.\.d, category: c\.id \}\)\)/)
-      expect(src.match(/onApply\(draft\)/g), path).toHaveLength(1)
-      expect(src, path).toContain("category: 'all', mode: 'all'")
+      expect(src, path).toContain("categories: c.id === 'all' ? [] : toggleRaayonitCategory(d.categories, c.id)")
+      // A tap never leaves the list: only the back header and Done return to the main view.
+      expect(src, path).toContain("raayonit_filter_done")
+      expect(src, path).not.toMatch(/toggleRaayonitCategory\([^)]*\)[^\n]*setView\('main'\)/)
+      // Apply commits the draft once (without Kashrut where the drafted category has no kosher venue).
+      expect(src.match(/onApply\(kashrutShown \? draft : \{ \.\.\.draft, kashrut: 'all' \}\)/g), path).toHaveLength(1)
+      expect(src, path).toContain("categories: [], mode: 'all'")
     }
   })
 
@@ -40,7 +44,10 @@ describe('Raayonit Filter: progressive disclosure', () => {
   it('counts the redemption mode as an active filter, and clears it with the rest', () => {
     expect(raayonitFilterCount(NO_RAAYONIT_FILTERS)).toBe(0)
     expect(raayonitFilterCount({ ...NO_RAAYONIT_FILTERS, mode: 'online' })).toBe(1)
-    expect(raayonitFilterCount({ category: 'spa', mode: 'in_store' })).toBe(2)
+    expect(raayonitFilterCount({ categories: ['spa'], mode: 'in_store', kashrut: 'all' })).toBe(2)
+    expect(raayonitFilterCount({ categories: ['spa'], mode: 'in_store', kashrut: 'mehadrin' })).toBe(3)
+    // Each picked category counts on its own.
+    expect(raayonitFilterCount({ categories: ['cafes-restaurants', 'chef-restaurants'], mode: 'all', kashrut: 'mehadrin' })).toBe(3)
   })
 
   it('has no Nationwide or Online chip under the search: Redemption mode in the Filter replaces them', () => {

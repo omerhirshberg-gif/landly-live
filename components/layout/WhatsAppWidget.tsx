@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FocusEvent, type PointerEvent } from 'react'
 import { usePathname } from 'next/navigation'
+import { useInAdminPortal } from '@/lib/admin/adminPortalFlag'
 import { MessageCircle } from 'lucide-react'
 import { floatingClearance } from '@/lib/layout/floatingClearance'
 import type { TranslationKey } from '@/lib/i18n/translations'
@@ -105,7 +106,9 @@ export default function WhatsAppWidget() {
   // null until sessionStorage is read after mount (the server can't know);
   // until then the head script's class hides a widget this tab closed.
   const [hidden, setHidden] = useState<boolean | null>(null)
-  const shown = showsWhatsAppWidget(pathname) && hidden !== true
+  // The admin portal sits under a secret prefix the path check cannot know (lib/admin/adminPortalFlag.ts).
+  const inAdmin = useInAdminPortal()
+  const shown = showsWhatsAppWidget(pathname) && hidden !== true && !inAdmin
   const lift = useFloatingClearance(shown)
   // Closed until the delay passes, and only if this tab hasn't dismissed it.
   const [bubbleOpen, setBubbleOpen] = useState(false)
@@ -169,18 +172,21 @@ export default function WhatsAppWidget() {
   }, [bubbleOpen, bubbleLeaving])
 
   if (!shown) return null
+  // data-public-widget: hidden by CSS on the admin portal before hydration (app/globals.css).
   return (
-    <WhatsAppWidgetView
-      href={whatsappChatHref(t('whatsapp_prefill'))}
-      lift={lift}
-      bubbleOpen={bubbleOpen}
-      bubbleLeaving={bubbleLeaving}
-      onDismiss={dismiss}
-      onHold={hold}
-      onHide={hide}
-      t={t}
-      isRtl={isRtl}
-    />
+    <div data-public-widget="" className="contents">
+      <WhatsAppWidgetView
+        href={whatsappChatHref(t('whatsapp_prefill'))}
+        lift={lift}
+        bubbleOpen={bubbleOpen}
+        bubbleLeaving={bubbleLeaving}
+        onDismiss={dismiss}
+        onHold={hold}
+        onHide={hide}
+        t={t}
+        isRtl={isRtl}
+      />
+    </div>
   )
 }
 

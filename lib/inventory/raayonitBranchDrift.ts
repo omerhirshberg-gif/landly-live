@@ -13,9 +13,11 @@ import { CLOSURE_PATTERN } from './raayonitClosure'
 import type { StructuredChange } from './raayonitChangeLabels'
 import { branchLockId } from './raayonitChangeHash'
 import { networkOfName, networkRefs } from './raayonitNetworkMembers'
+import { kosherState, type KosherLevel } from '../offers/kosher'
 
 /** A branch as the live directory lists it; name, city and kosher are there so an added branch can be written to the card as it is. */
-export interface BranchRef { address: string; phone: string; name?: string; city?: string; kosher?: boolean }
+export interface BranchRef { address: string; phone: string; name?: string; city?: string; kosher?: boolean; kosherLevel?: KosherLevel }
+/** A kosher change records the level on each side: `'false'`, `'true'` (כשר) or `'mehadrin'` (כשר למהדרין); older records hold only `'true'`/`'false'`. */
 export interface BranchChange { address: string; field: 'phone' | 'kosher'; before: string; after: string }
 export interface BranchDriftEntry { key: string; /** The offer the drift was measured on. */ offerId?: string; nameHe: string; cardBranches: number; liveBranches: number; added: BranchRef[]; missing: BranchRef[]; changed: BranchChange[] }
 /** A business that still has live branches while Raayonit marks some others as not honouring vouchers. */
@@ -81,9 +83,10 @@ export function branchDrift(live: LiveDirectory, existing: readonly ExistingCard
       const have = cardBy.get(k)
       // A branch an admin removed by hand stays removed, even though Raayonit still lists it.
       if (!have && locks[branchLockId(k)] === 'removed') continue
-      if (!have) { entry.added.push({ address: b.address, phone: b.phone, name: b.name, city: b.city, kosher: b.kosher === true }); continue }
+      if (!have) { entry.added.push({ address: b.address, phone: b.phone, name: b.name, city: b.city, kosher: b.kosher === true, ...(b.kosher === true && b.kosherLevel ? { kosherLevel: b.kosherLevel } : {}) }); continue }
       if (!samePhone(have.phone ?? '', b.phone)) entry.changed.push({ address: b.address, field: 'phone', before: have.phone ?? '', after: b.phone })
-      if ((have.kosher === true) !== (b.kosher === true)) entry.changed.push({ address: b.address, field: 'kosher', before: String(have.kosher === true), after: String(b.kosher === true) })
+      // A kosher card branch stored before levels existed reads as plain kosher, so only a real change of level is reported.
+      if (kosherState(have) !== kosherState(b)) entry.changed.push({ address: b.address, field: 'kosher', before: kosherState(have), after: kosherState(b) })
     }
     if (!networkKeyed) for (const [k, b] of cardBy) if (!liveBy.has(k) && locks[branchLockId(k)] !== 'keep') entry.missing.push({ address: b.address ?? b.name ?? '', phone: b.phone ?? '' })
     if (entry.added.length + entry.missing.length + entry.changed.length > 0) out.brands.push(entry)

@@ -31,11 +31,37 @@ export function brandChannel(branches: readonly Pick<RaayonitBranch, 'bookingCha
  * channel kept when the scraper read it from that branch's own pane, otherwise taken from the brand's notes. Idempotent; other categories pass through.
  */
 export function applyHotelChannel<T extends RaayonitBrand>(brand: T): T {
-  if (!isHotelBrand(brand)) return brand
+  return isHotelBrand(brand) ? withHotelChannel(brand) : brand
+}
+
+/**
+ * The same, whatever section Raayonit files the brand under: a card in our Hotels category can come from another one (Leonardo is listed with
+ * the "Pampering Bundles"). `own` is the brand-wide channel its notes give, for a stored branch that no live row matches.
+ */
+export function withHotelChannel<T extends Pick<RaayonitBrand, 'restrictions' | 'branches'>>(brand: T): T & { bookingChannel: BookingChannel | 'mixed'; own: BookingChannel } {
   const restrictions = brand.restrictions.filter((r) => !isSectionBlurb(r))
   const own = channelOfNotes(restrictions)
   const branches = brand.branches.map((b) => ({ ...b, bookingChannel: b.bookingChannel ?? own }))
-  return { ...brand, restrictions, branches, bookingChannel: brandChannel(branches, own) }
+  return { ...brand, restrictions, branches, bookingChannel: brandChannel(branches, own), own }
+}
+
+/**
+ * Stored fine print ("- line" per line) without the hotels section's page-wide blurb, and each translation without the same line (matched by
+ * position, so only when it has as many lines as the Hebrew; otherwise null, and the reader sees the Hebrew rather than a stale line).
+ * Null when there is no blurb to drop. An empty result means the card has no fine print of its own.
+ */
+export function withoutSectionBlurb(he: string, translated: Readonly<Record<string, string | undefined>>): { he: string; translated: Record<string, string | null> } | null {
+  const lines = he.split('\n')
+  const keep = lines.map((l) => !isSectionBlurb(l.replace(/^\s*-\s*/, '')))
+  if (keep.every(Boolean)) return null
+  const next = lines.filter((_, i) => keep[i]).join('\n').trim()
+  const out: Record<string, string | null> = {}
+  for (const [lang, text] of Object.entries(translated)) {
+    if (!text) continue
+    const own = text.split('\n')
+    out[lang] = next && own.length === lines.length ? own.filter((_, i) => keep[i]).join('\n').trim() || null : null
+  }
+  return { he: next, translated: out }
 }
 
 /** Phone cross-check: the print list shows 03-9223392 as the phone of a Raayonit-channel venue. A disagreement is a warning, never a rewrite. */

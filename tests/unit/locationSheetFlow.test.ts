@@ -40,9 +40,10 @@ describe('applying a place keeps the Raayonit scope', () => {
   it('only a category change or Clear all drops ?landly= / ?category=, never a location Apply, a chip or a search', () => {
     for (const path of ['landly-mobile/src/components/RaayonitTab.tsx', 'components/raayonit/RaayonitTab.tsx']) {
       const src = read(path)
-      expect(src, path).toContain('if (next.category !== filters.category) { setScope(null); setLandly(null) }')
-      // setLandly(null) appears only there and in Clear all.
-      expect(src.match(/setLandly\(null\)/g), path).toHaveLength(2)
+      expect(src, path).toContain('if (!sameRaayonitCategories(next.categories, filters.categories)) { setScope(null); setLandly(null) }')
+      // setLandly(null) appears only there, on the scope's own chip and in Clear all.
+      expect(src.match(/setLandly\(null\)/g), path).toHaveLength(3)
+      expect(src, path).toContain("{ key: 'scope', label: scopeLabel, onRemove: () => { setScope(null); setLandly(null) } }")
     }
     expect(read('landly-mobile/src/components/RaayonitTab.tsx')).toContain('onLocationApply={location.apply}')
   })

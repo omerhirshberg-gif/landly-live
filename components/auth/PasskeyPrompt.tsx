@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
+import { useInAdminPortal } from '@/lib/admin/adminPortalFlag'
 import { auth } from '@/lib/firebase/config'
 import { useAuth } from '@/lib/firebase/useAuth'
 import { useLang } from '@/lib/i18n/useLang'
@@ -46,7 +47,9 @@ export default function PasskeyPrompt() {
   const titleId = useId()
   const bodyId = useId()
 
-  const onPage = isPasskeyPromptPage(pathname)
+  // Never on the admin portal, whose secret URL the page list cannot know (lib/admin/adminPortalFlag.ts).
+  const inAdmin = useInAdminPortal()
+  const onPage = isPasskeyPromptPage(pathname) && !inAdmin
   const visible = !!uid && shownFor === uid && onPage
 
   // Decided once per sign-in, after onboarding, on the first page that can show it.

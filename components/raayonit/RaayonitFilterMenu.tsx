@@ -9,20 +9,34 @@ import { useSheetDrag } from '@/lib/useSheetDrag'
 import { useIsSheet } from '@/lib/useIsSheet'
 import type { RaayonitCategoryId } from '@/lib/offers/raayonitCategories'
 import { REDEMPTION_MODE_FILTERS, REDEMPTION_MODE_LABEL_KEYS, type RedemptionModeFilter } from '@/lib/offers/raayonitRegions'
+import { KASHRUT_FILTERS, kashrutOffered, type KashrutFilter } from '@/lib/offers/kosher'
+import { toggleRaayonitCategory } from '@/lib/offers/discoverTab'
 
 export interface RaayonitFilterValues {
-  category: RaayonitCategoryId | 'all'
+  /** The picked categories: a venue in any of them is listed (OR); [] is every category. */
+  categories: RaayonitCategoryId[]
   /** Redemption mode: everything, redeemed in the branches, or online. */
   mode: RedemptionModeFilter
+  /** Kashrut: everything, any kosher branch (mehadrin and partial chains included), or any mehadrin branch. */
+  kashrut: KashrutFilter
 }
-export const NO_RAAYONIT_FILTERS: RaayonitFilterValues = { category: 'all', mode: 'all' }
-export const raayonitFilterCount = (v: RaayonitFilterValues): number => Number(v.category !== 'all') + Number(v.mode !== 'all')
+export const NO_RAAYONIT_FILTERS: RaayonitFilterValues = { categories: [], mode: 'all', kashrut: 'all' }
+/** The Filter button's badge: each picked category counts, then Redemption mode and Kashrut. */
+export const raayonitFilterCount = (v: RaayonitFilterValues): number => v.categories.length + Number(v.mode !== 'all') + Number(v.kashrut !== 'all')
+/** The ids Kashrut is decided for: the picked categories, or the whole directory. */
+export const kashrutSubjects = (categories: readonly RaayonitCategoryId[]): (RaayonitCategoryId | 'all')[] => (categories.length > 0 ? [...categories] : ['all'])
+/** Each kashrut option's label; "Kosher" carries a second line saying it includes mehadrin (native: RaayonitFilterSheet.tsx). */
+export const KASHRUT_FILTER_LABEL_KEYS = { all: 'filter_kashrut_all', kosher: 'branch_kosher', mehadrin: 'branch_kosher_mehadrin' } as const
 
 // The Raayonit hub's "Filter" button beside the search field (native: landly-mobile/src/components/RaayonitFilterSheet.tsx): a count badge
-// when filters are on, and one panel with two groups, Category and Region, as selectable tiles. From 768px it is a popover under the
-// button's end edge; on phones the same panel rises as a bottom sheet. The picks are a draft until "Apply"; "Reset" clears the draft.
+// when filters are on (each picked category counts), and one panel: Redemption mode, Kashrut and a Categories row that drills into the
+// multi-select list (a back header with Done, divided rows with checkboxes; "Show all" clears the picks). The panel keeps one height in both
+// views, its header and footer fixed and only the middle scrolling. From 768px it is a popover under the button's end edge; on phones the
+// same panel rises as a bottom sheet. The picks are a draft until "Apply"; "Reset" clears the draft.
 
 const POPOVER_WIDTH = 400
+/** One height for the main view and the category list, so drilling in never moves the footer (clamped to the room under or over the button). */
+const POPOVER_HEIGHT = 520
 const EDGE = 12
 interface PopoverBox { top?: number; bottom?: number; left: number; width: number; maxHeight: number; origin: string }
 
@@ -46,10 +60,13 @@ export default function RaayonitFilterMenu({
   values,
   onApply,
   categories,
+  kashrutScopes,
 }: {
   values: RaayonitFilterValues
   onApply: (next: RaayonitFilterValues) => void
   categories: { id: RaayonitCategoryId; label: string }[]
+  /** The categories (and 'all') that have a kosher venue: Kashrut shows only for them. Omitted, it always shows. */
+  kashrutScopes?: ReadonlySet<RaayonitCategoryId | 'all'>
 }) {
   const { t } = useLang()
   const label = t('raayonit_filter_btn')
@@ -64,7 +81,7 @@ export default function RaayonitFilterMenu({
   const [box, setBox] = useState<PopoverBox | null>(null)
   const panelId = useId()
   const titleId = useId()
-  const count = Number(values.category !== 'all') + Number(values.mode !== 'all')
+  const count = raayonitFilterCount(values)
 
   const close = useCallback((returnFocus = true) => {
     setOpen(false)
@@ -101,10 +118,24 @@ export default function RaayonitFilterMenu({
   useBodyScrollLock(open && isSheet)
   useSheetDrag(panelRef, open && isSheet, close)
 
-  const categoryLabel = draft.category === 'all' ? t('raayonit_filter_all') : categories.find((c) => c.id === draft.category)?.label ?? t('raayonit_filter_all')
+  // Kashrut only where a drafted category has a kosher venue (food, not hotels or spas); while it is hidden, Apply sends "All".
+  const kashrutShown = !kashrutScopes || kashrutOffered(kashrutScopes, kashrutSubjects(draft.categories))
+  const picked = draft.categories.map((id) => categories.find((c) => c.id === id)?.label).filter((l): l is string => !!l)
+  const categoryLabel = picked.length === 0 ? t('raayonit_filter_all') : picked.length === 1 ? picked[0] : `${picked[0]} +${picked.length - 1}`
   const body = (
     <>
-      <div className={isSheet ? 'max-h-[min(68dvh,560px)] overflow-y-auto pe-1' : 'min-h-0 flex-1 overflow-y-auto overscroll-contain pe-1'}>
+      {view === 'categories' && (
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-100 pb-1">
+          <button type="button" onClick={() => setView('main')} className="-ms-1 flex min-h-12 items-center gap-1.5 rounded-xl pe-3 text-start focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand [@media(hover:hover)]:hover:bg-slate-50">
+            <ChevronLeft aria-hidden="true" className="h-5 w-5 shrink-0 text-ink rtl:-scale-x-100" strokeWidth={2} />
+            <span className="text-[17px] font-bold text-ink">{t('raayonit_categories')}</span>
+          </button>
+          <button type="button" onClick={() => setView('main')} className="min-h-11 rounded-xl px-2 text-[15px] font-bold text-brand focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand [@media(hover:hover)]:hover:bg-brandTint">
+            {t('raayonit_filter_done')}
+          </button>
+        </div>
+      )}
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pe-1">
         {view === 'main' ? (
           <>
             <div role="radiogroup" aria-label={t('raayonit_redemption_mode')} className="py-2">
@@ -121,38 +152,52 @@ export default function RaayonitFilterMenu({
                 })}
               </div>
             </div>
-            <button type="button" onClick={() => setView('categories')} aria-label={`${t('raayonit_categories')}: ${categoryLabel}`}
+            {kashrutShown && <div role="radiogroup" aria-label={t('filter_kashrut')} className="py-2">
+              <div className="mb-2 text-sm font-bold text-ink">{t('filter_kashrut')}</div>
+              <div className="flex gap-1 rounded-[14px] bg-slate-100 p-1">
+                {KASHRUT_FILTERS.map((k) => {
+                  const on = draft.kashrut === k
+                  return (
+                    <button key={k} type="button" role="radio" aria-checked={on} onClick={() => setDraft((d) => ({ ...d, kashrut: k }))}
+                      className={`flex min-h-[52px] min-w-0 flex-1 flex-col items-center justify-center rounded-[10px] px-1.5 py-1.5 text-center text-sm leading-[18px] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${on ? 'bg-white font-bold text-brand shadow-sm' : 'font-semibold text-slate-600 [@media(hover:hover)]:hover:text-ink'}`}>
+                      <span>{t(KASHRUT_FILTER_LABEL_KEYS[k])}</span>
+                      {k === 'kosher' && <span className={`text-[11px] font-medium leading-[14px] ${on ? 'text-brand' : 'text-slate-500'}`}>{t('filter_kashrut_kosher_hint')}</span>}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>}
+            <button type="button" onClick={() => setView('categories')} aria-label={`${t('raayonit_categories')}: ${picked.length > 0 ? picked.join(', ') : categoryLabel}`}
               className="mt-2 mb-1 flex min-h-12 w-full items-center gap-2.5 rounded-[14px] border border-slate-200 bg-white px-3.5 text-start transition-colors [@media(hover:hover)]:hover:border-slate-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
               <LayoutGrid aria-hidden="true" className="h-[18px] w-[18px] shrink-0 text-slate-500" strokeWidth={1.75} />
               <span className="min-w-0 flex-1 text-[15px] font-semibold text-ink">{t('raayonit_categories')}</span>
-              <bdi dir="auto" className={`min-w-0 max-w-[50%] truncate text-sm ${draft.category === 'all' ? 'text-slate-500' : 'font-bold text-brand'}`}>{categoryLabel}</bdi>
+              <bdi dir="auto" className={`min-w-0 max-w-[50%] truncate text-sm ${picked.length === 0 ? 'text-slate-500' : 'font-bold text-brand'}`}>{categoryLabel}</bdi>
               <ChevronRight aria-hidden="true" className="h-[18px] w-[18px] shrink-0 text-slate-500 rtl:-scale-x-100" strokeWidth={2} />
             </button>
           </>
         ) : (
-          <div role="radiogroup" aria-label={t('raayonit_categories')}>
-            <button type="button" onClick={() => setView('main')} className="-ms-1 flex min-h-12 items-center gap-1.5 rounded-xl pe-3 text-start focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand [@media(hover:hover)]:hover:bg-slate-50">
-              <ChevronLeft aria-hidden="true" className="h-5 w-5 shrink-0 text-ink rtl:-scale-x-100" strokeWidth={2} />
-              <span className="text-[17px] font-bold text-ink">{t('raayonit_categories')}</span>
-            </button>
+          <div role="group" aria-label={t('raayonit_categories')}>
             {[{ id: 'all' as const, label: t('raayonit_filter_all') }, ...categories].map((c) => {
-              const on = draft.category === c.id
+              const on = c.id === 'all' ? draft.categories.length === 0 : draft.categories.includes(c.id)
               return (
-                <button key={c.id} type="button" role="radio" aria-checked={on} onClick={() => { setDraft((d) => ({ ...d, category: c.id })); setView('main') }}
-                  className={`flex min-h-[52px] w-full items-center justify-between gap-3 rounded-xl px-2 text-start text-base transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand [@media(hover:hover)]:hover:bg-slate-50 ${on ? 'font-bold text-brand' : 'font-medium text-ink'}`}>
+                <button key={c.id} type="button" role="checkbox" aria-checked={on} onClick={() => setDraft((d) => ({ ...d, categories: c.id === 'all' ? [] : toggleRaayonitCategory(d.categories, c.id) }))}
+                  className={`flex min-h-[52px] w-full items-center justify-between gap-3 border-b border-slate-100 px-2 py-3.5 text-start text-base transition-colors last:border-b-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand [@media(hover:hover)]:hover:bg-slate-50 ${on ? 'font-bold text-brand' : 'font-medium text-ink'}`}>
                   <bdi dir="auto" className="min-w-0 flex-1 leading-snug">{c.label}</bdi>
-                  {on && <Check aria-hidden="true" className="h-5 w-5 shrink-0" strokeWidth={2.4} />}
+                  <span aria-hidden="true" className={`flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-md border-[1.5px] transition-colors ${on ? 'border-brand bg-brand text-white' : 'border-slate-300 bg-white'}`}>
+                    {on && <Check className="h-3.5 w-3.5" strokeWidth={3} />}
+                  </span>
                 </button>
               )
             })}
           </div>
         )}
       </div>
-      <div className="mt-2 flex shrink-0 items-center justify-between gap-3 border-t border-slate-100 pt-3">
-        <button type="button" onClick={() => setDraft((d) => ({ ...d, category: 'all', mode: 'all' }))} className="min-h-11 rounded-xl px-3 text-sm font-semibold text-slate-600 underline [@media(hover:hover)]:hover:bg-slate-100">
+      {/* Two balanced actions: the outlined Reset and the primary Apply (the accessibility button steps aside while this is open, app/globals.css). */}
+      <div className={`mt-2 flex shrink-0 items-center gap-3 border-t border-slate-100 pt-3 ${isSheet ? 'pb-1' : ''}`}>
+        <button type="button" onClick={() => setDraft(NO_RAAYONIT_FILTERS)} className="min-h-11 flex-1 rounded-full border border-slate-300 bg-white px-4 text-sm font-semibold text-ink transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand [@media(hover:hover)]:hover:bg-slate-50">
           {t('raayonit_filter_reset')}
         </button>
-        <button type="button" onClick={() => { onApply(draft); close(false) }} className="min-h-11 flex-1 rounded-full bg-ink px-6 text-sm font-bold text-white transition-opacity [@media(hover:hover)]:hover:opacity-90 sm:flex-none">
+        <button type="button" onClick={() => { onApply(kashrutShown ? draft : { ...draft, kashrut: 'all' }); close(false) }} className="min-h-11 flex-[2] rounded-full bg-ink px-6 text-sm font-bold text-white transition-opacity focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand [@media(hover:hover)]:hover:opacity-90">
           {t('raayonit_filter_apply')}
         </button>
       </div>
@@ -181,7 +226,7 @@ export default function RaayonitFilterMenu({
 
       {open && !isSheet && box && createPortal(
         <div ref={panelRef} id={panelId} role="dialog" aria-labelledby={titleId} onKeyDown={onKeyDown}
-          style={{ position: 'fixed', top: box.top, bottom: box.bottom, left: box.left, width: box.width, maxHeight: box.maxHeight, transformOrigin: box.origin }}
+          style={{ position: 'fixed', top: box.top, bottom: box.bottom, left: box.left, width: box.width, height: Math.min(box.maxHeight, POPOVER_HEIGHT), transformOrigin: box.origin }}
           className="perks-pop z-[70] flex flex-col rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_12px_36px_rgba(15,23,42,.14)]">
           <h2 id={titleId} className="sr-only">{label}</h2>
           {body}
@@ -193,9 +238,9 @@ export default function RaayonitFilterMenu({
         <div className="fixed inset-0 z-[70]">
           <div aria-hidden="true" onClick={() => close()} className="perks-scrim absolute inset-0 bg-ink/30" />
           <div ref={panelRef} id={panelId} role="dialog" aria-modal="true" aria-labelledby={titleId} onKeyDown={onKeyDown}
-            className="perks-sheet absolute inset-x-0 bottom-0 max-h-[88dvh] overflow-y-auto rounded-t-3xl bg-white px-4 pt-2 pb-[max(16px,env(safe-area-inset-bottom))]">
-            <div aria-hidden="true" className="mx-auto mb-2 h-1 w-9 rounded-full bg-slate-300" />
-            <div className="flex items-center justify-between pb-1">
+            className="perks-sheet absolute inset-x-0 bottom-0 flex h-[min(78dvh,680px)] flex-col rounded-t-3xl bg-white px-4 pt-2 pb-[max(20px,calc(env(safe-area-inset-bottom)+12px))]">
+            <div aria-hidden="true" className="mx-auto mb-2 h-1 w-9 shrink-0 rounded-full bg-slate-300" />
+            <div className="flex shrink-0 items-center justify-between pb-1">
               <h2 id={titleId} className="text-base font-bold text-ink">{label}</h2>
               <button type="button" onClick={() => close()} aria-label={t('avatar_cancel')} className="flex h-11 w-11 items-center justify-center rounded-full text-slate-500 [@media(hover:hover)]:hover:bg-slate-100">
                 <X aria-hidden="true" className="h-5 w-5" strokeWidth={2} />

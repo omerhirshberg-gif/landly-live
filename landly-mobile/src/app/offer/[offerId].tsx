@@ -37,6 +37,7 @@ import GlassBackButton from '../../components/GlassBackButton'
 import GlassHeartButton from '../../components/GlassHeartButton'
 import MerchantBadge from '../../components/MerchantBadge'
 import OfferTags from '../../components/OfferTags'
+import RedemptionBadge from '../../components/RedemptionBadge'
 import FlagshipEyebrow from '../../components/FlagshipEyebrow'
 import NavigationButtons from '../../components/NavigationButtons'
 import ScreenHeader, { goBack } from '../../components/ScreenHeader'
@@ -47,7 +48,8 @@ import { isChain, isFlagship, landlyOffers } from '@shared/offers/discoverTab'
 import RaayonitChainNotes from '../../components/RaayonitChainNotes'
 import BranchStrip from '../../components/BranchStrip'
 import RedemptionCallout from '../../components/RedemptionCallout'
-import { isolateLtr, variantForDenomination } from '@shared/home/superShowcase'
+import { KashrutStatus } from '../../components/KashrutStatus'
+import { variantForDenomination } from '@shared/home/superShowcase'
 import { heroLogoIsFallback, heroLogoSource, isRaayonitOffer, raayonitImageOpts } from '../../lib/logoHero'
 import { badgeLogoUri, secureImageUrl } from '../../lib/imageSource'
 import ComingSoonNotice from '../../components/ComingSoonNotice'
@@ -270,6 +272,8 @@ export default function OfferScreen() {
                       <GlassBackButton label={t('settings_back')} onPress={() => goBack('/perks')} />
                     </Corner>
                   )}
+                  {/* How it is redeemed, at the picture's top-start corner; on a phone just past the back button that sits there. */}
+                  {!isFlagship(offer) && <RedemptionBadge method={offer.redemptionMethod} modes={offer.redemptionModes} start={panes ? 12 : 62} />}
                   {discount > 0 && (
                     <Corner at="top-end">
                       <View style={[styles.ribbon, panes && styles.ribbonPane]}>
@@ -291,7 +295,7 @@ export default function OfferScreen() {
 
               <View style={panes ? [styles.body, styles.bodyPane] : [styles.body, styles.sheet]}>
                 {!panes && logo}
-                {isFlagship(offer) ? <FlagshipEyebrow /> : <OfferTags category={offer.category} method={offer.redemptionMethod} modes={offer.redemptionModes} />}
+                {isFlagship(offer) ? <FlagshipEyebrow /> : <OfferTags category={offer.category} method={offer.redemptionMethod} modes={offer.redemptionModes} showMethod={false} />}
                 {/* A Super Tav leads with its value ("Super Tav — ₪100 Value"), the business on the line below; any other perk keeps business then deal. */}
                 {chainPage ? (
                   <>
@@ -311,6 +315,8 @@ export default function OfferScreen() {
                   </>
                 )}
 
+                {/* Its kashrut, right under the name: "Kosher Mehadrin · in all 48 branches", "Kosher in 4 of 7 branches", ... */}
+                <KashrutStatus offer={offer} />
                 {chainPage && !!headline && <AppText style={styles.valueLine}>{headline}</AppText>}
                 {multi && <VariantSelector variants={variants} value={selected?.poolId ?? ''} onChange={setPickedPool} claimed={claimedPools} />}
                 <View style={styles.priceRow}>
@@ -339,18 +345,11 @@ export default function OfferScreen() {
                 )}
 
                 {/* Text-only pills of what the offer really states; they wrap. */}
-                {(remaining !== null || !!offer.kosherBranchCount) && (
+                {remaining !== null && (
                   <View style={styles.chips}>
-                    {!!offer.kosherBranchCount && (
-                      <View style={[styles.chip, styles.methodChip]}>
-                        <AppText style={[styles.chipText, styles.methodText]} numberOfLines={1}>{t('offer_kosher_branches').replace('{count}', isolateLtr(String(offer.kosherBranchCount)))}</AppText>
-                      </View>
-                    )}
-                    {remaining !== null && (
-                      <View style={[styles.chip, styles.methodChip]}>
-                        <AppText style={[styles.chipText, styles.methodText]} numberOfLines={1}>{t('offer_detail_remaining').replace('{count}', String(remaining))}</AppText>
-                      </View>
-                    )}
+                    <View style={[styles.chip, styles.methodChip]}>
+                      <AppText style={[styles.chipText, styles.methodText]} numberOfLines={1}>{t('offer_detail_remaining').replace('{count}', String(remaining))}</AppText>
+                    </View>
                   </View>
                 )}
 

@@ -51,3 +51,46 @@ export function reusableTranslations<T extends { fields: Record<string, Record<s
   }))
   return { ...translations, fields } as T
 }
+
+/** The languages a description is shown in besides Hebrew. */
+export const DESCRIPTION_LANGS = ['en', 'ru', 'fr', 'es'] as const
+
+/**
+ * The languages whose "About the business" text would still show the Hebrew: no stored translation, an empty one, one still in Hebrew, or one made
+ * for a different Hebrew text (its `sourceHash` is not `hash`). Empty when the card has no description. Pure, so the sync and the tests share it.
+ */
+export function hebrewOnlyDescriptionLangs(description: string, translations: unknown, hash: string): string[] {
+  if (!description.trim()) return []
+  const fields = (translations as { fields?: Record<string, { description?: { text?: unknown; sourceHash?: unknown } } | undefined> } | null | undefined)?.fields ?? {}
+  return DESCRIPTION_LANGS.filter((lang) => {
+    const entry = fields[lang]?.description
+    const text = typeof entry?.text === 'string' ? entry.text.trim() : ''
+    return !text || /[א-ת]/.test(text) || entry?.sourceHash !== hash
+  })
+}
+
+/** Whether an offer is a Raayonit card (the catalogue sync's), whose prose names must survive translation. */
+export const isRaayonitCard = (offer: { fulfillmentType?: unknown; source?: unknown }): boolean => offer.fulfillmentType === 'raayonit_pool' || offer.source === 'raayonit-sync'
+
+/**
+ * The translator for one offer: a Raayonit card's through the name-protecting translator (so "אווזי" stays "Avazi" and a result that lost a name is
+ * dropped rather than saved), any other offer's as it is. The admin's "Translate missing" and the catalogue sync then treat a Raayonit card alike.
+ */
+export function translatorForOffer(offer: { fulfillmentType?: unknown; source?: unknown }, base: Translator, report?: TranslateReport): Translator {
+  return isRaayonitCard(offer) ? protectedTranslator(base, report) : base
+}
+
+/**
+ * A reviewed "About the business" text (`machine: false`, written by a person) as overrides, for as long as it was written for the current Hebrew
+ * (`sourceHash` is `hash`). The sync passes them on, so it keeps the reviewed wording; once the Hebrew changes the hash no longer matches and the
+ * description is translated again.
+ */
+export function reviewedDescriptionOverrides(translations: unknown, hash: string): Partial<Record<(typeof DESCRIPTION_LANGS)[number], { description: string }>> {
+  const fields = (translations as { fields?: Record<string, { description?: { text?: unknown; sourceHash?: unknown; machine?: unknown } } | undefined> } | null | undefined)?.fields ?? {}
+  const out: Partial<Record<(typeof DESCRIPTION_LANGS)[number], { description: string }>> = {}
+  for (const lang of DESCRIPTION_LANGS) {
+    const e = fields[lang]?.description
+    if (e && e.machine === false && e.sourceHash === hash && typeof e.text === 'string' && e.text.trim()) out[lang] = { description: e.text }
+  }
+  return out
+}

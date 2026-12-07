@@ -7,6 +7,7 @@ import { activeTranslator } from '@/lib/translate/cloudTranslate'
 import { buildOfferTranslations, manualOverridesOf } from '@/lib/translate/offerTranslations'
 import { normalizeRedemptionTerms } from '@/lib/payments/voucherTerms'
 import { normalizeRedemptionInstructions } from '@/lib/offers/redemption'
+import { translatorForOffer } from '@/lib/inventory/raayonitDescriptionTranslate'
 
 export const maxDuration = 60
 
@@ -15,7 +16,8 @@ export const maxDuration = 60
 // already up to date cost nothing (buildOfferTranslations only calls the API
 // for missing or stale fields); manual translations are kept. Works in
 // slices so one request stays inside the function time limit: the page calls
-// again while `remaining` > 0.
+// again while `remaining` > 0. A Raayonit card goes through the name-protecting translator, exactly as the catalogue sync
+// translates it, so a name such as "אווזי" (Avazi) is never translated literally.
 const TIME_BUDGET_MS = 40_000
 
 export async function POST(request: Request) {
@@ -43,7 +45,7 @@ export async function POST(request: Request) {
       },
       existing,
       manualOverridesOf(existing),
-      translator
+      translatorForOffer(data, translator)
     )
     if (result.warning) failed += 1
     if (result.translatedCount > 0 || !existing) {

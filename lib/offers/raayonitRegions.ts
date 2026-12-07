@@ -6,7 +6,7 @@ import { nearestPlace, offerPlaces } from '../perks/locationFilter'
 import type { OfferDocument } from '../firebase/offers'
 import type { TranslationKey } from '../i18n/translations'
 import { localizedBranch } from './branches'
-import { HOTEL_CHANNEL_LABEL_KEYS, redemptionChannel, type HotelChannel } from './redemption'
+import { HOTEL_CHANNEL_LABEL_KEYS, HOTEL_UNKNOWN_CHANNEL_KEY, redemptionChannel, type HotelChannel } from './redemption'
 import { RAAYONIT_CATEGORY_NAMES, raayonitCategoriesOf } from './raayonitCategories'
 import { foldedIncludes, offerMatchesSearch } from '../perks/perksFilter'
 
@@ -135,7 +135,9 @@ export const REDEMPTION_BADGE_KEYS: Record<RedemptionBadge, TranslationKey> = {
  * "Book directly with the venue", "Booking varies by property"); every other venue keeps its method's badge ("By phone", "In-store", "Online").
  */
 export function redemptionLabelKey(offer: Pick<Subject, 'redemptionMethod' | 'redemptionModes'> & { bookingChannel?: HotelChannel }): TranslationKey {
-  return offer.bookingChannel ? HOTEL_CHANNEL_LABEL_KEYS[offer.bookingChannel] : REDEMPTION_BADGE_KEYS[redemptionBadge(offer)]
+  if (offer.bookingChannel) return HOTEL_CHANNEL_LABEL_KEYS[offer.bookingChannel]
+  // A hotel without its channel yet: 'advance_booking' is the Raayonit-booked method, so it says "Book via Raayonit", as its page does.
+  return offer.redemptionMethod === 'advance_booking' ? HOTEL_UNKNOWN_CHANNEL_KEY : REDEMPTION_BADGE_KEYS[redemptionBadge(offer)]
 }
 
 /** Which regions have at least one venue, for hiding empty pills. `all` is always there. */

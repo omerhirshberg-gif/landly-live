@@ -153,7 +153,9 @@ describe('native Home', () => {
 describe('native Raayonit Card tab', () => {
   it('is the third of five tabs on the native and web bars, shown only while Raayonit display is on', () => {
     const native = read('app/(tabs)/_layout.tsx')
-    const web = read('app/(tabs)/_layout.web.tsx')
+    // Web and Android render the shared JS tab bar.
+    expect(read('app/(tabs)/_layout.web.tsx')).toContain('<JsTabsLayout')
+    const web = read('components/tabs/JsTabsLayout.tsx')
     for (const layout of [native, web]) {
       const order = ['"index"', '"perks"', '"raayonit"', '"wallet"', '"profile"'].map((name) => layout.indexOf(`name=${name}`))
       expect(order.every((i) => i > -1)).toBe(true)

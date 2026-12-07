@@ -47,6 +47,8 @@ export const colors = {
   discount: '#047857',
   // The solid discount ribbon (web: bg-emerald-700).
   discountBadge: '#047857',
+  // Kashrut (the offer header's status line, each card's kashrut line): emerald-700, 5.5:1 on white (web: text-emerald-700).
+  kosher: '#047857',
   // A saved (wishlisted) heart (web: bg-red-500).
   heart: '#ef4444',
   // An inactive pagination dot (web: components/ui/SnapDots.tsx, bg-slate-300).

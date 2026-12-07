@@ -8,11 +8,14 @@ import { isClosedText, isNamedClosure } from './raayonitClosure'
 import { aliasOf } from './raayonitSanitize'
 import { channelOfNotes, HOTEL_CATEGORY } from './raayonitHotelChannel'
 import { networkStem } from './raayonitNetworkNames'
+import { kosherLevelOf, stricterLevel, type KosherLevel } from '../offers/kosher'
 
 export interface ListingSection { id: string; title: string; description: string }
 export interface ListingRow {
   rowId: string; sid: string; sectionId: string; regionId: string
   title: string; address: string; phone: string; website: string; kosher: boolean
+  /** Raayonit's `kashrut` attribute: 1 is "כשר", 2 is "כשר למהדרין". Absent when the row is not kosher (or was built before levels existed). */
+  kosherLevel?: KosherLevel
 }
 export interface SupplierInfo { image: string; notes: string[]; text: string; /** The venue's own paragraph under its name (the grey cell beside the logo), exactly as Raayonit prints it; '' when the pane has none. */ description?: string }
 
@@ -35,10 +38,14 @@ export function parseListingRows(html: string): ListingRow[] {
     const phone = body.match(/<div class="phones[^"]*">([\s\S]*?)<\/div>/)
     const site = body.match(/<a href="([^"]*)"[^>]*class="grid_website"/)
     const kashrutCell = body.match(/<div class="kashrut">([\s\S]*?)<\/div>/)
+    const cell = kashrutCell ? text(kashrutCell[1]!) : ''
+    const kosher = m[5] !== '0' || /כשר/.test(cell)
+    // The attribute and the cell agree on the page ("2" is always "כשר למהדרין"); either one is enough to mark the stricter level.
+    const mehadrin = m[5] === '2' || /מהדרין/.test(cell)
     return {
       rowId: m[3]!, sid: m[4]!, sectionId: m[1]!, regionId: m[2]!,
       title: title ? text(title[1]!) : '', address: address ? text(address[1]!) : '', phone: phone ? text(phone[1]!) : '',
-      website: site?.[1] ?? '', kosher: m[5] !== '0' || /כשר/.test(kashrutCell ? text(kashrutCell[1]!) : ''),
+      website: site?.[1] ?? '', kosher, ...(kosher ? { kosherLevel: mehadrin ? 'mehadrin' as const : 'kosher' as const } : {}),
     }
   }).filter((r) => r.title)
 }
@@ -164,7 +171,7 @@ export function groupListing(rows: ListingRow[], sections: ListingSection[], inf
     // A hotel row's own "הערות" box decides its booking channel (read only when its pane was fetched).
     const category = SECTION_CATEGORY[sectionId] ?? inferCategory(brand.nameHe, restrictions)
     const channelOf = (r: ListingRow) => (isHotel && infos.has(r.sid) ? channelOfNotes(infos.get(r.sid)!.notes) : undefined)
-    const branches: RaayonitBranch[] = list.map((r) => ({ name: cleanTitle(r.title), address: r.address, phone: r.phone, kosher: r.kosher || undefined, city: cityOf(r.address) || undefined, bookingChannel: channelOf(r), ...(infos.has(r.sid) ? { note: infos.get(r.sid)!.description ?? '' } : {}) }))
+    const branches: RaayonitBranch[] = list.map((r) => ({ name: cleanTitle(r.title), address: r.address, phone: r.phone, kosher: r.kosher || undefined, ...(r.kosher ? { kosherLevel: kosherLevelOf(r)! } : {}), city: cityOf(r.address) || undefined, bookingChannel: channelOf(r), ...(infos.has(r.sid) ? { note: infos.get(r.sid)!.description ?? '' } : {}) }))
     brands.push({
       key: brand.key, nameHe: brand.nameHe, nameEn: brand.nameEn, category, logoUrl: image,
       siteUrl: list.map((r) => r.website).find(Boolean) ?? '', restrictions, methods: inferMethods(restrictions), branches,
@@ -178,10 +185,11 @@ const normText = (s: string) => s.normalize('NFC').toLowerCase().replace(/[.‎�
 const placeKey = (b: { address?: string; name?: string }) => normText(b.address || '') || normText(b.name || '')
 
 /**
- * Sets `kosher: true` on a brand's branches that Raayonit's listing marks kosher. A business that has its own "רשתות" network page is skipped
+ * Sets `kosher: true` (and its level, "כשר" or "כשר למהדרין") on a brand's branches that Raayonit's listing marks kosher. A business that has its own "רשתות" network page is skipped
  * by `groupListing` (so it never appears twice), and the network page carries no kosher flag, so its kosher branches would be lost: this brings
- * them over from the listing rows of the same business (same alias, else same name), matched by address. It only ever adds `true`; a branch
- * the listing does not flag keeps whatever it had, and no phone, address or name is touched. Pure and idempotent.
+ * them over from the listing rows of the same business (same alias, else same name), matched by address. It only ever adds `true` or raises
+ * the level (mehadrin beats kosher, also when two rows list one address); a kosher branch with no level takes the listing's. A branch the
+ * listing does not flag keeps whatever it had, and no phone, address or name is touched. Pure and idempotent.
  */
 export function applyListingKosher<T extends RaayonitBrand>(brands: readonly T[], rows: readonly ListingRow[]): T[] {
   const kosherRows = rows.filter((r) => r.kosher && !isSuspended(r.title))
@@ -194,13 +202,17 @@ export function applyListingKosher<T extends RaayonitBrand>(brands: readonly T[]
       return (own !== null && alias === own) || normText(listed.nameHe) === normText(brand.nameHe) || (!!listed.nameEn && normText(listed.nameEn) === normText(brand.nameEn))
         || (stem !== null && normText(stem) === normText(brand.nameHe))
     }
-    const places = new Set(kosherRows.filter(sameBusiness).map(placeKey))
+    const places = new Map<string, KosherLevel>()
+    for (const r of kosherRows.filter(sameBusiness)) places.set(placeKey(r), stricterLevel(places.get(placeKey(r)), kosherLevelOf(r))!)
     if (places.size === 0) return brand
     let changed = false
     const branches = brand.branches.map((b) => {
-      if (b.kosher === true || !places.has(placeKey(b))) return b
+      const listed = places.get(placeKey(b))
+      if (!listed) return b
+      const level = stricterLevel(kosherLevelOf(b), listed)!
+      if (b.kosher === true && b.kosherLevel === level) return b
       changed = true
-      return { ...b, kosher: true }
+      return { ...b, kosher: true, kosherLevel: level }
     })
     return changed ? { ...brand, branches } : brand
   })

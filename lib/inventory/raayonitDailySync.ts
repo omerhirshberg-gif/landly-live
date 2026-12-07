@@ -2,7 +2,7 @@ import 'server-only'
 import { FieldValue, Timestamp, type Firestore } from 'firebase-admin/firestore'
 import { officialBrandName } from './raayonitBrandNames'
 import { indexUrl, networkUrl, parseNetworkIndex, parseNetworkPage, RAAYONIT_BASE, RAAYONIT_VOUCHER_NUM, type RaayonitBrand } from './raayonitCatalog'
-import { bundledCatalog, syncRaayonitCatalog, type SnapshotBrand, type TranslateBatch } from './raayonitCatalogSync'
+import { backfillHotelChannels, bundledCatalog, syncRaayonitCatalog, type SnapshotBrand, type TranslateBatch } from './raayonitCatalogSync'
 import { classifyAdded, diffCatalog, identitiesOf, isArchivedCard, parseLiveDirectory, type AddedKind, type CatalogDiff, type ExistingCard, type LiveDirectory, type LiveEntry } from './raayonitLiveDiff'
 import { brandOfRow, groupListing, isSuspended, parseSupplierInfo, type ListingRow, type SupplierInfo } from './raayonitListing'
 import { finalizeCatalog } from './raayonitSanitize'
@@ -52,6 +52,8 @@ export interface SyncReport {
   logId?: string
   status: SyncStatus
   dry: boolean
+  /** Hotel cards that had no booking channel and got one from Raayonit tonight (lib/inventory/raayonitCatalogSync.ts). */
+  hotelChannels?: { written: number; skipped: string[] }
   abortReason?: string
   /** The NetworkNum keys that matched no card when the unknown-pages guard fired (the abort reason lists the first of them). */
   unresolved?: string[]
@@ -85,6 +87,8 @@ export interface DailySyncDeps {
 }
 
 export interface DailySyncOptions {
+  /** Fill in the booking channel of hotel cards that have none (default on). Off in tests whose fake directory has no hotel panes. */
+  hotelChannels?: boolean
   dry?: boolean
   /** Take the day's lock: a run that already succeeded today (or is running) is skipped. The cron sets it; the admin button does not. */
   guarded?: boolean
@@ -123,7 +127,7 @@ const cardOf = (id: string, d: FirebaseFirestore.DocumentData): ExistingCard => 
   category: typeof d.category === 'string' ? d.category : undefined,
   branchLocks: d.branchLocks && typeof d.branchLocks === 'object' ? (d.branchLocks as Record<string, 'keep' | 'removed'>) : undefined,
   reviewedHashes: Array.isArray(d.reviewedHashes) ? d.reviewedHashes.filter((h: unknown): h is string => typeof h === 'string') : undefined,
-  branches: Array.isArray(d.branches) ? d.branches.filter((b: unknown): b is Record<string, unknown> => !!b && typeof b === 'object').map((b: Record<string, unknown>) => ({ name: String(b.name ?? ''), address: String(b.address ?? ''), phone: String(b.phone ?? ''), kosher: b.kosher === true })) : undefined,
+  branches: Array.isArray(d.branches) ? d.branches.filter((b: unknown): b is Record<string, unknown> => !!b && typeof b === 'object').map((b: Record<string, unknown>) => ({ name: String(b.name ?? ''), address: String(b.address ?? ''), phone: String(b.phone ?? ''), kosher: b.kosher === true, ...(b.kosher === true && (b.kosherLevel === 'kosher' || b.kosherLevel === 'mehadrin') ? { kosherLevel: b.kosherLevel } : {}) })) : undefined,
 })
 
 export async function readExisting(db: Firestore): Promise<ExistingCard[]> {
@@ -338,6 +342,15 @@ export async function runDailySync(db: Firestore, options: DailySyncOptions = {}
     const built: SnapshotBrand[] = []
     const reuse = new Map<string, string>()
     const report: SyncReport = { ...base, counts, print: printReport, ...(drift ? { drift } : {}), redundant: redundant.map((r) => ({ id: r.card.id, key: r.card.sourceKey.replace(/^raayonit:/, ''), nameHe: r.card.brandName, coveredBy: r.coveredBy, retired: !dry })) }
+    // 2c. A hotel card with no booking channel yet (written before the channel existed) gets it from its live "הערות" box: only those cards,
+    // so a normal night reads no extra pane. Never blocks the run.
+    if (!dry && options.hotelChannels !== false) {
+      try {
+        const readPane = async (row: ListingRow) => (await detailPanes(fetcher, [row])).get(row.sid) ?? null
+        const hotels = await backfillHotelChannels(db, { live, members, readPane })
+        if (hotels.missing > 0) report.hotelChannels = { written: hotels.written, skipped: hotels.skipped.map((x) => `${x.nameHe}: ${x.reason}`) }
+      } catch (err) { console.error('[raayonit-sync] hotel channel backfill failed', err) }
+    }
     const liveOthers = existing.filter((c) => !retiredIds.has(c.id))
     const wanted = [...diff.added.map((entry) => ({ entry, card: null as ExistingCard | null })), ...diff.reactivated]
     for (const { entry, card } of wanted) {

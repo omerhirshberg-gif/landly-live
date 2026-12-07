@@ -2,8 +2,8 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { Suspense } from 'react'
-import { useRouter, useSearchParams } from 'next/navigation'
-import Link from 'next/link'
+import { useRouter, useSearchParams } from '@/lib/admin/adminNavigation'
+import Link from '@/components/admin/AdminLink'
 import { adminFetch } from '@/lib/admin/adminSession'
 import OfferFormFields, { NationwideField, StoresField, EMPTY_OFFER_TRANSLATIONS, EMPTY_VOUCHER_TERMS, voucherTermsPayload, type OfferFormValue } from '@/components/admin/OfferFormFields'
 import { useAdminCrumbs, useAdminParent } from '@/components/admin/AdminCrumbContext'

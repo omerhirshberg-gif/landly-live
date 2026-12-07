@@ -1,13 +1,12 @@
 'use client'
 
-import { useEffect, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import LocationSheet from '@/components/discover/LocationSheet'
 import PerksFilterMenu from '@/components/perks/PerksFilterMenu'
 import PerksSearchBar from '@/components/perks/PerksSearchBar'
 import { usePerksUrlContext } from '@/components/perks/PerksUrlStateContext'
 import type { OfferKind } from '@/lib/offers/offerKind'
-import { setHomeQuery } from '@/lib/perks/homeQueryStore'
 import { DEFAULT_PERK_SORT, type CategoryFilter, type PerkMethodFilter, type PerkMinDiscount, type PerkSort } from '@/lib/perks/perksFilter'
 
 interface ViewProps {
@@ -63,7 +62,7 @@ function BarView({ query, onQueryChange, onSubmit, onFilterDone, ...filters }: V
 }
 
 // On /categories the bar edits the page's own URL state, live. Everywhere else
-// (Home, an offer, Wishlist, My Pass, the New and Best Sellers lists) it holds
+// (an offer, Wishlist, My Pass, the New and Best Sellers lists) it holds
 // a draft and takes the member to /categories with it: Enter in the search, or
 // Done in the filter menu.
 function NavigatingBar() {
@@ -75,8 +74,6 @@ function NavigatingBar() {
   const [kind, setKind] = useState<OfferKind | 'all'>('all')
   const [brand, setBrand] = useState('')
   const [category, setCategory] = useState<CategoryFilter>('all')
-  // Home shows what is typed as it is typed (components/home/HomeSearchResults.tsx).
-  useEffect(() => { setHomeQuery(query); return () => setHomeQuery('') }, [query])
 
   const go = () => {
     const params = new URLSearchParams()

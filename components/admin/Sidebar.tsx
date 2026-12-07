@@ -2,8 +2,8 @@
 
 import { AdminBrand } from './AdminBrand'
 import { useEffect, useRef } from 'react'
-import Link from 'next/link'
-import { usePathname } from 'next/navigation'
+import Link from '@/components/admin/AdminLink'
+import { usePathname } from '@/lib/admin/adminNavigation'
 import WhatsAppBadge from './WhatsAppBadge'
 import { useRaayonitReviewCount } from '@/lib/admin/raayonitReviewCount'
 import { useAdminT, type AdminKey } from '@/lib/admin/translations'

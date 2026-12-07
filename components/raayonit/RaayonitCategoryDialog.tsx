@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Search, X } from 'lucide-react'
+import { BadgeCheck, Search, X } from 'lucide-react'
 import { useLang } from '@/lib/i18n/useLang'
 import { useBodyScrollLock } from '@/lib/useBodyScrollLock'
 import { useSheetDrag } from '@/lib/useSheetDrag'
@@ -11,20 +11,31 @@ import type { OfferDocument } from '@/lib/firebase/offers'
 import { normalizeQuery } from '@/lib/perks/perksFilter'
 import { raayonitCategoriesOf, raayonitCategoryOf, raayonitCategoryShortName, type RaayonitCategoryId } from '@/lib/offers/raayonitCategories'
 import { chainMatchesSearch } from '@/lib/offers/raayonitRegions'
+import { hasKashrut, KASHRUT_FILTERS, matchesKashrut, type KashrutFilter } from '@/lib/offers/kosher'
+import { KASHRUT_FILTER_LABEL_KEYS } from './RaayonitFilterMenu'
 import RailArrows, { useRail } from '@/components/offers/RailArrows'
 import ChainTile from './ChainTile'
 
 // A category's full list (native: landly-mobile/src/components/RaayonitCategorySheet.tsx), opened by the row's "Show all": a bottom sheet on phones,
-// a centred dialog from 768px, with the same scrim, rise and Escape / outside-tap close as the Filter panel.
-export default function RaayonitCategoryDialog({ title, offers, onClose, initialQuery = '', initialSub = 'all', onLeave }: { title: string; offers: OfferDocument[]; onClose: () => void; /** The list's search and category pill as the member left them (restored on Back). */ initialQuery?: string; initialSub?: string; /** A business was tapped: the hub leaves a ticket with the search and pill so Back reopens this list. */ onLeave?: (query: string, sub: string) => void }) {
+// a centred dialog from 768px, with the same scrim, rise and Escape / outside-tap close as the Filter panel. Under the search, a compact Kashrut
+// control (All / Kosher / Kosher Mehadrin): the hub's own filter when the hub passes `onKashrutChange`, else this list's alone.
+export default function RaayonitCategoryDialog({ title, offers, onClose, initialQuery = '', initialSub = 'all', onLeave, kashrut: hubKashrut, onKashrutChange }: { title: string; offers: OfferDocument[]; onClose: () => void; /** The hub's Kashrut filter and where a change goes (the hub's rows and count follow it). */ kashrut?: KashrutFilter; onKashrutChange?: (k: KashrutFilter) => void; /** The list's search and category pill as the member left them (restored on Back). */ initialQuery?: string; initialSub?: string; /** A business was tapped: the hub leaves a ticket with the search and pill so Back reopens this list. */ onLeave?: (query: string, sub: string) => void }) {
   const { t, lang } = useLang()
   const [query, setQuery] = useState(initialQuery)
   const [category, setCategory] = useState<RaayonitCategoryId | 'all'>(() => (initialSub !== 'all' && offers.some((o) => raayonitCategoriesOf(o).includes(initialSub as RaayonitCategoryId)) ? (initialSub as RaayonitCategoryId) : 'all'))
   // A list spanning several categories (the details page's every business) can be narrowed by category; one category's own list has nothing to narrow.
   const categories = useMemo(() => [...new Set(offers.map((o) => raayonitCategoryOf(o)))], [offers])
+  const [ownKashrut, setOwnKashrut] = useState<KashrutFilter>(hubKashrut ?? 'all')
+  const kashrut = onKashrutChange ? hubKashrut ?? 'all' : ownKashrut
+  const setKashrut = (k: KashrutFilter) => (onKashrutChange ? onKashrutChange(k) : setOwnKashrut(k))
   const q = normalizeQuery(query)
   const pills = useRail<HTMLDivElement>(categories.length)
-  const shown = useMemo(() => offers.filter((o) => (category === 'all' || raayonitCategoriesOf(o).includes(category)) && chainMatchesSearch(o, q, t, lang)), [offers, category, q, t, lang])
+  // Kashrut is offered only when this list (after its category pill, before the search) has a kosher venue: never on hotels or spas, and a pick
+  // made on a food list never empties one without. The search is left out, so the control does not come and go while typing.
+  const inCategory = useMemo(() => offers.filter((o) => category === 'all' || raayonitCategoriesOf(o).includes(category)), [offers, category])
+  const kashrutShown = useMemo(() => hasKashrut(inCategory), [inCategory])
+  const applied = kashrutShown ? kashrut : 'all'
+  const shown = useMemo(() => inCategory.filter((o) => matchesKashrut(o, applied) && chainMatchesSearch(o, q, t, lang)), [inCategory, applied, q, t, lang])
   const isSheet = useIsSheet()
   const panelRef = useRef<HTMLDivElement>(null)
   const titleId = useId()
@@ -52,6 +63,19 @@ export default function RaayonitCategoryDialog({ title, offers, onClose, initial
         <Search aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-400" strokeWidth={2} />
         <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('raayonit_search_business')} aria-label={t('raayonit_search_business')} className="min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-slate-400" />
       </label>
+      {kashrutShown && <div role="radiogroup" aria-label={t('filter_kashrut')} className="mb-3 flex shrink-0 gap-1 rounded-xl bg-slate-100 p-[3px] sm:max-w-md">
+        {KASHRUT_FILTERS.map((k) => {
+          const on = applied === k
+          return (
+            <button key={k} type="button" role="radio" aria-checked={on} aria-label={k === 'kosher' ? `${t('branch_kosher')}, ${t('filter_kashrut_kosher_hint')}` : undefined} onClick={() => setKashrut(k)}
+              className={`flex min-h-[38px] min-w-0 flex-1 items-center justify-center gap-1 rounded-[9px] px-1.5 py-1 text-center text-[13px] leading-4 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${on ? 'bg-white font-bold text-emerald-700 shadow-sm' : 'font-semibold text-slate-600 [@media(hover:hover)]:hover:text-ink'}`}>
+              {k !== 'all' && <BadgeCheck aria-hidden="true" className={`hidden h-3.5 w-3.5 shrink-0 sm:block ${on ? 'text-emerald-700' : 'text-slate-500'}`} strokeWidth={1.75} />}
+              {/* A phone drops the icons and lets a long label ("Kosher Mehadrin", "Кошерно (мехадрин)") take two lines, never an ellipsis. */}
+              <span className="line-clamp-2">{t(KASHRUT_FILTER_LABEL_KEYS[k])}</span>
+            </button>
+          )
+        })}
+      </div>}
       {categories.length > 1 && (
         <div className="mb-3 flex h-11 shrink-0 items-center gap-2">
         <div ref={pills.ref} onScroll={pills.measure} role="radiogroup" aria-label={t('raayonit_filter_btn')} className="-mx-1 flex h-11 min-w-0 flex-1 items-center gap-2 overflow-x-auto py-1 ps-1 pe-6 [scrollbar-width:none]">

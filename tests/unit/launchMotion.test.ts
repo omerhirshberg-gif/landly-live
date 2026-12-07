@@ -123,20 +123,18 @@ describe('tab bar boundary', () => {
     const tabs = await read('app/(tabs)/_layout.tsx')
     expect(tabs).toContain("Platform.OS === 'ios' && iosVersion < 26")
     expect(tabs).toContain("{ disableTransparentOnScrollEdge: true, blurEffect: 'systemChromeMaterial' as const, shadowColor: colors.border }")
-    expect(tabs).toContain('<NativeTabs tintColor={colors.brand} screenListeners={{ tabPress: () => tick() }} {...androidBar} {...iosEdgeBar}>')
+    expect(tabs).toContain("<NativeTabs unstable_nativeProps={{ direction: 'ltr' }} tintColor={colors.brand} screenListeners={{ tabPress: () => tick() }} {...iosEdgeBar}>")
   })
 
-  it('draws a hairline over the Android bar on its surfaceContainer', async () => {
-    const tabs = await read('app/(tabs)/_layout.tsx')
-    expect(tabs).toContain('backgroundColor: colors.surfaceContainer')
-    expect(tabs).toContain('bottom: ANDROID_BAR_HEIGHT + insets.bottom')
-    expect(tabs).toContain('height: StyleSheet.hairlineWidth, backgroundColor: colors.border')
-    expect(tabs).toMatch(/<View pointerEvents="none" style=\{\[styles\.androidDivider/)
+  it('gives Android the shared JS bar, with the tab haptic', async () => {
+    const android = await read('app/(tabs)/_layout.android.tsx')
+    expect(android).toContain('<JsTabsLayout onTabPress={tick} />')
   })
 
-  it('keeps the web bar white with a border line', async () => {
-    const web = await read('app/(tabs)/_layout.web.tsx')
-    expect(web).toContain("bar: { direction: 'ltr', backgroundColor: colors.white, borderTopWidth: 1, borderTopColor: colors.border }")
+  it('keeps the web and Android bar white with a border line', async () => {
+    expect(await read('app/(tabs)/_layout.web.tsx')).toContain('<JsTabsLayout />')
+    const bar = await read('components/tabs/JsTabsLayout.tsx')
+    expect(bar).toContain("bar: { direction: 'ltr', backgroundColor: colors.white, borderTopWidth: 1, borderTopColor: colors.border }")
   })
 })
 

@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import { useParams } from 'next/navigation'
+import { useParams } from '@/lib/admin/adminNavigation'
 import { adminFetch } from '@/lib/admin/adminSession'
 import { formatIsraeliDate, formatIsraeliDateTime } from '@/lib/admin/formatDate'
 import Alert from '@/components/admin/Alert'

@@ -9,6 +9,7 @@ import { isolateLtr } from '@shared/home/superShowcase'
 import { useLocalizedContent } from '@shared/i18n/useLocalizedContent'
 import { isolateNumbersNoBreak } from '@shared/inventory/raayonitRedemption'
 import { chainLayout } from '@shared/offers/chainLayout'
+import { firstPhone, normalizeWebsiteUrl } from '@shared/offers/contact'
 import { isFlagship } from '@shared/offers/discoverTab'
 import { raayonitCategoryName, raayonitCategoryOf } from '@shared/offers/raayonitCategories'
 import { locationNoticeKind } from '@shared/offers/locationVisibility'
@@ -23,9 +24,12 @@ import AppText from './AppText'
 import BranchStrip from './BranchStrip'
 import BrandStrip from './BrandStrip'
 import Button from './Button'
+import { kashrutIsShort } from '@shared/offers/kosher'
 import ContactActions from './ContactActions'
+import RedemptionBadge from './RedemptionBadge'
 import ContentText from './ContentText'
 import LineIcon from './LineIcon'
+import { KashrutStatus } from './KashrutStatus'
 import DirectionalIcon from './DirectionalIcon'
 import OfferTags from './OfferTags'
 import RaayonitChainNotes from './RaayonitChainNotes'
@@ -42,8 +46,8 @@ import { colors } from '../theme'
 const ISSUER_LOGO = require('../../assets/images/raayonit-logo.png') as ImageSourcePropType
 
 // A participating Raayonit chain's screen (web: components/offers/ChainOfferView.tsx). It is not a voucher for this one store: no price, no
-// discount ribbon, no denomination picker and no store-specific Buy. One column: the venue (logo, name, "Accepts Raayonit Card", website and
-// phone), the participating branches, how to redeem and the fine print, then a pinned action that opens the Raayonit Card page (/raayonit).
+// discount ribbon, no denomination picker and no store-specific Buy. One column: the venue (logo on top, name, "Accepts Raayonit Card", its
+// kashrut, website and phone), the participating branches, how to redeem and the fine print, then a pinned action that opens the Raayonit Card page (/raayonit).
 export default function ChainOfferView({ offer }: { offer: OfferDocument }) {
   const { t, lang } = useLang()
   const insets = useSafeAreaInsets()
@@ -59,7 +63,8 @@ export default function ChainOfferView({ offer }: { offer: OfferDocument }) {
   const flagship = useMemo(() => (all ?? []).find(isFlagship) ?? null, [all])
   const total = useMemo(() => roundedCount((all ?? []).filter((o) => o.fulfillmentType === 'raayonit_pool' && !isFlagship(o)).length), [all])
   const cta = t('chain_card_cta').replace('{price}', isolateLtr(`₪${raayonitStartPrice(flagship)}`))
-  const note = t('chain_card_note').replace('{count}+', isolateLtr(`${total}+`))
+  // One footnote: where else the card works, then who issues it ("Valid here and at 230+ chains · Issued by Raayonit Ltd.").
+  const footnote = `${t('chain_card_note_short').replace('{count}+', isolateLtr(`${total}+`))} · ${t('chain_issued_by')}`
   const seeAll = t('chain_all_chains').replace('{count}+', isolateLtr(`${total}+`))
   const openHub = () => router.push(RAAYONIT_HUB)
   // The buy button goes to the buy step (the card with its values), not the hub, as the hub's own "Order voucher" does.
@@ -74,6 +79,10 @@ export default function ChainOfferView({ offer }: { offer: OfferDocument }) {
   const own = offer.imageUrl?.trim() ? bundledBrandImage(offer.imageUrl) ?? (secureImageUrl(offer.imageUrl) ? { uri: secureImageUrl(offer.imageUrl) } : null) : null
   const logo = heroLogoSource(offer) ?? own ?? ISSUER_LOGO
 
+  // A hotel booked only through Raayonit shows Raayonit's reservations line in place of its own number.
+  const raayonitBooking = offer.bookingChannel === 'raayonit'
+  const kosher = (offer.kosherBranchCount ?? 0) > 0
+  const contact = !!normalizeWebsiteUrl(offer.websiteUrl) || raayonitBooking || !!firstPhone(offer.contactPhone)
   const noticeKind = locationNoticeKind(offer)
   const hasBranches = !!offer.branches?.length
   const hasList = hasBranches || noticeKind === 'chains' || noticeKind === 'stores' || (offer.perkScope === 'multi_chain' && chainBrands.length > 0)
@@ -81,6 +90,8 @@ export default function ChainOfferView({ offer }: { offer: OfferDocument }) {
   const numbered = instructions.text.trim() !== '' && steps.length > 1
   // Tablets and foldables (>= 600pt) lay the redeem card out in two columns; the column is wider there so each half reads comfortably.
   const wide = width >= 600
+  // One row with a hairline between the two when it fits: a short kashrut label, or a tablet. A longer one on a phone takes its own centred line.
+  const metaInline = kosher && (wide || kashrutIsShort(offer))
   const column = width >= 720 ? { maxWidth: wide && width >= 900 ? 920 : 720, width: '100%' as const, alignSelf: 'center' as const } : null
 
   // "How to redeem" and "Redemption terms" as one full-width editorial card; wide screens split it into two columns
@@ -145,21 +156,36 @@ export default function ChainOfferView({ offer }: { offer: OfferDocument }) {
       <View style={{ paddingLeft: insets.left, paddingRight: insets.right }}><ScreenHeader fallback="/perks" /></View>
       <ScrollView showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false} contentContainerStyle={[styles.content, { paddingLeft: paddingLeft + 16, paddingRight: paddingRight + 16, paddingBottom: 110 + insets.bottom }]}>
         <View style={[styles.stack, column]}>
-          <View style={styles.header}>
-            <View style={styles.logoBox}>
-              {logo && <BrandMedia source={logo} cover={offer.logoKind === 'photo'} recyclingKey={offer.id} inset={16} />}
+          {/* The venue card: its picture across the top, then three quiet bands under it: who it is (category, name), what holds here
+              (the card it accepts, its kashrut) as two icon rows, and how to reach it (two equal 44pt buttons) after a hairline. One muted
+              footnote closes it: where else the card works and who issues it. Web: components/offers/ChainOfferView.tsx. */}
+          <View style={[styles.header, wide && styles.headerWide]}>
+            {/* The hero picture across the card's whole width: 16:9 on a phone, 256pt tall from 600pt. Its frame is sized before the image
+                loads, so nothing below it moves. A venue photo fills it; a logo sits whole over its own soft blurred wash (BrandMedia). */}
+            <View style={[styles.media, wide && styles.mediaWide]}>
+              {logo && <BrandMedia source={logo} cover={offer.logoKind === 'photo'} recyclingKey={offer.id} inset={wide ? 32 : 24} />}
+              {/* How it is redeemed, pinned to the picture's top-start corner (left in English, right in Hebrew); the line under it keeps the category only. */}
+              <RedemptionBadge method={offer.redemptionMethod} modes={offer.redemptionModes} bookingChannel={offer.bookingChannel} />
             </View>
-            <OfferTags categoryName={raayonitCategoryName(raayonitCategoryOf(offer), lang)} category={offer.category} method={offer.redemptionMethod} modes={offer.redemptionModes} bookingChannel={offer.bookingChannel} />
-            <AppText autoDir accessibilityRole="header" style={styles.title}>{name.text}</AppText>
-            <View style={styles.badge}>
-              <LineIcon name="ticket" size={14} color={colors.brand} strokeWidth={1.75} />
-              <AppText style={styles.badgeText}>{t('businesses_accepts')}</AppText>
+            <View style={styles.identity}>
+              <OfferTags categoryName={raayonitCategoryName(raayonitCategoryOf(offer), lang)} category={offer.category} method={offer.redemptionMethod} modes={offer.redemptionModes} bookingChannel={offer.bookingChannel} showMethod={false} />
+              <AppText autoDir accessibilityRole="header" style={styles.title}>{name.text}</AppText>
             </View>
-            <AppText style={styles.note}>{note}</AppText>
-            <ContactActions websiteUrl={offer.websiteUrl} phone={offer.contactPhone} />
-            <View style={styles.issuer}>
+            {/* One centred metadata row under the title: the card it accepts, then (a hairline between them) its kashrut ("Kosher Mehadrin",
+                "Kosher Mehadrin 7 · Kosher 1 · of 8 branches"); a long kashrut line wraps under it as a whole. */}
+            <View style={[styles.meta, !metaInline && styles.metaStacked]}>
+              <View style={styles.metaRow}>
+                <LineIcon name="ticket" size={16} color={colors.brand} strokeWidth={1.75} />
+                <AppText style={styles.metaText}>{t('businesses_accepts')}</AppText>
+              </View>
+              {metaInline && <View style={styles.metaDivider} accessibilityElementsHidden importantForAccessibility="no" />}
+              <KashrutStatus offer={offer} inline oneLine style={styles.kashrut} />
+            </View>
+            {contact && <View style={styles.rule} />}
+            {contact && <ContactActions websiteUrl={offer.websiteUrl} phone={offer.contactPhone} raayonitBooking={raayonitBooking} equal />}
+            <View style={[styles.footnote, !contact && styles.footnoteRuled]}>
               {display && <View style={styles.issuerLogoFrame}><Image source={ISSUER_LOGO} style={styles.issuerLogo} resizeMode="contain" accessible={false} /></View>}
-              <AppText style={styles.issuerText}>{t('chain_issued_by')}</AppText>
+              <AppText style={styles.footnoteText}>{footnote}</AppText>
             </View>
           </View>
 
@@ -189,16 +215,26 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
   content: { paddingTop: 8 },
   stack: { gap: 16 },
-  header: { gap: 10, alignItems: 'flex-start', padding: 16, borderRadius: 24, borderCurve: 'continuous', borderWidth: 1, borderColor: '#E2E8F0', backgroundColor: '#FFFFFF' },
-  logoBox: { width: 144, height: 144, alignSelf: 'center', overflow: 'hidden', borderRadius: 20, borderCurve: 'continuous', borderWidth: 1, borderColor: '#E2E8F0', backgroundColor: '#EEF2F7' },
-  title: { fontSize: 26, lineHeight: 32, fontWeight: '900', letterSpacing: -0.5, color: colors.heading },
-  badge: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 5, borderRadius: 999, backgroundColor: colors.brandTint },
-  badgeText: { fontSize: 13, fontWeight: '600', color: colors.brand },
-  note: { fontSize: 14, lineHeight: 20, color: colors.textMuted },
-  issuer: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  issuerLogoFrame: { height: 30, paddingHorizontal: 3, borderRadius: 6, borderWidth: 1, borderColor: '#E2E8F0', backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
-  issuerLogo: { width: 14, height: 24 },
-  issuerText: { fontSize: 12, color: colors.textMuted },
+  // 16pt between the bands, 20pt inside the frame (24pt from 600pt); the picture and the name are centred, the icon rows hug their content.
+  header: { gap: 16, alignItems: 'stretch', padding: 20, borderRadius: 24, borderCurve: 'continuous', borderWidth: 1, borderColor: '#E2E8F0', backgroundColor: '#FFFFFF', shadowColor: '#000000', shadowOpacity: 0.04, shadowRadius: 15, shadowOffset: { width: 0, height: 8 }, elevation: 1 },
+  headerWide: { padding: 24 },
+  media: { alignSelf: 'stretch', aspectRatio: 16 / 9, overflow: 'hidden', borderRadius: 16, borderCurve: 'continuous', borderWidth: StyleSheet.hairlineWidth, borderColor: '#E2E8F0', backgroundColor: '#EEF2F7' },
+  mediaWide: { aspectRatio: undefined, height: 256 },
+  identity: { alignItems: 'center', gap: 2 },
+  title: { fontSize: 24, lineHeight: 30, fontWeight: '800', letterSpacing: -0.4, color: colors.heading, textAlign: 'center' },
+  meta: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', columnGap: 10, rowGap: 4 },
+  metaStacked: { flexDirection: 'column', flexWrap: 'nowrap', rowGap: 6 },
+  metaRow: { flexDirection: 'row', alignItems: 'center', gap: 6, maxWidth: '100%' },
+  metaText: { flexShrink: 1, fontSize: 14, lineHeight: 20, fontWeight: '600', color: colors.brand },
+  metaDivider: { width: StyleSheet.hairlineWidth * 2, height: 14, backgroundColor: '#CBD5E1' },
+  kashrut: { alignSelf: 'auto', alignItems: 'center', gap: 6, maxWidth: '100%' },
+  rule: { height: StyleSheet.hairlineWidth, backgroundColor: '#E2E8F0' },
+  footnote: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  // No buttons: the hairline moves above the footnote, so it still stands apart from the rows over it.
+  footnoteRuled: { paddingTop: 16, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: '#E2E8F0' },
+  issuerLogoFrame: { height: 22, paddingHorizontal: 2, borderRadius: 5, borderWidth: 1, borderColor: '#E2E8F0', backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
+  issuerLogo: { width: 10, height: 18 },
+  footnoteText: { flexShrink: 1, fontSize: 12, lineHeight: 16, color: colors.textMuted, textAlign: 'center' },
   card: { gap: 12, padding: 16, borderRadius: 24, borderCurve: 'continuous', borderWidth: 1, borderColor: '#E2E8F0', backgroundColor: '#FFFFFF' },
   h2: { fontSize: 18, lineHeight: 24, fontWeight: '800', letterSpacing: -0.3, color: colors.heading },
   body: { fontSize: 15, lineHeight: 22, color: colors.textStrong },

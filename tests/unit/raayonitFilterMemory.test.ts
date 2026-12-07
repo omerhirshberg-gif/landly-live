@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearFiltersOnUnload, isReloadNavigation, readFilters, readModal, rememberModal, writeFilters } from '@/lib/offers/raayonitFilterMemory'
 
-const saved = { category: 'food', mode: 'online' }
+const saved = { categories: ['food'], mode: 'online' }
 
 function stubStorage() {
   const store = new Map<string, string>()
@@ -33,10 +33,34 @@ describe('isReloadNavigation', () => {
 })
 
 describe('readFilters', () => {
+  it('migrates a memory written before multi-select (one `category`) to `categories`', () => {
+    vi.stubGlobal('performance', navType('back_forward'))
+    sessionStorage.setItem('landly_raayonit_filters', JSON.stringify({ category: 'cafes-restaurants', mode: 'in_store', kashrut: 'mehadrin' }))
+    expect(readFilters()).toEqual({ categories: ['cafes-restaurants'], mode: 'in_store', kashrut: 'mehadrin' })
+    sessionStorage.setItem('landly_raayonit_filters', JSON.stringify({ category: 'all', mode: 'all' }))
+    expect(readFilters()).toEqual({ categories: [], mode: 'all' })
+  })
+  it('keeps several categories, and drops blanks, "all" and repeats', () => {
+    vi.stubGlobal('performance', navType('back_forward'))
+    writeFilters({ categories: ['hotels', 'cafes-restaurants'], mode: 'all' })
+    expect(readFilters()).toEqual({ categories: ['hotels', 'cafes-restaurants'], mode: 'all' })
+    sessionStorage.setItem('landly_raayonit_filters', JSON.stringify({ categories: ['spa', '', 'all', 'spa', 7], mode: 'all' }))
+    expect(readFilters()?.categories).toEqual(['spa'])
+  })
+  it('reads a memory with no categories at all as none', () => {
+    vi.stubGlobal('performance', navType('back_forward'))
+    sessionStorage.setItem('landly_raayonit_filters', JSON.stringify({ mode: 'online' }))
+    expect(readFilters()).toBeNull()
+  })
   it('restores on back_forward', () => {
     vi.stubGlobal('performance', navType('back_forward'))
     writeFilters(saved)
     expect(readFilters()).toEqual(saved)
+  })
+  it('restores the Kashrut filter with the rest', () => {
+    vi.stubGlobal('performance', navType('back_forward'))
+    writeFilters({ ...saved, kashrut: 'mehadrin' })
+    expect(readFilters()).toEqual({ ...saved, kashrut: 'mehadrin' })
   })
   it('resets and forgets on reload (filters written by an earlier page load)', () => {
     vi.stubGlobal('performance', navType('reload'))

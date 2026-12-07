@@ -142,6 +142,15 @@ describe('merging the members into the network brand', () => {
     expect(merged.restrictions).toEqual(expect.arrayContaining(['בתיאום מראש בלבד', 'לא כולל סופי שבוע']))
     expect(mergeNetworkMembers(merged, [member])).toEqual(merged)
   })
+  it('takes a member\'s "כשר למהדרין" level, keeps the stricter of two levels, and stays idempotent', () => {
+    const strict: RaayonitBrand = { ...member, branches: member.branches.map((b, i) => (i === 2 ? { ...b, kosher: true, kosherLevel: 'mehadrin' as const } : i === 3 ? { ...b, kosher: true, kosherLevel: 'kosher' as const } : b)) }
+    const out = mergeNetworkMembers(base, [strict])
+    expect(out.branches.find((b) => b.name === 'מלון סבוי')).toMatchObject({ kosher: true, kosherLevel: 'mehadrin' })
+    expect(out.branches.filter((b) => b.kosherLevel === 'kosher')).toHaveLength(1)
+    const lower: RaayonitBrand = { ...member, branches: member.branches.map((b, i) => (i === 2 ? { ...b, kosher: true, kosherLevel: 'kosher' as const } : b)) }
+    expect(mergeNetworkMembers(out, [lower]).branches.find((b) => b.name === 'מלון סבוי')?.kosherLevel).toBe('mehadrin')
+    expect(mergeNetworkMembers(out, [strict])).toEqual(out)
+  })
 })
 
 describe('the redundant-network guard keeps a spa network that sits in hotels', () => {

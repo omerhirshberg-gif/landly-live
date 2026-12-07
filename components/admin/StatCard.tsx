@@ -1,4 +1,4 @@
-import Link from 'next/link'
+import Link from '@/components/admin/AdminLink'
 import Card from './Card'
 import { useAdminT } from '@/lib/admin/translations'
 

@@ -1,6 +1,6 @@
 'use client'
 
-import Link from 'next/link'
+import Link from '@/components/admin/AdminLink'
 import { useAdminTrail } from './AdminCrumbContext'
 import { useAdminT } from '@/lib/admin/translations'
 

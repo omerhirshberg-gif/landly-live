@@ -2,6 +2,7 @@
 // is an httpOnly cookie set at login, which page scripts never see and every
 // same-origin admin call carries on its own; this module only tracks whether
 // AdminGate has confirmed it (GET /api/admin/session) and ends it on logout.
+import { adminHref } from './adminNavigation'
 
 // Where sessions were kept before the cookie (one tab, cleared with it); removed on sight.
 const LEGACY_SESSION_KEY = 'landly_admin_session'
@@ -47,7 +48,7 @@ export async function logoutAdmin(): Promise<void> {
 /** After a 401 (expired, tampered, or missing session): back to login. A hard navigation, so this works from any call site. */
 export function sendToLogin(): void {
   signedIn = false
-  window.location.href = '/admin/login'
+  window.location.href = adminHref('/admin/login')
 }
 
 // Shared by every admin page: the session cookie goes along on its own; a

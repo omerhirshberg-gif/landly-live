@@ -28,7 +28,7 @@ export const SOURCE_READS = ['offers', 'businessChanges', 'raayonit_sync_logs', 
 export const NEVER_READ = ['users', 'orders', 'vouchers', 'couponPools', 'couponCodes', 'redemptions', 'payments', 'ledger'] as const
 
 export const OFFER_CONTENT_FIELDS = [
-  'perkScope', 'universalRedemptionGuide', 'brandName', 'businessName', 'participatingChains', 'chainsCount', 'kosherBranchCount', 'branches', 'isNationwide',
+  'perkScope', 'universalRedemptionGuide', 'brandName', 'businessName', 'participatingChains', 'chainsCount', 'kosherBranchCount', 'mehadrinBranchCount', 'branches', 'isNationwide',
   'fulfillmentType', 'location', 'geo', 'city', 'address', 'businessLogoUrl', 'imageUrl', 'logoKind', 'title', 'description', 'originalPrice', 'offerPrice',
   'category', 'redemptionTerms', 'redemptionMethod', 'redemptionModes', 'bookingChannel', 'redemptionInstructions', 'sourceKey', 'raayonitCategory',
   'source', 'sourceUrl', 'websiteUrl', 'contactPhone', 'translations', 'businessTranslations', 'validityDays',

@@ -96,7 +96,7 @@ const noMail: DailySyncDeps['notify'] = async () => 'none'
 const KNOWN = BRANDS.find((b) => /^\d+$/.test(b.key) === false && b.key.startsWith('l-') && !b.key.startsWith('l-s') && !!b.logoFile && knownCategory(b.nameHe, b.nameEn) && officialBrandName(b.nameHe, 'en') !== null && /^\S+( \S+)?$/.test(b.nameHe) && HTML.includes(`>${b.nameHe}<`))!
 
 let fake: FakeDb
-const run = (opts: Parameters<typeof runDailySync>[1] = {}, page = HTML, deps: DailySyncDeps = {}) => runDailySync(dbOf(fake), opts, { fetcher: fetcherOf(page), now: () => NOW, notify: noMail, ...deps })
+const run = (opts: Parameters<typeof runDailySync>[1] = {}, page = HTML, deps: DailySyncDeps = {}) => runDailySync(dbOf(fake), { hotelChannels: false, ...opts }, { fetcher: fetcherOf(page), now: () => NOW, notify: noMail, ...deps })
 beforeEach(() => { fake = new FakeDb(); seedCards(fake) })
 
 describe('parsing the live directory', () => {
@@ -152,7 +152,7 @@ describe('a brand added', () => {
     // A business Raayonit lists under a name no rule knows, with no card of ours yet (its row is renamed; matching is by Raayonit's own key).
     fake = new FakeDb(); seedCards(fake, (b) => b.nameHe === 'קפה פולה')
     const page = HTML.replaceAll('קפה פולה', 'מסעדת הניסוי')
-    const r = await runDailySync(dbOf(fake), {}, { fetcher: fetcherOf(page, printWith(['מסעדת הניסוי'])), now: () => NOW, notify: noMail })
+    const r = await runDailySync(dbOf(fake), { hotelChannels: false }, { fetcher: fetcherOf(page, printWith(['מסעדת הניסוי'])), now: () => NOW, notify: noMail })
     expect(r.counts).toMatchObject({ added: 1, addedKnown: 0, pendingReview: 1, archived: 0 })
     expect(fake.offerWrites()).toHaveLength(0)
     expect(fake.changes().find((c) => c.kind === 'added')).toMatchObject({ status: 'pending', nameHe: 'מסעדת הניסוי', payload: { known: false } })

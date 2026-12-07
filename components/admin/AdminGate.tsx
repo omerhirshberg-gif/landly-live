@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { usePathname, useRouter } from 'next/navigation'
+import { usePathname, useRouter } from '@/lib/admin/adminNavigation'
 import { checkAdminSession, isSignedIn } from '@/lib/admin/adminSession'
 import { announceNeedsReply } from '@/lib/admin/needsReply'
 

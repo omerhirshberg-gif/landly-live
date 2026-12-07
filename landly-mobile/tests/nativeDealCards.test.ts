@@ -142,7 +142,7 @@ describe('native perk card layout', () => {
     // The card carries no method or category tag (it would crowd the discount badge); the offer page and the pass state it.
     expect(card).not.toContain('<OfferTags')
     expect(card).not.toContain('styles.method')
-    expect(read('app/offer/[offerId].tsx')).toContain('<OfferTags category={offer.category} method={offer.redemptionMethod} modes={offer.redemptionModes} />')
+    expect(read('app/offer/[offerId].tsx')).toContain('<OfferTags category={offer.category} method={offer.redemptionMethod} modes={offer.redemptionModes} showMethod={false} />')
   })
 
   it('fades the photo in over 180ms, and floats the logo box on the hero’s corner, the title under it', () => {
@@ -221,7 +221,9 @@ describe('the perk page’s logo badge', () => {
   it('draws the chips compact, softly rounded and text only, in one shape', () => {
     const offer = page()
     expect(offer).toContain("chip: { flexDirection: 'row', alignItems: 'center', borderRadius: radius.sm, borderCurve: 'continuous', paddingHorizontal: 10, paddingVertical: 4 }")
-    expect(offer.match(/<View style=\{\[styles\.chip, /g)).toHaveLength(2)
+    // One chip (what remains): kashrut has its own status line under the title (KashrutStatus).
+    expect(offer.match(/<View style=\{\[styles\.chip, /g)).toHaveLength(1)
+    expect(offer).toContain('<KashrutStatus offer={offer}')
     expect(offer).not.toContain('<Emoji')
   })
 })

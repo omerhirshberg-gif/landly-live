@@ -23,6 +23,10 @@ const LANDMARKS: readonly (readonly [string, string, string])[] = [
   ['כרם התימנים', 'Kerem HaTeimanim', 'Керем ха-Тейманим'],
   ['שרונה', 'Sarona', 'Сарона'],
   ['פלורנטין', 'Florentin', 'Флорентин'],
+  // Tel Aviv's Hatikva Quarter ("שכונת התקווה"), the home of the Avazi restaurants.
+  ['התקווה', 'Hatikva', 'ха-Тиква'],
+  // The Avazi family's restaurants: alone in prose ("יהודה אווזי", "רשת מסעדות אווזי") the word would otherwise be read literally ("geese").
+  ['אווזי', 'Avazi', 'Авази'],
   ['נווה צדק', 'Neve Tzedek', 'Неве-Цедек'],
   ['רוטשילד', 'Rothschild', 'Ротшильд'],
   ['דיזנגוף', 'Dizengoff', 'Дизенгоф'],

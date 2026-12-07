@@ -61,7 +61,10 @@ export interface OfferDocument {
   chainsCount?: number
   // Multi-denomination (Raayonit): one purchasable variant per voucher stock, cheapest first; the classic price fields are the first one.
   variants?: OfferVariant[]
+  /** Raayonit cards: kosher branches of both levels ("כשר" and "כשר למהדרין"). */
   kosherBranchCount?: number
+  /** Raayonit cards: the "כשר למהדרין" branches among `kosherBranchCount`; absent on a card written before levels existed. */
+  mehadrinBranchCount?: number
   /** Raayonit cards: what the brand's picture is. 'photo' fills the hero (it is the offer's imageUrl); 'logo' sits padded on white; 'fallback' is the Raayonit mark drawn small. */
   logoKind?: 'logo' | 'photo' | 'fallback'
   // Raayonit: the clean branch list, and (multi-chain card only) the live brand strip.
@@ -123,6 +126,7 @@ export function toOfferDocument(id: string, data: Record<string, unknown>): Offe
     ...(isRaayonitCategoryId(data.raayonitCategory) ? { raayonitCategory: data.raayonitCategory } : {}),
     ...(Array.isArray(data.raayonitCategories) && data.raayonitCategories.every(isRaayonitCategoryId) && data.raayonitCategories.length > 0 ? { raayonitCategories: data.raayonitCategories as RaayonitCategoryId[] } : {}),
     ...(typeof data.kosherBranchCount === 'number' && data.kosherBranchCount > 0 ? { kosherBranchCount: data.kosherBranchCount } : {}),
+    ...(typeof data.mehadrinBranchCount === 'number' && data.mehadrinBranchCount > 0 ? { mehadrinBranchCount: data.mehadrinBranchCount } : {}),
     ...readPerkScope(data),
     ...(data.comingSoon === true ? { comingSoon: true } : {}),
     ...(data.published === false ? { published: false } : {}),

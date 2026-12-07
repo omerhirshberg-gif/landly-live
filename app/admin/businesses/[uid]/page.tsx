@@ -1,8 +1,8 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { useParams, useRouter } from 'next/navigation'
-import Link from 'next/link'
+import { useParams, useRouter } from '@/lib/admin/adminNavigation'
+import Link from '@/components/admin/AdminLink'
 import { adminFetch } from '@/lib/admin/adminSession'
 import { useAdminCrumbs } from '@/components/admin/AdminCrumbContext'
 import Alert from '@/components/admin/Alert'

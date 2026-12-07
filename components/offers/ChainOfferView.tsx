@@ -8,6 +8,8 @@ import Navbar from '@/components/layout/Navbar'
 import BackButton from '@/components/navigation/BackButton'
 import OfferTags from '@/components/discover/OfferTags'
 import ContactActions from '@/components/offers/ContactActions'
+import RedemptionBadge from '@/components/offers/RedemptionBadge'
+import { kashrutIsShort } from '@/lib/offers/kosher'
 import HowToRedeem from '@/components/offers/HowToRedeem'
 import BrandStrip from '@/components/offers/BrandStrip'
 import BranchStrip from '@/components/offers/BranchStrip'
@@ -20,7 +22,9 @@ import { useLocalizedContent } from '@/lib/i18n/useLocalizedContent'
 import { useRaayonitDisplay } from '@/lib/flags/raayonitDisplayStore'
 import { isolateLtr } from '@/lib/home/superShowcase'
 import { chainLayout } from '@/lib/offers/chainLayout'
+import { firstPhone, normalizeWebsiteUrl } from '@/lib/offers/contact'
 import { isFlagship } from '@/lib/offers/discoverTab'
+import { KashrutStatus } from './KashrutStatus'
 import { raayonitCategoryName, raayonitCategoryOf } from '@/lib/offers/raayonitCategories'
 import { logoOnlyHero } from '@/lib/offers/logoOnly'
 import { locationNoticeKind } from '@/lib/offers/locationVisibility'
@@ -52,7 +56,8 @@ export default function ChainOfferView({ offer, hint }: { offer: OfferDocument; 
   const price = raayonitStartPrice(flagship)
   const priceText = isolateLtr(`₪${price}`)
   const cta = t('chain_card_cta').replace('{price}', priceText)
-  const note = t('chain_card_note').replace('{count}+', isolateLtr(`${total}+`))
+  // Where else the card works, for the footnote ("Valid here and at 230+ chains · Issued by Raayonit Ltd.").
+  const note = t('chain_card_note_short').replace('{count}+', isolateLtr(`${total}+`))
   const seeAll = t('chain_all_chains').replace('{count}+', isolateLtr(`${total}+`))
 
   const name = nameContent.text('businessName')
@@ -64,6 +69,11 @@ export default function ChainOfferView({ offer, hint }: { offer: OfferDocument; 
   const photo = offer.logoKind === 'photo'
   const logoSrc = hero?.kind === 'brand' ? hero.logoUrl : offer.imageUrl || RAAYONIT_LOGO_PATH
 
+  // A hotel booked only through Raayonit shows Raayonit's reservations line in place of its own number.
+  const raayonitBooking = offer.bookingChannel === 'raayonit'
+  // One row with a hairline between the two when it fits: a short kashrut label, or from 640px. A longer one on a phone takes its own centred line.
+  const short = kashrutIsShort(offer)
+  const contact = !!normalizeWebsiteUrl(offer.websiteUrl) || raayonitBooking || !!firstPhone(offer.contactPhone)
   const noticeKind = locationNoticeKind(offer)
   const hasBranches = !!offer.branches?.length
   const hasList = hasBranches || noticeKind === 'chains' || noticeKind === 'stores' || (offer.perkScope === 'multi_chain' && chainBrands.length > 0)
@@ -79,23 +89,34 @@ export default function ChainOfferView({ offer, hint }: { offer: OfferDocument; 
           {hint}
           <BackButton fallback={user ? '/' : '/categories'} contextLabel className="mb-4" />
 
-          <header className="rounded-3xl border border-slate-200/80 bg-white p-4 shadow-[0_8px_30px_rgb(0,0,0,0.04)] sm:p-6">
-            <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:gap-7">
-              <div className="relative h-40 w-40 shrink-0 self-center overflow-hidden rounded-2xl border border-slate-200 bg-[#EEF2F7] sm:self-auto">
-                <BrandMedia src={logoSrc} alt={name.text} cover={photo} inset="p-4" eager />
-              </div>
-              <div className="min-w-0 flex-1">
-                <OfferTags categoryName={raayonitCategoryName(raayonitCategoryOf(offer), lang)} category={offer.category} method={offer.redemptionMethod} modes={offer.redemptionModes} bookingChannel={offer.bookingChannel} className="mb-2" />
-                <h1 className="break-words text-2xl font-black leading-tight tracking-tight text-ink sm:text-3xl"><bdi lang={name.lang ?? undefined} dir="auto">{name.text}</bdi></h1>
-                <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-brandTint px-3 py-1 text-[13px] font-semibold text-brand"><Ticket aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={1.75} />{t('businesses_accepts')}</p>
-                <p className="mt-3 max-w-xl text-sm leading-5 text-body">{note}</p>
-                <ContactActions websiteUrl={offer.websiteUrl} phone={offer.contactPhone} className="mt-4" />
-                <div className="mt-5 hidden max-w-md lg:block">
-                  <Link href={RAAYONIT_CARD_PAGE} className={ctaClass}><span>{cta}</span></Link>
-                </div>
-                <IssuerNote show={display} className="mt-4" />
-              </div>
+          {/* The venue card: its picture across the top, then three quiet bands under it: who it is (category, name), what holds here (the card it
+              accepts, its kashrut) as two icon rows, and how to reach it (two equal 44px buttons) after a hairline. One muted footnote closes it:
+              where else the card works and who issues it. Expo: landly-mobile/src/components/ChainOfferView.tsx. */}
+          <header className="flex flex-col items-stretch gap-4 rounded-3xl border border-slate-200/80 bg-white p-5 text-center shadow-[0_8px_30px_rgb(0,0,0,0.04)] sm:p-6">
+            {/* The hero picture across the card's whole width: 16:9 on a phone, 256px tall from 640px and 320px from 1024px. Its frame is sized
+                before the image loads (no layout shift). A venue photo fills it; a logo sits whole over its own soft blurred wash (BrandMedia). */}
+            <div className="relative aspect-video w-full overflow-hidden rounded-2xl border border-slate-200/80 bg-[#EEF2F7] sm:aspect-auto sm:h-64 lg:h-80">
+              <BrandMedia src={logoSrc} alt={name.text} cover={photo} inset="p-6 sm:p-8" eager />
+              {/* How it is redeemed, pinned to the picture's top-start corner (left in English, right in Hebrew); the line under it keeps the category only. */}
+              <RedemptionBadge method={offer.redemptionMethod} modes={offer.redemptionModes} bookingChannel={offer.bookingChannel} />
             </div>
+            <div className="flex min-w-0 flex-col items-center gap-0.5">
+              <OfferTags categoryName={raayonitCategoryName(raayonitCategoryOf(offer), lang)} category={offer.category} method={offer.redemptionMethod} modes={offer.redemptionModes} bookingChannel={offer.bookingChannel} showMethod={false} className="max-w-full justify-center" />
+              <h1 className="max-w-3xl break-words text-2xl font-extrabold leading-[30px] tracking-tight text-ink sm:text-3xl sm:leading-9"><bdi lang={name.lang ?? undefined} dir="auto">{name.text}</bdi></h1>
+            </div>
+            {/* One centred metadata row under the title: the card it accepts, then (a hairline between them) its kashrut ("Kosher Mehadrin",
+                "Kosher Mehadrin 7 · Kosher 1 · of 8 branches"); a long kashrut line wraps under it as a whole. */}
+            <div className={`flex items-center justify-center ${short ? 'flex-row flex-wrap gap-x-2.5 gap-y-1' : 'flex-col gap-1.5 sm:flex-row sm:flex-wrap sm:gap-x-2.5 sm:gap-y-1'}`}>
+              <p className="flex max-w-full items-center gap-1.5 text-sm font-semibold leading-5 text-brand"><Ticket aria-hidden="true" className="h-4 w-4 shrink-0" strokeWidth={1.75} />{t('businesses_accepts')}</p>
+              {(offer.kosherBranchCount ?? 0) > 0 && <span aria-hidden="true" className={`h-3.5 w-px bg-slate-300 ${short ? '' : 'hidden sm:block'}`} />}
+              <KashrutStatus offer={offer} inline className="max-w-full items-center gap-1.5 [&>p]:text-[13px] min-[400px]:[&>p]:whitespace-nowrap sm:[&>p]:text-sm [&>svg]:mt-0" />
+            </div>
+            {contact && <hr className="border-0 border-t border-slate-200" />}
+            {contact && <ContactActions websiteUrl={offer.websiteUrl} phone={offer.contactPhone} raayonitBooking={raayonitBooking} row className="mx-auto max-w-md" />}
+            <div className="mx-auto hidden w-full max-w-md lg:block">
+              <Link href={RAAYONIT_CARD_PAGE} className={ctaClass}><span>{cta}</span></Link>
+            </div>
+            <IssuerNote show={display} note={note} className={contact ? '' : 'border-t border-slate-200 pt-4'} />
           </header>
 
           <RaayonitChainNotes offer={offer} className="mt-6" />
@@ -126,7 +147,6 @@ export default function ChainOfferView({ offer, hint }: { offer: OfferDocument; 
               </div>
             )}
             <HowToRedeem method={offer.redemptionMethod} bookingChannel={offer.bookingChannel} instructions={instructions.text} instructionsLang={instructions.lang} terms={terms.text} termsLang={terms.lang} codeOnly variant="split" />
-            <IssuerNote show={display} className="lg:hidden" />
           </div>
           <Link href={RAAYONIT_HUB} className="group mt-6 flex min-h-11 items-center gap-1 text-sm font-bold text-brand focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
             <span>{seeAll}</span>
@@ -143,16 +163,17 @@ export default function ChainOfferView({ offer, hint }: { offer: OfferDocument; 
   )
 }
 
-// "Issued by Raayonit Ltd." with the partner's logo, which appears only once its written approval is switched on.
-function IssuerNote({ show, className = '' }: { show: boolean; className?: string }) {
+// The header's one footnote: where else the card works, then "Issued by Raayonit Ltd.", with the partner's logo, which appears only once its
+// written approval is switched on.
+function IssuerNote({ show, note, className = '' }: { show: boolean; note: string; className?: string }) {
   const { t } = useLang()
   return (
-    <p className={`flex items-center gap-2 text-xs text-muted ${className}`}>
+    <p className={`flex items-center justify-center gap-2 text-xs leading-4 text-muted ${className}`}>
       {show && (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={RAAYONIT_LOGO_PATH} alt="" aria-hidden="true" width={20} height={34} className="h-7 w-auto rounded border border-slate-200 bg-white p-0.5" />
+        <img src={RAAYONIT_LOGO_PATH} alt="" aria-hidden="true" width={14} height={24} className="h-[22px] w-auto shrink-0 rounded-[5px] border border-slate-200 bg-white p-0.5" />
       )}
-      <span>{t('chain_issued_by')}</span>
+      <span className="min-w-0">{note} · {t('chain_issued_by')}</span>
     </p>
   )
 }

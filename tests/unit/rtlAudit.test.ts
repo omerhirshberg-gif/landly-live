@@ -109,7 +109,9 @@ describe('native Hebrew RTL: text sits at the start edge', () => {
   })
 
   it('short rails still start at the start edge', () => {
-    for (const f of ['BranchStrip', 'PerkReach', 'BrandStrip']) expect(read(`${APP}components/${f}.tsx`)).toContain("minWidth: '100%'")
+    for (const f of ['BranchStrip', 'PerkReach']) expect(read(`${APP}components/${f}.tsx`)).toContain("minWidth: '100%'")
+    // BrandStrip is a virtualised rail: inverted in Hebrew so its first brand sits flush at the start (right) edge.
+    expect(read(`${APP}components/BrandStrip.tsx`)).toContain('inverted={isRtl}')
   })
 
   it('the iOS tab bar keeps the English order: Home far left, Profile far right', () => {

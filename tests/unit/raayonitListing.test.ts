@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { brandOfRow, groupListing, isSuspended, parseListingRows, parseListingSections, parseSupplierInfo } from '@/lib/inventory/raayonitListing'
 
@@ -66,5 +67,29 @@ describe('Raayonit full listing', () => {
     expect(brandOfRow({ title: 'קפה קפה - חיפה', sectionId: '93', sid: '21' }).key).toBe('l-s93')
     expect(brandOfRow({ title: 'גרג כפר סבא', sectionId: '15', sid: '5' })).toMatchObject({ key: 'l-greg', nameHe: 'גרג' })
     expect(brandOfRow({ title: 'הרודס תל אביב - ShareSpa', sectionId: '4', sid: '6' }).key).toBe('l-sharespa')
+  })
+})
+
+describe('Raayonit kosher levels ("כשר" and "כשר למהדרין")', () => {
+  const fixture = readFileSync(new URL('../fixtures/raayonit-253.html', import.meta.url), 'utf8')
+  it('reads kashrut="1" as kosher and kashrut="2" as mehadrin, matching the "כשרות" cell', () => {
+    const rows = parseListingRows(fixture)
+    expect(rows.filter((r) => r.kosherLevel === 'kosher')).toHaveLength(72)
+    expect(rows.filter((r) => r.kosherLevel === 'mehadrin')).toHaveLength(107)
+    expect(rows.filter((r) => r.kosher && !r.kosherLevel)).toHaveLength(0)
+    expect(rows.filter((r) => !r.kosher && r.kosherLevel)).toHaveLength(0)
+  })
+  it('a mehadrin row carries its level onto its branch; a plain row has none', () => {
+    const page = `<div id="supplier_header_84"><div class="title">מסעדות שף</div></div>
+      <div class="row supplier_item_84" id="summary_row_1" regid="1" stypeid="84" rtype="summary" rowid="1" vid="253" sid="10" kashrut="2">
+      <div class="title"><b>Sheyan</b></div><div class="kashrut">כשר למהדרין&nbsp;</div><div class="address phone-hide">הרצל 1, חיפה&nbsp;</div><div class="phones phone-hide">&nbsp;</div></div>
+      <div class="details supplier_item_84" id="info_row_1" rtype="info"></div>
+      <div class="row supplier_item_84" id="summary_row_2" regid="1" stypeid="84" rtype="summary" rowid="2" vid="253" sid="11" kashrut="0">
+      <div class="title"><b>BARDAK</b></div><div class="kashrut">&nbsp;</div><div class="address phone-hide">הרצל 2, חיפה&nbsp;</div><div class="phones phone-hide">&nbsp;</div></div>
+      <div class="details supplier_item_84" id="info_row_2" rtype="info"></div>`
+    const rows = parseListingRows(page)
+    expect(rows.map((r) => [r.kosher, r.kosherLevel])).toEqual([[true, 'mehadrin'], [false, undefined]])
+    const { brands } = groupListing(rows, parseListingSections(page), new Map())
+    expect(brands.map((b) => b.branches[0]!.kosherLevel)).toEqual(['mehadrin', undefined])
   })
 })

@@ -1,4 +1,5 @@
 import { cleanBrandTerms } from './raayonitTermsCleanup'
+import type { KosherLevel } from '../offers/kosher'
 import { withVenueTitles } from './raayonitNetworkNames'
 // Raayonit's "תו על" (VoucherNum=253) catalogue: which brands honour it, at which branches, how, and with what
 // fine print. Pure (no I/O, no Firebase), so the server sync, the Excel importer and the tests share it.
@@ -15,7 +16,7 @@ export type CatalogMethod = 'in_store' | 'online' | 'phone_booking'
 /** How a hotel or B&B takes bookings: through Raayonit's reservation line (its detail pane has the "הערות" box), or directly with the venue. */
 export type BookingChannel = 'raayonit' | 'direct'
 /** `note` is the venue's own paragraph for this branch row, exactly as Raayonit prints it ('' = the pane has none; undefined = the pane was not read). */
-export interface RaayonitBranch { name: string; address: string; phone: string; kosher?: boolean; city?: string; bookingChannel?: BookingChannel; note?: string }
+export interface RaayonitBranch { name: string; address: string; phone: string; kosher?: boolean; /** Set with `kosher: true`: "כשר" or "כשר למהדרין" (lib/offers/kosher.ts). */ kosherLevel?: KosherLevel; city?: string; bookingChannel?: BookingChannel; note?: string }
 
 export interface RaayonitBrand {
   /** Stable id: Raayonit's NetworkNum, or a slug of the name for a sheet row. */

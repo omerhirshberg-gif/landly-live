@@ -98,3 +98,12 @@ export function raayonitCategoriesOf(offer: { raayonitCategory?: unknown; raayon
   const extra = stored ?? (CATEGORY_MEMBERSHIP[key] ?? []).filter(isRaayonitCategoryId)
   return [...new Set([primary, ...extra])]
 }
+
+/**
+ * A category's name on a business card: without the "— <chain> Branches / Chain" half that repeats the card's own title above it
+ * ("Cafés — Café Café Branches" is "Cafés", "פיצה - רשת פיצה סטורי" is "פיצה"). Names with no such half are unchanged.
+ */
+export function raayonitCategoryCardName(id: Parameters<typeof raayonitCategoryName>[0], lang: Parameters<typeof raayonitCategoryName>[1]): string {
+  const name = raayonitCategoryName(id, lang)
+  return name.split(/\s+[—–-]\s+/)[0]?.trim() || name
+}

@@ -13,13 +13,25 @@
 // Needs Node 22.18+ (imports the TypeScript guard directly).
 
 import { existsSync, readFileSync } from 'node:fs'
+import { registerHooks } from 'node:module'
 import { join } from 'node:path'
 import { parseEnv } from 'node:util'
 
 // envGuard.ts is ESM in a package without "type": "module", which Node
 // reports on every run; that warning is the only one this script triggers.
 process.removeAllListeners('warning')
-const { assertAdminCredentials, assertFirebaseConfigConsistent, assertFirebaseProjectForTarget } = await import(
+// The app's own imports are extensionless (`../admin/adminPaths`, resolved by the bundler); Node's type stripping needs the `.ts`.
+registerHooks({
+  resolve(specifier, context, next) {
+    try {
+      return next(specifier, context)
+    } catch (error) {
+      if (error?.code !== 'ERR_MODULE_NOT_FOUND' || !/^\.\.?\//.test(specifier) || /\.[cm]?[jt]sx?$/.test(specifier)) throw error
+      return next(`${specifier}.ts`, context)
+    }
+  },
+})
+const { assertAdminCredentials, assertAdminRouteSlug, assertFirebaseConfigConsistent, assertFirebaseProjectForTarget } = await import(
   '../lib/firebase/envGuard.ts'
 )
 
@@ -39,7 +51,7 @@ function resolveEnv(files) {
     if (existsSync(path)) Object.assign(env, parseEnv(readFileSync(path, 'utf8')))
   }
   for (const [key, value] of Object.entries(process.env)) {
-    if (/^(NEXT_PUBLIC_FIREBASE_|FIREBASE_ADMIN_|GOOGLE_|LANDLY_TRANSLATION_)/.test(key)) env[key] = value
+    if (/^(NEXT_PUBLIC_FIREBASE_|FIREBASE_ADMIN_|GOOGLE_|LANDLY_TRANSLATION_|ADMIN_ROUTE_SLUG$)/.test(key)) env[key] = value
   }
   return env
 }
@@ -63,6 +75,7 @@ function check(label, target, env) {
         clientProjectId: projectId,
         target,
       }),
+    () => assertAdminRouteSlug(env.ADMIN_ROUTE_SLUG, target),
   ]
   const errors = []
   for (const step of steps) {
@@ -79,6 +92,8 @@ function check(label, target, env) {
   console.log(`     admin project    ${adminProjectId ?? '(unset)'}`)
   console.log(`     admin account    ${clientEmail ?? '(unset)'}`)
   console.log(`     admin key        ${env.FIREBASE_ADMIN_PRIVATE_KEY ? 'present' : '(unset)'}`)
+  // The secret admin prefix is never printed, only whether it is there.
+  console.log(`     admin portal     ${env.ADMIN_ROUTE_SLUG ? 'secret prefix set' : '(unset: /admin, local only)'}`)
   // Google Cloud features (docs/google-cloud-configuration.md): informational, never a failure.
   console.log(`     maps server key  ${env.GOOGLE_MAPS_SERVER_API_KEY ? 'present' : '(unset: address search and city names off)'}`)
   console.log(`     translation      ${env.LANDLY_TRANSLATION_ENABLED === 'true' ? `on (${env.GOOGLE_TRANSLATE_LOCATION || 'global'})` : '(off: offers save untranslated)'}`)
