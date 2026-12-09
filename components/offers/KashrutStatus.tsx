@@ -1,6 +1,8 @@
 'use client'
 
+import { useRef } from 'react'
 import { BadgeCheck } from 'lucide-react'
+import { useFitWrappedLine } from '@/lib/layout/fitWrappedLine'
 import { useLang } from '@/lib/i18n/useLang'
 import { kashrutCardLine, kashrutHeaderRow, kashrutRowText, kashrutSummary, type KashrutPart } from '@/lib/offers/kosher'
 
@@ -20,21 +22,27 @@ function Parts({ parts }: { parts: KashrutPart[] }) {
 export function KashrutStatus({ offer, inline = false, className = inline ? '' : 'my-2.5' }: { offer: KashrutOffer; inline?: boolean; className?: string }) {
   const { t } = useLang()
   const s = kashrutSummary(offer)
-  if (!s) return null
-  const row = kashrutHeaderRow(s, t)
+  const row = s ? kashrutHeaderRow(s, t) : null
+  const label = row ? kashrutRowText(row) : ''
+  // A " · " left at a line break turns invisible ("Kosher Mehadrin (13) · Kosher (12)" over "of 42 branches", never a stranded dot). Inline
+  // (the chain header's centred row), the text also narrows to its widest line when it wraps, so the badge stays beside the words.
+  const textRef = useRef<HTMLParagraphElement>(null)
+  useFitWrappedLine(textRef, label, !!row, inline)
+  if (!row) return null
+  // The break falls after a separator (its trailing space), never inside a level and its count ("Kosher Mehadrin (13)").
+  const sep = <span className="text-slate-400">{'\u00a0·'}</span>
   return (
-    <div role="note" aria-label={kashrutRowText(row)} className={`flex items-start text-start ${inline ? 'gap-2' : 'max-w-xl gap-1.5 rounded-lg border border-emerald-200/80 bg-emerald-50/50 px-3 py-2 sm:gap-2'} ${className}`}>
+    <div role="note" aria-label={label} className={`flex items-start text-start ${inline ? 'gap-2' : 'max-w-xl gap-1.5 rounded-lg border border-emerald-200/80 bg-emerald-50/50 px-3 py-2 sm:gap-2'} ${className}`}>
       <BadgeCheck aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" strokeWidth={1.75} />
-      <p aria-hidden="true" className="min-w-0 text-[13px] leading-5 sm:text-sm">
+      <p ref={textRef} aria-hidden="true" className={`min-w-0 text-[13px] leading-5 sm:text-sm ${inline ? 'text-center' : ''}`}>
         {row.items.map((item, i) => (
           <span key={i}>
-            {i > 0 && <span className="text-slate-400">{'\u00a0· '}</span>}
-            {/* A level and its count never split across lines ("Kosher Mehadrin (13)"). */}
+            {i > 0 && <>{sep}{' '}</>}
             <span className="whitespace-nowrap"><span className="font-bold text-emerald-700"><Parts parts={item.label.parts} /></span>
             {item.count && <span className="font-medium text-body">{'\u00a0'}<Parts parts={item.count.parts} /></span>}</span>
           </span>
         ))}
-        {row.tail && <span className="whitespace-nowrap font-medium text-body"><span className="text-slate-400">{'\u00a0· '}</span><Parts parts={row.tail.parts} /></span>}
+        {row.tail && <>{sep}{' '}<span className="whitespace-nowrap font-medium text-body"><Parts parts={row.tail.parts} /></span></>}
       </p>
     </div>
   )

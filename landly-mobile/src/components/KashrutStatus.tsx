@@ -4,6 +4,7 @@ import { isolateLtr } from '@shared/home/superShowcase'
 import { useLang } from '../i18n/LangProvider'
 import type { TranslationKey } from '@shared/i18n/translations'
 import { colors } from '../theme'
+import { useFitLine } from '../lib/useFitLine'
 import AppText from './AppText'
 import LineIcon from './LineIcon'
 
@@ -25,20 +26,25 @@ const plain = (parts: KashrutPart[]) => parts.map((p) => ('num' in p ? String(p.
 export function KashrutStatus({ offer, inline = false, oneLine = false, style }: { offer: KashrutOffer; inline?: boolean; /** The offer header: 13pt, so the whole line fits one line on a phone. */ oneLine?: boolean; style?: StyleProp<ViewStyle> }) {
   const { t } = useLang()
   const s = kashrutSummary(offer)
-  if (!s) return null
-  const row = kashrutHeaderRow(s, t)
+  const row = s ? kashrutHeaderRow(s, t) : null
+  const label = row ? kashrutRowText(row) : ''
+  // A " · " left at a line break turns transparent ("Kosher Mehadrin (13) · Kosher (12)" over "of 42 branches", never a stranded dot). Inline
+  // (the chain header's centred row), the text also narrows to its widest line when it wraps, so the badge stays beside the words.
+  const fit = useFitLine(label, inline)
+  if (!row) return null
+  const sep = (i: number) => <Text style={fit.hidden(i) ? styles.dotHidden : styles.dot}>{'\u00a0·'}</Text>
   return (
-    <View style={[inline ? styles.inline : styles.status, style]} accessible accessibilityLabel={kashrutRowText(row)}>
-      <LineIcon name="badgeCheck" size={16} color={colors.kosher} strokeWidth={1.75} style={styles.statusIcon} />
-      <AppText style={[inline ? styles.rowInline : styles.row, oneLine && styles.rowOneLine]}>
+    <View style={[inline ? styles.inline : styles.status, style]} accessible accessibilityLabel={label}>
+      <LineIcon name="badgeCheck" size={16} color={colors.kosher} strokeWidth={1.75} style={oneLine ? styles.statusIconOneLine : styles.statusIcon} />
+      <AppText {...fit.text} style={[inline ? styles.rowInline : styles.row, oneLine && styles.rowOneLine, inline && styles.rowCentred, fit.text.style]}>
         {row.items.map((item, i) => (
           <Text key={i}>
-            {i > 0 && <Text style={styles.dot}>{'\u00a0· '}</Text>}
+            {i > 0 && <>{sep(i - 1)}{' '}</>}
             <Text style={styles.level}><Parts parts={item.label.parts} /></Text>
             {item.count && <Text style={styles.muted}>{'\u00a0'}<Parts parts={item.count.parts} /></Text>}
           </Text>
         ))}
-        {row.tail && <Text style={styles.muted}><Text style={styles.dot}>{'\u00a0· '}</Text><Parts parts={row.tail.parts} /></Text>}
+        {row.tail && <Text style={styles.muted}>{sep(row.items.length - 1)}{' '}<Parts parts={row.tail.parts} /></Text>}
       </AppText>
     </View>
   )
@@ -72,15 +78,20 @@ const styles = StyleSheet.create({
   // emerald-200 at 80% hairline, emerald-50 at 50% fill (web: rounded-lg border-emerald-200/80 bg-emerald-50/50 px-3 py-2 my-2.5).
   status: { alignSelf: 'stretch', flexDirection: 'row', alignItems: 'flex-start', gap: 6, marginVertical: 10, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, borderCurve: 'continuous', borderWidth: 1, borderColor: 'rgba(167, 243, 208, 0.8)', backgroundColor: 'rgba(236, 253, 245, 0.5)' },
   inline: { alignSelf: 'stretch', flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+  // The badge sits on the first line: centred on its 20pt (13pt text: 18pt) line box.
   statusIcon: { marginTop: 2 },
+  statusIconOneLine: { marginTop: 1 },
   // 13pt on a phone keeps the longest row ("Kosher Mehadrin (7 branches) · Kosher (1 branch)") on one line; a narrower one wraps between whole segments.
   row: { flex: 1, minWidth: 0, fontSize: 13, lineHeight: 20 },
   // Inline, the row hugs its text (a parent may centre it) and wraps only at the frame's edge; at 14pt like the header's other icon rows.
   rowInline: { flexGrow: 0, flexShrink: 1, flexBasis: 'auto', minWidth: 0, fontSize: 14, lineHeight: 20 },
   rowOneLine: { fontSize: 13, lineHeight: 18 },
+  // The chain header centres the row; a wrapped second line ("of 42 branches") centres under the first.
+  rowCentred: { textAlign: 'center' },
   level: { fontWeight: '700', color: colors.kosher },
   muted: { fontWeight: '500', color: colors.body },
   dot: { color: colors.textFaint },
+  dotHidden: { color: 'transparent' },
   num: { writingDirection: 'ltr' },
   line: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 },
   lineText: { flexShrink: 1, fontSize: 12, lineHeight: 16, fontWeight: '600', color: colors.kosher },

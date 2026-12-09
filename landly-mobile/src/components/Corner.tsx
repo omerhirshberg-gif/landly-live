@@ -18,6 +18,7 @@ export default function Corner({
   bottom,
   start,
   end,
+  zIndex,
   children,
   style,
 }: {
@@ -27,6 +28,8 @@ export default function Corner({
   bottom?: number
   start?: number
   end?: number
+  /** Stacks the corner above later-drawn siblings (a picture whose image layer would otherwise cover it). */
+  zIndex?: number
   children: ReactNode
   style?: ViewStyle
 }) {
@@ -35,7 +38,7 @@ export default function Corner({
   return (
     <View
       pointerEvents="box-none"
-      style={[styles.fill, { justifyContent: atEnd ? 'flex-end' : 'flex-start', alignItems: atBottom ? 'flex-end' : 'flex-start' }]}
+      style={[styles.fill, { justifyContent: atEnd ? 'flex-end' : 'flex-start', alignItems: atBottom ? 'flex-end' : 'flex-start' }, zIndex !== undefined && { zIndex, elevation: zIndex }]}
     >
       <View pointerEvents="box-none" style={[{ marginTop: top, marginBottom: bottom, marginStart: start, marginEnd: end }, style]}>
         {children}
