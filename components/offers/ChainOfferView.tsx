@@ -182,7 +182,7 @@ function IssuerNote({ show, total, className = '' }: { show: boolean; total: num
           <img src={RAAYONIT_LOGO_PATH} alt="" width={9} height={16} className="h-4 w-auto" />
         </span>
       )}
-      <p ref={textRef} className="min-w-0 text-center">
+      <p ref={textRef} className="min-w-0 text-start">
         {nbsp(before)}<bdi dir="ltr">{total}+</bdi>{nbsp(after)}<span>{'\u00a0·'}</span>{' '}{nbsp(issuedBy)}
       </p>
     </div>

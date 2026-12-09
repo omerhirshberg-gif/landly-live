@@ -247,7 +247,7 @@ const styles = StyleSheet.create({
   // A 20pt square tile, the portrait logo (248 x 442) whole inside it.
   issuerLogoFrame: { width: 20, height: 20, borderRadius: 5, borderCurve: 'continuous', borderWidth: StyleSheet.hairlineWidth * 2, borderColor: '#E2E8F0', backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
   issuerLogo: { width: 9, height: 16 },
-  footnoteText: { flexShrink: 1, minWidth: 0, fontSize: 12, lineHeight: 16, color: colors.textMuted, textAlign: 'center' },
+  footnoteText: { flexShrink: 1, minWidth: 0, fontSize: 12, lineHeight: 16, color: colors.textMuted, textAlign: 'auto' },
   ltr: { writingDirection: 'ltr' },
   dotHidden: { color: 'transparent' },
   card: { gap: 12, padding: 16, borderRadius: 24, borderCurve: 'continuous', borderWidth: 1, borderColor: '#E2E8F0', backgroundColor: '#FFFFFF' },

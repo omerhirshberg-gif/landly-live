@@ -77,7 +77,7 @@ export function KashrutLine({ offer, reserve = false }: { offer: KashrutOffer; r
 const styles = StyleSheet.create({
   // emerald-200 at 80% hairline, emerald-50 at 50% fill (web: rounded-lg border-emerald-200/80 bg-emerald-50/50 px-3 py-2 my-2.5).
   status: { alignSelf: 'stretch', flexDirection: 'row', alignItems: 'flex-start', gap: 6, marginVertical: 10, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, borderCurve: 'continuous', borderWidth: 1, borderColor: 'rgba(167, 243, 208, 0.8)', backgroundColor: 'rgba(236, 253, 245, 0.5)' },
-  inline: { alignSelf: 'stretch', flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+  inline: { alignSelf: 'stretch', flexDirection: 'row', alignItems: 'flex-start', gap: 6 },
   // The badge sits on the first line: centred on its 20pt (13pt text: 18pt) line box.
   statusIcon: { marginTop: 2 },
   statusIconOneLine: { marginTop: 1 },
@@ -86,8 +86,9 @@ const styles = StyleSheet.create({
   // Inline, the row hugs its text (a parent may centre it) and wraps only at the frame's edge; at 14pt like the header's other icon rows.
   rowInline: { flexGrow: 0, flexShrink: 1, flexBasis: 'auto', minWidth: 0, fontSize: 14, lineHeight: 20 },
   rowOneLine: { fontSize: 13, lineHeight: 18 },
-  // The chain header centres the row; a wrapped second line ("of 42 branches") centres under the first.
-  rowCentred: { textAlign: 'center' },
+  // The chain header centres the [badge + text] group; the text itself is start-aligned (left in LTR, right in RTL), so a wrapped second line
+  // ("of 42 branches") shares the first line's edge right beside the badge.
+  rowCentred: { textAlign: 'auto' },
   level: { fontWeight: '700', color: colors.kosher },
   muted: { fontWeight: '500', color: colors.body },
   dot: { color: colors.textFaint },
