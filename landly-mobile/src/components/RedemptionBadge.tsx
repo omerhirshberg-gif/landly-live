@@ -11,7 +11,8 @@ import { colors } from '../theme'
 export default function RedemptionBadge({ method, modes, bookingChannel, start = 12 }: { method: RedemptionMethod; modes?: RedemptionMode[]; bookingChannel?: HotelChannel; start?: number }) {
   const { t } = useLang()
   return (
-    <Corner at="top-start" top={12} start={start}>
+    // zIndex 10: always above the hero's image layers (a square product photo such as babycakes' would otherwise paint over it on iOS).
+    <Corner at="top-start" top={12} start={start} zIndex={10}>
       <View style={styles.badge}>
         <AppText numberOfLines={1} style={styles.text}>{t(redemptionTagKey({ redemptionMethod: method, redemptionModes: modes, bookingChannel }))}</AppText>
       </View>

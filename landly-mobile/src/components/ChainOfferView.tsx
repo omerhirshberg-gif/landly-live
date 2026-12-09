@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import BrandMedia from './BrandMedia'
-import { Image, Pressable, ScrollView, StyleSheet, View, type ImageSourcePropType } from 'react-native'
+import { Image, Pressable, ScrollView, StyleSheet, Text, View, type ImageSourcePropType } from 'react-native'
 import { router } from 'expo-router'
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import type { OfferDocument } from '@shared/firebase/offers'
@@ -39,11 +39,14 @@ import { useLang } from '../i18n/LangProvider'
 import { heroLogoSource } from '../lib/logoHero'
 import { secureImageUrl } from '../lib/imageSource'
 import { bundledBrandImage } from '../lib/raayonitBrandImages'
+import { useFitLine } from '../lib/useFitLine'
 import { useLayout } from '../lib/useLayout'
 import { webOnly } from '../lib/webStyles'
 import { colors } from '../theme'
 
 const ISSUER_LOGO = require('../../assets/images/raayonit-logo.png') as ImageSourcePropType
+// Spaces that never break, so a phrase stays on one line.
+const nbsp = (s: string) => s.replace(/ /g, '\u00a0')
 
 // A participating Raayonit chain's screen (web: components/offers/ChainOfferView.tsx). It is not a voucher for this one store: no price, no
 // discount ribbon, no denomination picker and no store-specific Buy. One column: the venue (logo on top, name, "Accepts Raayonit Card", its
@@ -63,8 +66,12 @@ export default function ChainOfferView({ offer }: { offer: OfferDocument }) {
   const flagship = useMemo(() => (all ?? []).find(isFlagship) ?? null, [all])
   const total = useMemo(() => roundedCount((all ?? []).filter((o) => o.fulfillmentType === 'raayonit_pool' && !isFlagship(o)).length), [all])
   const cta = t('chain_card_cta').replace('{price}', isolateLtr(`₪${raayonitStartPrice(flagship)}`))
-  // One footnote: where else the card works, then who issues it ("Valid here and at 230+ chains · Issued by Raayonit Ltd.").
-  const footnote = `${t('chain_card_note_short').replace('{count}+', isolateLtr(`${total}+`))} · ${t('chain_issued_by')}`
+  // One footnote: where else the card works, then who issues it ("Valid here and at 230+ chains · Issued by Raayonit Ltd."). Each half keeps its
+  // words together, so a narrow screen breaks only between the two, the dot then vanishes, and the logo stays beside the narrowed text.
+  const [noteBefore = '', noteAfter = ''] = t('chain_card_note_short').split('{count}+')
+  const issuedBy = t('chain_issued_by')
+  const footnoteLabel = `${noteBefore}${total}+${noteAfter} · ${issuedBy}`
+  const footnoteFit = useFitLine(footnoteLabel)
   const seeAll = t('chain_all_chains').replace('{count}+', isolateLtr(`${total}+`))
   const openHub = () => router.push(RAAYONIT_HUB)
   // The buy button goes to the buy step (the card with its values), not the hub, as the hub's own "Order voucher" does.
@@ -183,9 +190,13 @@ export default function ChainOfferView({ offer }: { offer: OfferDocument }) {
             </View>
             {contact && <View style={styles.rule} />}
             {contact && <ContactActions websiteUrl={offer.websiteUrl} phone={offer.contactPhone} raayonitBooking={raayonitBooking} equal />}
-            <View style={[styles.footnote, !contact && styles.footnoteRuled]}>
+            {/* The logo and the words as one centred group: the text narrows to its widest line, so the logo never drifts to the frame's edge. */}
+            <View style={[styles.footnote, !contact && styles.footnoteRuled]} accessible accessibilityLabel={footnoteLabel}>
               {display && <View style={styles.issuerLogoFrame}><Image source={ISSUER_LOGO} style={styles.issuerLogo} resizeMode="contain" accessible={false} /></View>}
-              <AppText style={styles.footnoteText}>{footnote}</AppText>
+              <AppText {...footnoteFit.text} style={[styles.footnoteText, footnoteFit.text.style]}>
+                {nbsp(noteBefore)}<Text style={styles.ltr}>{isolateLtr(`${total}+`)}</Text>{nbsp(noteAfter)}
+                <Text style={footnoteFit.hidden(0) ? styles.dotHidden : null}>{'\u00a0·'}</Text>{' '}{nbsp(issuedBy)}
+              </AppText>
             </View>
           </View>
 
@@ -227,14 +238,18 @@ const styles = StyleSheet.create({
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 6, maxWidth: '100%' },
   metaText: { flexShrink: 1, fontSize: 14, lineHeight: 20, fontWeight: '600', color: colors.brand },
   metaDivider: { width: StyleSheet.hairlineWidth * 2, height: 14, backgroundColor: '#CBD5E1' },
-  kashrut: { alignSelf: 'auto', alignItems: 'center', gap: 6, maxWidth: '100%' },
+  // The badge sits on the kashrut text's first line (KashrutStatus), so a wrapped second line never leaves it floating between the two.
+  kashrut: { alignSelf: 'auto', alignItems: 'flex-start', gap: 6, maxWidth: '100%' },
   rule: { height: StyleSheet.hairlineWidth, backgroundColor: '#E2E8F0' },
   footnote: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   // No buttons: the hairline moves above the footnote, so it still stands apart from the rows over it.
   footnoteRuled: { paddingTop: 16, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: '#E2E8F0' },
-  issuerLogoFrame: { height: 22, paddingHorizontal: 2, borderRadius: 5, borderWidth: 1, borderColor: '#E2E8F0', backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
-  issuerLogo: { width: 10, height: 18 },
-  footnoteText: { flexShrink: 1, fontSize: 12, lineHeight: 16, color: colors.textMuted, textAlign: 'center' },
+  // A 20pt square tile, the portrait logo (248 x 442) whole inside it.
+  issuerLogoFrame: { width: 20, height: 20, borderRadius: 5, borderCurve: 'continuous', borderWidth: StyleSheet.hairlineWidth * 2, borderColor: '#E2E8F0', backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
+  issuerLogo: { width: 9, height: 16 },
+  footnoteText: { flexShrink: 1, minWidth: 0, fontSize: 12, lineHeight: 16, color: colors.textMuted, textAlign: 'auto' },
+  ltr: { writingDirection: 'ltr' },
+  dotHidden: { color: 'transparent' },
   card: { gap: 12, padding: 16, borderRadius: 24, borderCurve: 'continuous', borderWidth: 1, borderColor: '#E2E8F0', backgroundColor: '#FFFFFF' },
   h2: { fontSize: 18, lineHeight: 24, fontWeight: '800', letterSpacing: -0.3, color: colors.heading },
   body: { fontSize: 15, lineHeight: 22, color: colors.textStrong },
