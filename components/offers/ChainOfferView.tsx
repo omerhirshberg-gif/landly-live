@@ -1,7 +1,7 @@
 'use client'
 
 import BrandMedia from '@/components/ui/BrandMedia'
-import { useMemo, type ReactNode } from 'react'
+import { useMemo, useRef, type ReactNode } from 'react'
 import Link from 'next/link'
 import { ChevronRight, Ticket } from 'lucide-react'
 import Navbar from '@/components/layout/Navbar'
@@ -35,6 +35,7 @@ import { roundedCount } from '@/lib/offers/raayonitPreview'
 import { useChainBrands } from '@/lib/offers/useChainBrands'
 import { useOffers } from '@/lib/offers/useOffers'
 import { RAAYONIT_LOGO_PATH } from '@/lib/payments/issuer'
+import { useFitWrappedLine } from '@/lib/layout/fitWrappedLine'
 
 // A participating Raayonit chain's page (native: landly-mobile/src/components/ChainOfferView.tsx). It is not a voucher for this one store: no
 // price, no discount, no denomination picker and no store-specific Buy. It names the venue, says it accepts the Raayonit Card and sends the
@@ -56,8 +57,6 @@ export default function ChainOfferView({ offer, hint }: { offer: OfferDocument; 
   const price = raayonitStartPrice(flagship)
   const priceText = isolateLtr(`₪${price}`)
   const cta = t('chain_card_cta').replace('{price}', priceText)
-  // Where else the card works, for the footnote ("Valid here and at 230+ chains · Issued by Raayonit Ltd.").
-  const note = t('chain_card_note_short').replace('{count}+', isolateLtr(`${total}+`))
   const seeAll = t('chain_all_chains').replace('{count}+', isolateLtr(`${total}+`))
 
   const name = nameContent.text('businessName')
@@ -109,14 +108,14 @@ export default function ChainOfferView({ offer, hint }: { offer: OfferDocument; 
             <div className={`flex items-center justify-center ${short ? 'flex-row flex-wrap gap-x-2.5 gap-y-1' : 'flex-col gap-1.5 sm:flex-row sm:flex-wrap sm:gap-x-2.5 sm:gap-y-1'}`}>
               <p className="flex max-w-full items-center gap-1.5 text-sm font-semibold leading-5 text-brand"><Ticket aria-hidden="true" className="h-4 w-4 shrink-0" strokeWidth={1.75} />{t('businesses_accepts')}</p>
               {(offer.kosherBranchCount ?? 0) > 0 && <span aria-hidden="true" className={`h-3.5 w-px bg-slate-300 ${short ? '' : 'hidden sm:block'}`} />}
-              <KashrutStatus offer={offer} inline className="max-w-full items-center gap-1.5 [&>p]:text-[13px] min-[400px]:[&>p]:whitespace-nowrap sm:[&>p]:text-sm [&>svg]:mt-0" />
+              <KashrutStatus offer={offer} inline className="max-w-full items-start gap-1.5 [&>p]:text-[13px] sm:[&>p]:text-sm" />
             </div>
             {contact && <hr className="border-0 border-t border-slate-200" />}
             {contact && <ContactActions websiteUrl={offer.websiteUrl} phone={offer.contactPhone} raayonitBooking={raayonitBooking} row className="mx-auto max-w-md" />}
             <div className="mx-auto hidden w-full max-w-md lg:block">
               <Link href={RAAYONIT_CARD_PAGE} className={ctaClass}><span>{cta}</span></Link>
             </div>
-            <IssuerNote show={display} note={note} className={contact ? '' : 'border-t border-slate-200 pt-4'} />
+            <IssuerNote show={display} total={total} className={contact ? '' : 'border-t border-slate-200 pt-4'} />
           </header>
 
           <RaayonitChainNotes offer={offer} className="mt-6" />
@@ -164,16 +163,28 @@ export default function ChainOfferView({ offer, hint }: { offer: OfferDocument; 
 }
 
 // The header's one footnote: where else the card works, then "Issued by Raayonit Ltd.", with the partner's logo, which appears only once its
-// written approval is switched on.
-function IssuerNote({ show, note, className = '' }: { show: boolean; note: string; className?: string }) {
+// written approval is switched on. The logo and the words are one centred group: each half keeps its words together, so a narrow screen breaks
+// only between the two, the dot then vanishes, and the text narrows to its widest line so the logo stays beside it (lib/layout/fitWrappedLine.ts).
+const nbsp = (s: string) => s.replace(/ /g, '\u00a0')
+
+function IssuerNote({ show, total, className = '' }: { show: boolean; total: number; className?: string }) {
   const { t } = useLang()
+  const [before = '', after = ''] = t('chain_card_note_short').split('{count}+')
+  const issuedBy = t('chain_issued_by')
+  const label = `${before}${total}+${after} · ${issuedBy}`
+  const textRef = useRef<HTMLParagraphElement>(null)
+  useFitWrappedLine(textRef, label)
   return (
-    <p className={`flex items-center justify-center gap-2 text-xs leading-4 text-muted ${className}`}>
+    <div className={`flex items-center justify-center gap-2 text-xs leading-4 text-muted ${className}`}>
       {show && (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={RAAYONIT_LOGO_PATH} alt="" aria-hidden="true" width={14} height={24} className="h-[22px] w-auto shrink-0 rounded-[5px] border border-slate-200 bg-white p-0.5" />
+        <span aria-hidden="true" className="flex h-5 w-5 shrink-0 items-center justify-center rounded-[5px] border border-slate-200 bg-white">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={RAAYONIT_LOGO_PATH} alt="" width={9} height={16} className="h-4 w-auto" />
+        </span>
       )}
-      <span className="min-w-0">{note} · {t('chain_issued_by')}</span>
-    </p>
+      <p ref={textRef} className="min-w-0 text-center">
+        {nbsp(before)}<bdi dir="ltr">{total}+</bdi>{nbsp(after)}<span>{'\u00a0·'}</span>{' '}{nbsp(issuedBy)}
+      </p>
+    </div>
   )
 }
