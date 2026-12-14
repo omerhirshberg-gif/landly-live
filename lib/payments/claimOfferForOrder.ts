@@ -67,9 +67,9 @@ export async function claimOfferForOrder(db: Firestore, event: TranzilaNotificat
       // A retryable decline leaves the order pending (or, if a later attempt was approved, paid by another transaction).
       const consistent = retryable
         ? !voucherSnap.exists && order.voucherId === null && order.paidAt === null && order.status === 'pending'
-          || (order.status === 'paid' && order.tranzilaTxnId !== event.tranzilaTxnId && order.voucherId === voucherRef.id)
+          || ((order.status === 'paid' || order.status === 'refunded') && order.tranzilaTxnId !== event.tranzilaTxnId && order.voucherId === voucherRef.id)
         : event.approved
-        ? order.status === 'paid' && order.voucherId === voucherRef.id && order.paidAt instanceof Timestamp
+        ? (order.status === 'paid' || order.status === 'refunded') && order.voucherId === voucherRef.id && order.paidAt instanceof Timestamp
           && voucher?.userId === order.userId && voucher?.offerId === order.offerId
           && (direct ? voucher?.businessId === order.businessId : voucher?.businessId === undefined) && voucher?.paymentTransactionKey === receiptRef.id
         : order.status === 'failed' && !voucherSnap.exists && order.paidAt === null && order.voucherId === null
@@ -79,7 +79,7 @@ export async function claimOfferForOrder(db: Firestore, event: TranzilaNotificat
       return retryable ? { alreadyProcessed: true, retryable } : { alreadyProcessed: true }
     }
     // A decline that arrives after another attempt was approved: keep it as a receipt, change nothing else.
-    if (retryable && order.status === 'paid' && voucherSnap.exists && order.tranzilaTxnId !== event.tranzilaTxnId) {
+    if (retryable && (order.status === 'paid' || order.status === 'refunded') && voucherSnap.exists && order.tranzilaTxnId !== event.tranzilaTxnId) {
       tx.create(receiptRef, { ...event, processedAt: Timestamp.now() })
       return retryable ? { alreadyProcessed: true, retryable } : { alreadyProcessed: true }
     }

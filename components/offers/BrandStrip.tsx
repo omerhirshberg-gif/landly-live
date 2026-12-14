@@ -80,8 +80,8 @@ export default function BrandStrip({ entries, compact = false, voucherId }: { en
         <RailArrows edge={rail.edge} page={rail.page} />
       </div>
       {!compact && <label className="flex h-11 items-center gap-2 rounded-[14px] bg-slate-100 px-3.5 focus-within:ring-2 focus-within:ring-brand/40">
-        <Search aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-400" strokeWidth={2} />
-        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('brands_search')} aria-label={t('brands_search')} className="min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-slate-400" />
+        <Search aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-500" strokeWidth={2} />
+        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('brands_search')} aria-label={t('brands_search')} className="min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-slate-500" />
       </label>}
       {shown.length === 0 ? (
         <p className="py-3 text-center text-sm text-muted">{t('brands_no_results')}</p>
@@ -138,8 +138,8 @@ function AllBrands({ entries, categoryOf, onClose, onDismiss, onLeave, initialCa
         <div aria-hidden="true" className="mx-auto mt-1 h-1 w-9 shrink-0 rounded-full bg-slate-300 md:hidden" />
         <div className="flex items-center gap-2 p-4 pb-3">
           <label className="flex h-11 flex-1 items-center gap-2 rounded-[14px] bg-slate-100 px-3.5 focus-within:ring-2 focus-within:ring-brand/40">
-            <Search aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-400" strokeWidth={2} />
-            <input autoFocus value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('brands_search')} aria-label={t('brands_search')} className="min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-slate-400" />
+            <Search aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-500" strokeWidth={2} />
+            <input autoFocus value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('brands_search')} aria-label={t('brands_search')} className="min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-slate-500" />
           </label>
           <button type="button" onClick={onClose} aria-label={t('avatar_cancel')} className="flex h-11 w-11 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100"><X aria-hidden="true" className="h-5 w-5" strokeWidth={2} /></button>
         </div>

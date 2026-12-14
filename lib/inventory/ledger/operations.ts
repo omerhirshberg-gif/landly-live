@@ -37,7 +37,22 @@ export async function cancelVoucher(db: Firestore, voucherId: string, actor: str
   }
   if (verified === null) throw new PaymentError('The supplier did not report a balance.', 503)
   try {
-    await transitionVoucherStatus(db, voucherId, 'CANCELLED', { actor, reason, source: 'manual', verifiedBalanceAgorot: verified, now })
+    // One transaction with the member's pass (vouchers/{orderId}), which becomes 'refunded' and stops showing the code.
+    await db.runTransaction(async (tx) => {
+      const ledgerRef = db.collection(VOUCHERS_COLLECTION).doc(voucherId)
+      const current = (await tx.get(ledgerRef)).data() as VoucherState | undefined
+      if (!current) throw new TransitionError('Voucher not found.', 'not_found')
+      const walletRef = typeof current.orderItemId === 'string' && current.orderItemId ? db.collection('vouchers').doc(current.orderItemId) : null
+      const wallet = walletRef ? (await tx.get(walletRef)).data() : undefined
+      const orderRef = walletRef ? db.collection('orders').doc(walletRef.id) : null
+      const order = orderRef ? (await tx.get(orderRef)).data() : undefined
+      const plan = planTransition(current, 'CANCELLED', { actor, reason, source: 'manual', verifiedBalanceAgorot: verified, now })
+      commitPlan(db, tx, ledgerRef, current.supplierId, plan, now, eventRefFor(db, current.supplierId, null))
+      if (walletRef && wallet?.inventoryVoucherId === voucherId) {
+        tx.update(walletRef, { status: 'refunded', refundedAt: now, cancellationPending: FieldValue.delete(), updatedAt: FieldValue.serverTimestamp() })
+        if (orderRef && order?.status === 'paid') tx.update(orderRef, { status: 'refunded', refundedAt: now })
+      }
+    })
   } catch (error) {
     throw toHttpError(error) ?? error
   }
@@ -99,7 +114,8 @@ export async function markWalletVoucherUsed(db: Firestore, uid: string, walletVo
     const wallet = await tx.get(walletRef)
     const data = wallet.data()
     if (!data || data.userId !== uid) return 'notFound'
-    if (data.redemptionKind !== 'code_only' || parseVoucherStatus(data.status) !== 'active') return 'notEligible'
+    // A pending cancellation locks the voucher until the team answers.
+    if (data.redemptionKind !== 'code_only' || data.cancellationPending === true || parseVoucherStatus(data.status) !== 'active') return 'notEligible'
     if (data.expiresAt instanceof Timestamp && data.expiresAt.toMillis() <= now.toMillis()) return 'expired'
     // Every read before the first write.
     const ledgerRef = typeof data.inventoryVoucherId === 'string' && data.inventoryVoucherId ? db.collection(VOUCHERS_COLLECTION).doc(data.inventoryVoucherId) : null

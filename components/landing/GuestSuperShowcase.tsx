@@ -2,7 +2,7 @@
 
 import Image from 'next/image'
 import { useMemo } from 'react'
-import { QrCode, Store, Ticket } from 'lucide-react'
+import { Hash, Store, Ticket } from 'lucide-react'
 import GuestChainRail from '@/components/landing/GuestChainRail'
 import BrandLogoWall from '@/components/home/BrandLogoWall'
 import MultiChainShowcase from '@/components/discover/MultiChainShowcase'
@@ -16,7 +16,7 @@ import { useOffers } from '@/lib/offers/useOffers'
 
 const FEATURES = [
   { icon: Ticket, key: 'guest_raayonit_f1' },
-  { icon: QrCode, key: 'guest_raayonit_f2' },
+  { icon: Hash, key: 'guest_raayonit_f2' },
   { icon: Store, key: 'guest_raayonit_f3' },
 ] as const
 

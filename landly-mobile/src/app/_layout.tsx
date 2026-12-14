@@ -225,6 +225,7 @@ function RootNavigator() {
               <Stack.Screen name="category/[category]" options={pageFlipOptions(isRtl)} />
               {/* A My Pass card's "View Voucher" opens the voucher on its own screen. */}
               <Stack.Screen name="voucher/[voucherId]" options={pageFlipOptions(isRtl)} />
+              <Stack.Screen name="voucher/cancel/[voucherId]" options={pageFlipOptions(isRtl)} />
               {/* A perk card opens its offer natively, never in the browser (lib/openOffer.ts). */}
               <Stack.Screen name="offer/[offerId]" options={pageFlipOptions(isRtl)} />
               {/* The offer's Buy opens checkout in the app too; a purchase replaces it with the confirmation. */}

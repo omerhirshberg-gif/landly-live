@@ -6,6 +6,7 @@ import { useParams } from 'next/navigation'
 import { CheckCircle2, FileCheck2, LoaderCircle, Upload } from 'lucide-react'
 import SignatureCanvas from '@/components/business/SignatureCanvas'
 import { BankEncryptionBanner, FIELD, Field, LockedTerm, Section } from '@/components/business/onboarding/Parts'
+import { AGREEMENT_COPY, AGREEMENT_VERSION, agreementSections } from '@/lib/merchants/agreementText'
 import { fill, ONBOARD_COPY, type OnboardLang } from '@/lib/merchants/onboardingCopy'
 import { paymentTermsDays, type PaymentTerms } from '@/lib/merchants/terms'
 import { LEGAL_ENTITY_TYPES, validateOnboarding } from '@/lib/merchants/validation'
@@ -130,6 +131,8 @@ function OnboardForm({ token, invite, lang, onDone, onGone }: { token: string; i
     setBusy(true)
     const body = new FormData()
     for (const [k, v] of Object.entries(values)) body.set(k, v)
+    body.set('agreementVersion', AGREEMENT_VERSION)
+    body.set('agreementLang', lang)
     body.set('cheque', cheque!)
     body.set('signature', new File([signature!], 'signature.png', { type: 'image/png' }))
     try {
@@ -215,6 +218,27 @@ function OnboardForm({ token, invite, lang, onDone, onGone }: { token: string; i
       </Section>
 
       <Section index={3} title={c.signTitle} note={c.agreementSummary}>
+        {/* The whole agreement, filled with the details typed above, ahead of the confirmation and the signature.
+            Focusable so a keyboard can scroll it. */}
+        <div
+          role="region"
+          aria-labelledby="agreement-title"
+          tabIndex={0}
+          className="mb-5 max-h-[min(55dvh,26rem)] overflow-y-auto rounded-2xl border border-slate-200 bg-slate-50/60 p-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand"
+        >
+          <h3 id="agreement-title" className="text-base font-bold tracking-tight text-ink">{AGREEMENT_COPY[lang].title}</h3>
+          <ol className="mt-3 space-y-3">
+            {agreementSections(lang, {
+              businessName: invite.businessName, legalName: values.legalName.trim() || '______', taxIdLast4: values.taxId.length >= 4 ? values.taxId.slice(-4) : '____',
+              commissionRate: invite.commissionRate, paymentTerms: invite.paymentTerms,
+            }).map(([heading, body], i) => (
+              <li key={heading}>
+                <h4 className="text-sm font-bold text-ink">{i + 1}. {heading}</h4>
+                <p className="mt-1 text-sm leading-relaxed text-slate-700">{body}</p>
+              </li>
+            ))}
+          </ol>
+        </div>
         <label className="flex cursor-pointer items-start gap-3">
           <input id="agreed" type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-1 h-5 w-5 shrink-0 rounded border-slate-300 accent-brand focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand" />
           <span className="text-sm leading-relaxed text-ink">{c.confirm}</span>
@@ -232,7 +256,7 @@ function OnboardForm({ token, invite, lang, onDone, onGone }: { token: string; i
         {busy && <LoaderCircle aria-hidden="true" className="h-5 w-5 animate-spin motion-reduce:animate-none" strokeWidth={2} />}
         {busy ? c.submitting : c.submit}
       </button>
-      <p className="px-1 text-center text-xs text-slate-400">{fill(c.expires, { date })}</p>
+      <p className="px-1 text-center text-xs text-slate-500">{fill(c.expires, { date })}</p>
     </form>
   )
 }

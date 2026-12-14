@@ -1,4 +1,7 @@
+import { SUPPORT_EMAIL } from '@/lib/config'
+import { cancellationFeeAgorot } from '@/lib/payments/voucherTerms'
 import 'server-only'
+import { voucherRuleKeys } from '@/lib/legal/voucherRules'
 import { RTL_LANGS, translations, type Lang } from '@/lib/i18n/translations'
 import { priceDifference } from '@/lib/format'
 import { orderReference } from '@/lib/payments/orderNumber'
@@ -155,6 +158,37 @@ ${headline
   return summary + perk + issuer
 }
 
+// The written disclosure a distance sale must hand over (Consumer Protection Law §14ג(ב)): how to cancel, and who sold it.
+function buildLegalHtml(lang: Lang, order: OrderConfirmationDetails): string {
+  const t = translations[lang]
+  const dir = (RTL_LANGS as readonly string[]).includes(lang) ? 'rtl' : 'ltr'
+  const start = dir === 'rtl' ? 'right' : 'left'
+  const text = `font-family:${FONT_STACK};font-size:12px;line-height:19px;text-align:${start};`
+  const fee = formatEmailPrice(cancellationFeeAgorot(Math.round(order.amount * 100)) / 100, lang)
+  const line = (value: string) => `<p style="${text}margin:0 0 8px 0;color:#475569;">${escapeHtml(value)}</p>`
+  const heading = (value: string) => `<p style="${text}margin:0 0 6px 0;color:#0F172A;font-weight:700;">${escapeHtml(value)}</p>`
+  const terms = `${new URL(order.voucherLink).origin}/terms`
+  return `
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" dir="${dir}" style="margin-top:16px;">
+                <tr>
+                  <td style="padding:16px 18px;border:1px solid #E2E8F0;border-radius:12px;">
+                    ${heading(t.checkout_cancellation_title)}
+                    <p style="${text}margin:0 0 8px 0;color:#475569;">${escapeHtml(t.checkout_cancellation_body).replace('{fee}', `<span dir="ltr" style="unicode-bidi:isolate;">${escapeHtml(fee)}</span>`)}</p>
+                    ${line(t.checkout_cancellation_extended)}
+                    ${line(t.checkout_cancellation_dated)}
+                    ${line(t.cancel_refund_line)}
+                    ${heading(t.voucher_conditions_title)}
+                    ${voucherRuleKeys(order.multiChain ? 'raayonit_pool' : 'direct_merchant', order.raayonitDisplay === true).map((key) => line(t[key])).join('')}
+                    <p style="${text}margin:0 0 14px 0;"><a href="${escapeHtml(terms)}" style="color:#0038B8;">${escapeHtml(t.legal_terms_link)}</a></p>
+                    ${heading(t.seller_heading)}
+                    ${line(t.seller_name)}
+                    ${line(t.seller_address)}
+                    <p style="${text}margin:0;"><a href="mailto:${SUPPORT_EMAIL}" style="color:#0038B8;" dir="ltr">${SUPPORT_EMAIL}</a></p>
+                  </td>
+                </tr>
+              </table>`
+}
+
 /** The order confirmation's subject and shell content, built without sending. */
 export function buildOrderConfirmationEmail(lang: Lang, order: OrderConfirmationDetails): { subject: string } & BrandedEmailContent {
   const t = translations[lang]
@@ -165,7 +199,7 @@ export function buildOrderConfirmationEmail(lang: Lang, order: OrderConfirmation
     buttonLabel: t.orderEmail_button,
     buttonLink: order.voucherLink,
     footnote: t.orderEmail_footnote,
-    detailsHtml: buildDetailsHtml(lang, order),
+    detailsHtml: buildDetailsHtml(lang, order) + buildLegalHtml(lang, order),
   }
 }
 

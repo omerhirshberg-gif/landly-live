@@ -72,7 +72,7 @@ export async function POST(request: Request) {
   const onProfileError = (err: unknown) => logContactFailure('send-signup-otp', 'profile', uid, err)
   // Runs alongside the email; it never throws.
   const profile = Promise.all([
-    ensureCustomerProfile(uid, userRecord.email, lang, names, body?.agreedToTerms === true, body?.marketingOptIn === true, onProfileError),
+    ensureCustomerProfile(uid, userRecord.email, lang, names, body?.agreedToTerms === true, body?.marketingOptIn === true, onProfileError, body?.legalReviewed === true),
     ensureAuthDisplayName(uid, userRecord.displayName, names, onProfileError),
   ])
   const fail = async (step: string, err: unknown) => {

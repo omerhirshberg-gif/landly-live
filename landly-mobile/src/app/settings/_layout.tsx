@@ -6,7 +6,7 @@ import { colors } from '../../theme'
 // The settings stack, pushed over the tabs from the Profile tab's gear:
 // Settings, then Language & Region (and its Country of origin list), Customer
 // type (opened from Profile's Edit button), Privacy
-// & Security, Support & Help, Terms of Service and Privacy Policy, all native
+// & Security, Support & Help, Terms of Service, Privacy Policy and the Accessibility Statement, all native
 // screens. Every push is a page flip (lib/pageFlip.ts): a full-screen swipe
 // turns it back, in the reading direction of the chosen language. Each
 // screen draws its own header (components/ScreenHeader.tsx) with the back button.
@@ -28,6 +28,7 @@ export default function SettingsLayout() {
       <Stack.Screen name="support" />
       <Stack.Screen name="terms" />
       <Stack.Screen name="privacy" />
+      <Stack.Screen name="accessibility" />
     </Stack>
   )
 }

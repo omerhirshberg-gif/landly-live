@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { ChevronRight, CreditCard, Gift, Handshake, Headset, House, Info, ListChecks, LogOut, QrCode, Settings, type LucideIcon } from 'lucide-react'
+import { Accessibility, ChevronRight, CreditCard, FileText, Gift, Handshake, Headset, House, Info, ListChecks, LogOut, QrCode, Settings, ShieldUser, type LucideIcon } from 'lucide-react'
 import { usePathname } from 'next/navigation'
 import type { TranslationKey } from '@/lib/i18n/translations'
 import { isNavLinkActive } from '@/lib/navActive'
@@ -60,9 +60,21 @@ export default function MobileMenu({
           <Settings aria-hidden="true" className="h-5 w-5" strokeWidth={1.75} />
         </span>
         <span className="min-w-0 flex-1">{t('nav_settings_heading')}</span>
-        <ChevronRight aria-hidden="true" className="h-4 w-4 flex-shrink-0 text-slate-400 rtl:-scale-x-100" strokeWidth={2} />
+        <ChevronRight aria-hidden="true" className="h-4 w-4 flex-shrink-0 text-slate-500 rtl:-scale-x-100" strokeWidth={2} />
       </Link>
     </div>
+  )
+
+  const legalSection = (
+    <nav aria-labelledby="mobile-menu-legal" className="mb-6">
+      <h2 id="mobile-menu-legal" className="px-3 pb-1 text-xs font-bold text-slate-500">{t('nav_legal_group')}</h2>
+      {([['/terms', FileText, 'nav_terms_link'], ['/privacy', ShieldUser, 'nav_privacy_link'], ['/accessibility', Accessibility, 'nav_accessibility']] as const).map(([href, Icon, key]) => (
+        <Link key={href} href={href} onClick={onClose} aria-current={pathname === href ? 'page' : undefined} className={`${rowBase} text-sm font-semibold ${pathname === href ? 'bg-brandLight text-brand' : 'text-slate-700'}`}>
+          <Icon aria-hidden="true" className="mx-2.5 h-5 w-5 shrink-0 text-slate-500" strokeWidth={1.75} />
+          <span className="min-w-0 flex-1">{t(key)}</span>
+        </Link>
+      ))}
+    </nav>
   )
 
   return (
@@ -89,6 +101,7 @@ export default function MobileMenu({
             </div>
 
             {settingsLink}
+            {legalSection}
 
             {/* mt-auto pins Sign Out to the bottom when the drawer is short;
                 sticky keeps it in reach when the drawer scrolls */}
@@ -123,6 +136,7 @@ export default function MobileMenu({
             </div>
 
             {settingsLink}
+            {legalSection}
 
             {/* mt-auto pins the sign-in block to the bottom of the drawer */}
             <div className="mt-auto pt-6">
@@ -131,7 +145,7 @@ export default function MobileMenu({
                 {t('nav_new_to_landly')}{' '}
                 <Link href="/signup" onClick={onClose} className="inline-block py-2 font-bold text-brand hover:underline">{t('signup_title')}</Link>
               </p>
-              <p className="mt-3 text-center text-xs text-slate-400">
+              <p className="mt-3 text-center text-xs text-slate-500">
                 <a href={`mailto:${SUPPORT_EMAIL}`} className="hover:text-brand"><bdi>{SUPPORT_EMAIL}</bdi></a>
                 <span aria-hidden="true"> · </span>
                 <bdi>GoLandly</bdi>

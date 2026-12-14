@@ -79,7 +79,7 @@ function VoucherCard({ voucher }: { voucher: ActiveVoucher }) {
   const { place } = voucherDestination(voucher, lang)
 
   return (
-    <Link
+    <a
       href={`/member/vouchers/${encodeURIComponent(voucher.id)}`}
       className="group block rounded-2xl border border-slate-100 bg-white shadow-[0_8px_30px_rgb(0,0,0,0.05)] transition-all duration-300 active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand motion-reduce:transition-none motion-reduce:active:scale-100 [@media(hover:hover)]:hover:-translate-y-1 [@media(hover:hover)]:hover:border-slate-200 [@media(hover:hover)]:hover:shadow-card-hover motion-reduce:[@media(hover:hover)]:hover:translate-y-0"
     >
@@ -123,6 +123,6 @@ function VoucherCard({ voucher }: { voucher: ActiveVoucher }) {
           <ChevronRight aria-hidden="true" className="h-4 w-4 transition-transform duration-200 rtl:-scale-x-100 [@media(hover:hover)]:group-hover:translate-x-0.5 rtl:[@media(hover:hover)]:group-hover:-translate-x-0.5 motion-reduce:transition-none" strokeWidth={2.2} />
         </span>
       </div>
-    </Link>
+    </a>
   )
 }

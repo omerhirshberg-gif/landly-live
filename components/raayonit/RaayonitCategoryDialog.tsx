@@ -60,8 +60,8 @@ export default function RaayonitCategoryDialog({ title, offers, onClose, initial
         </button>
       </div>
       <label className="mb-3 flex h-11 shrink-0 items-center gap-2 rounded-[14px] bg-slate-100 px-3.5 focus-within:ring-2 focus-within:ring-brand/40">
-        <Search aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-400" strokeWidth={2} />
-        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('raayonit_search_business')} aria-label={t('raayonit_search_business')} className="min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-slate-400" />
+        <Search aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-500" strokeWidth={2} />
+        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('raayonit_search_business')} aria-label={t('raayonit_search_business')} className="min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-slate-500" />
       </label>
       {kashrutShown && <div role="radiogroup" aria-label={t('filter_kashrut')} className="mb-3 flex shrink-0 gap-1 rounded-xl bg-slate-100 p-[3px] sm:max-w-md">
         {KASHRUT_FILTERS.map((k) => {

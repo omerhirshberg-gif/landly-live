@@ -17,7 +17,7 @@ function StoreBadge({ href, path, small, name, soon }: { href: string; path: str
   // The brand names read left to right in every language.
   const face = (
     <span dir="ltr" className="inline-flex items-center gap-2.5">
-      <svg aria-hidden="true" viewBox="0 0 24 24" className={`h-6 w-6 shrink-0 ${live ? '' : 'text-slate-400'}`} fill="currentColor"><path d={path} /></svg>
+      <svg aria-hidden="true" viewBox="0 0 24 24" className={`h-6 w-6 shrink-0 ${live ? '' : 'text-slate-500'}`} fill="currentColor"><path d={path} /></svg>
       <span className="text-start leading-tight">
         <span className={`block text-nano font-medium ${live ? 'text-white/75' : ''}`}>{small}</span>
         <span className="block text-sm font-bold">{name}</span>

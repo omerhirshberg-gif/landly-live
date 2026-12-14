@@ -69,7 +69,7 @@ export default function SegmentedControl<T extends string>({
                 minimumFontScale={0.8}
                 style={[
                   styles.label,
-                  { color: active ? (brand ? colors.white : colors.brand) : brand ? colors.body : colors.textMuted },
+                  { color: active ? (brand ? colors.white : colors.brand) : colors.body },
                 ]}
               >
                 {option.label}

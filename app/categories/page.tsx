@@ -288,7 +288,7 @@ export default function CategoriesPage() {
   return (
     <>
       <Navbar />
-      <div className="below-header member-canvas">
+      <main className="below-header member-canvas">
         <Suspense fallback={fallback}>
           <PerksUrlStateProvider>
             <MemberPageShell fluid contained globalSearch>
@@ -298,7 +298,7 @@ export default function CategoriesPage() {
             </MemberPageShell>
           </PerksUrlStateProvider>
         </Suspense>
-      </div>
+      </main>
     </>
   )
 }

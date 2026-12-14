@@ -40,7 +40,7 @@ export default function SegmentedControl<T extends string>({
               aria-selected={active}
               onClick={() => onChange(option.value)}
               className={`relative flex-1 min-h-[42px] px-2 flex items-center justify-center text-copy font-bold cursor-pointer select-none ${
-                active ? 'text-brand' : 'text-slate-500'
+                active ? 'text-brand' : 'text-slate-600'
               }`}
             >
               {option.label}

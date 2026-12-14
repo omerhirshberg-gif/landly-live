@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react'
-import { ScrollView, StyleSheet, View } from 'react-native'
-import { useLocalSearchParams } from 'expo-router'
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
+import { router, useLocalSearchParams } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { redeemVoucherKey, subscribeToVoucher, type VoucherDocument } from '@shared/firebase/vouchers'
+import { cancellationWindow } from '@shared/vouchers/cancellation'
+import { voucherDisplayState, type VoucherDisplayState } from '@shared/vouchers/status'
+import type { TranslationKey } from '@shared/i18n/translations'
 import { formatNumericDate } from '@shared/format'
 import { voucherDestination } from '@shared/member/voucherDestination'
 import { locationNoticeKind } from '@shared/offers/locationVisibility'
@@ -29,7 +32,11 @@ import { CodeReveal, QrReveal } from '../../components/VoucherReveal'
 import BusinessPageNotice from '../../components/BusinessPageNotice'
 import IssuerAttribution from '../../components/IssuerAttribution'
 import VoucherBalance from '../../components/VoucherBalance'
+import VoucherRules from '../../components/VoucherRules'
+import Notice from '../../components/Notice'
+import VoucherStatusBadge from '../../components/VoucherStatusBadge'
 import { resolveVoucherRedemptionProgress } from '@shared/vouchers/redemptionProgress'
+import { parseFulfillmentType } from '@shared/inventory/types'
 import { superTavHeadline } from '@shared/offers/superTav'
 import { ChainsAccordion, MultiChainCreditBox } from '../../components/MultiChainCredit'
 import { isRaayonitMultiChain } from '@shared/offers/multiChainNote'
@@ -39,6 +46,14 @@ import { useLang } from '../../i18n/LangProvider'
 import { colors, radius } from '../../theme'
 
 type Voucher = VoucherDocument & { id: string }
+
+// Why a pass that can't be used any more shows no code.
+const CLOSED_MESSAGE_KEYS: Record<Exclude<VoucherDisplayState, 'active'>, TranslationKey> = {
+  redeemed: 'voucher_already_redeemed',
+  cancelled: 'voucher_cancelled',
+  refunded: 'voucher_refunded',
+  expired: 'voucher_expired_notice',
+}
 
 // One voucher as its own screen (web: /member/vouchers/[voucherId]), pushed
 // from a My Pass card as a page flip (lib/pageFlip.ts): a full-screen swipe
@@ -68,7 +83,13 @@ export default function VoucherScreen() {
   // A multi-chain pass shows its brands as logo tiles, found among the live brand offers (the voucher froze only the names).
   const brands = useChainBrands(voucher)
   const codeOnly = voucher?.redemptionKind === 'code_only'
-  const expired = !!voucher?.expiresAt && voucher.expiresAt.getTime() < now
+  const state = voucher ? voucherDisplayState(voucher, now) : 'active'
+  const live = state === 'active'
+  const expired = state === 'expired'
+  const voided = state === 'cancelled' || state === 'refunded'
+  // A request under review locks the pass: no code, no QR, no Wallet, no "mark as used".
+  const locked = live && voucher?.cancellationPending === true
+  const cancellable = !!voucher && !locked && cancellationWindow(voucher, now) !== null
   // The voucher's own translation, frozen at purchase like its terms.
   const content = useLocalizedContent(offerTextSources(voucher), voucher?.translations, lang)
   const title = content.text('title')
@@ -83,7 +104,7 @@ export default function VoucherScreen() {
   const hasGuide = multiChain && !!(guide && (guide.he || guide.en))
   // The balance line only when it says something the value in the title doesn't: a partly used pass.
   const progress = voucher ? resolveVoucherRedemptionProgress(voucher) : null
-  const showBalance = !!progress && (progress.remainingAgorot !== progress.faceValueAgorot || voucher?.status !== 'active')
+  const showBalance = !!progress && !voided && !expired && (progress.remainingAgorot !== progress.faceValueAgorot || voucher?.status !== 'active')
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
@@ -100,7 +121,7 @@ export default function VoucherScreen() {
                 <VoucherCover voucher={voucher} ratio={2} maxHeight={200} logoHeight={56} />
                 <View style={styles.head}>
                   {/* Directly under the gift card: what is left, then until when. */}
-                  {(voucher.expiresAt || showBalance) && (
+                  {!voided && (voucher.expiresAt || showBalance) && (
                     <View style={styles.balanceBlock}>
                       {showBalance && <VoucherBalance voucher={voucher} variant="detail" />}
                       {voucher.expiresAt && (
@@ -157,7 +178,11 @@ export default function VoucherScreen() {
             }
             stub={
               <>
-                {voucher.status === 'active' && codeOnly ? (
+                {locked ? (
+                  <View accessibilityLiveRegion="polite">
+                    <Notice message={`${t('cancel_pending')} ${t('cancel_pending_locked')}`} tone="info" />
+                  </View>
+                ) : live && codeOnly ? (
                   <>
                     {/* Raayonit: the code is the voucher. No QR code, no QR reveal. */}
                     <CodeReveal code={voucher.externalCode ?? voucher.redemptionCode} prominent />
@@ -167,7 +192,7 @@ export default function VoucherScreen() {
                     <AddToGoogleWallet voucher={voucher} />
                     <MarkVoucherUsed voucherId={voucher.id} />
                   </>
-                ) : voucher.status === 'active' ? (
+                ) : live ? (
                   <>
                     <QrReveal redeemKey={redeemVoucherKey(voucher)} />
                     <View style={styles.gap} />
@@ -176,7 +201,21 @@ export default function VoucherScreen() {
                     <AddToGoogleWallet voucher={voucher} />
                   </>
                 ) : (
-                  <AppText style={styles.redeemed} accessibilityLiveRegion="polite">{t(voucher.status === 'cancelled' ? 'voucher_cancelled' : 'voucher_already_redeemed')}</AppText>
+                  <View style={styles.closed} accessibilityLiveRegion="polite">
+                    <VoucherStatusBadge state={state} centered />
+                    <AppText style={styles.redeemed}>{t(CLOSED_MESSAGE_KEYS[state as Exclude<VoucherDisplayState, 'active'>])}</AppText>
+                    {voucher.expiresAt && state !== 'redeemed' && (
+                      <AppText style={styles.closedDate}>
+                        {t('voucher_expiry_date').split('{date}').map((part, i) => (i === 0 ? part : [<AppText key="d" ltr style={styles.closedDate}>{formatNumericDate(voucher.expiresAt!)}</AppText>, part]))}
+                      </AppText>
+                    )}
+                    {voided && <AppText style={styles.closedDate}>{t('voucher_refund_rule')}</AppText>}
+                  </View>
+                )}
+                {cancellable && (
+                  <Pressable accessibilityRole="link" onPress={() => router.push({ pathname: '/voucher/cancel/[voucherId]', params: { voucherId: voucher.id } })} style={styles.cancelRow}>
+                    <AppText style={styles.cancelText}>{t('cancel_action')}</AppText>
+                  </Pressable>
                 )}
                 {/* Vouchers issued before order numbering have none to show. */}
                 {voucher.displayOrderNumber && (
@@ -189,34 +228,37 @@ export default function VoucherScreen() {
             }
           />
 
-          <View style={styles.panel}>
-            <AppText style={styles.howTitle} accessibilityRole="header">{t('redeem_how_title')}</AppText>
-            {/* A multi-chain pass is redeemed with its issuer: the guide leads, ahead of the generic steps. */}
-            {multiChain && <View style={styles.guideBlock}><RedemptionGuide offer={voucher} /></View>}
-            {!hasGuide && (() => {
-              const steps = redemptionSteps(voucher.redemptionMethod, instructions.text, t, codeOnly)
-              // Numbers only for the merchant's own multi-line instructions, where order matters.
-              const numbered = instructions.text.trim() !== '' && steps.length > 1
-              return steps.map((step, i) => (
-                <View key={i} style={styles.step} accessibilityLabel={numbered ? `${i + 1}. ${step}` : step} accessible>
-                  {numbered && (
-                    <View style={styles.stepNumber}>
-                      <AppText ltr style={styles.stepNumberText}>{i + 1}</AppText>
-                    </View>
-                  )}
-                  <ContentText contentLang={instructions.text.trim() ? instructions.lang : null} style={styles.stepText}>{step}</ContentText>
-                </View>
-              ))
-            })()}
-            {/* The steps above are the general terms; the business's own page has the exact ones. Only while the pass can still be used. */}
-            {voucher.status === 'active' && !expired && <BusinessPageNotice offerId={voucher.offerId} voucherId={voucher.id} multiChain={voucher.perkScope === 'multi_chain'} />}
-            {!!terms.text && (
-              <>
-                <AppText style={styles.termsLabel} accessibilityRole="header">{t('voucher_redemption_terms_label')}</AppText>
-                <ContentText contentLang={terms.lang} style={styles.terms}>{terms.text}</ContentText>
-              </>
-            )}
-          </View>
+          {(live || state === 'redeemed' || !!terms.text) && (
+            <View style={styles.panel}>
+              {(live || state === 'redeemed') && <AppText style={styles.howTitle} accessibilityRole="header">{t('redeem_how_title')}</AppText>}
+              {/* A multi-chain pass is redeemed with its issuer: the guide leads, ahead of the generic steps. */}
+              {multiChain && (live || state === 'redeemed') && <View style={styles.guideBlock}><RedemptionGuide offer={voucher} /></View>}
+              {(live || state === 'redeemed') && !hasGuide && (() => {
+                const steps = redemptionSteps(voucher.redemptionMethod, instructions.text, t, codeOnly)
+                // Numbers only for the merchant's own multi-line instructions, where order matters.
+                const numbered = instructions.text.trim() !== '' && steps.length > 1
+                return steps.map((step, i) => (
+                  <View key={i} style={styles.step} accessibilityLabel={numbered ? `${i + 1}. ${step}` : step} accessible>
+                    {numbered && (
+                      <View style={styles.stepNumber}>
+                        <AppText ltr style={styles.stepNumberText}>{i + 1}</AppText>
+                      </View>
+                    )}
+                    <ContentText contentLang={instructions.text.trim() ? instructions.lang : null} style={styles.stepText}>{step}</ContentText>
+                  </View>
+                ))
+              })()}
+              {/* The steps above are the general terms; the business's own page has the exact ones. Only while the pass can still be used. */}
+              {live && <BusinessPageNotice offerId={voucher.offerId} voucherId={voucher.id} multiChain={voucher.perkScope === 'multi_chain'} />}
+              {(live || state === 'redeemed') && <View style={styles.rules}><VoucherRules type={codeOnly ? 'raayonit_pool' : parseFulfillmentType(voucher.fulfillmentType)} /></View>}
+              {!!terms.text && (
+                <>
+                  <AppText style={styles.termsLabel} accessibilityRole="header">{t('voucher_redemption_terms_label')}</AppText>
+                  <ContentText contentLang={terms.lang} style={styles.terms}>{terms.text}</ContentText>
+                </>
+              )}
+            </View>
+          )}
         </ScrollView>
       )}
     </SafeAreaView>
@@ -240,6 +282,7 @@ const styles = StyleSheet.create({
   validityRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   stores: { marginTop: 12 },
   guideBlock: { marginBottom: 14 },
+  rules: { marginTop: 20 },
   address: { flexDirection: 'row', alignItems: 'flex-start', gap: 6, marginTop: 18 },
   addressText: { flex: 1, fontSize: 13, lineHeight: 20, color: colors.textMuted },
   nav: { marginTop: 16 },
@@ -252,7 +295,11 @@ const styles = StyleSheet.create({
   expiryDate: { fontSize: 14, fontWeight: '700', color: colors.textStrong, fontVariant: ['tabular-nums'] },
   contact: { marginTop: 20 },
   issuer: { marginTop: 20 },
-  redeemed: { padding: 16, borderRadius: radius.lg, backgroundColor: colors.background, fontSize: 14, fontWeight: '600', color: colors.body, textAlign: 'center' },
+  closed: { alignItems: 'center', gap: 8, padding: 16, borderRadius: radius.lg, backgroundColor: colors.background },
+  redeemed: { fontSize: 14, fontWeight: '600', color: colors.body, textAlign: 'center' },
+  closedDate: { fontSize: 13, lineHeight: 19, color: colors.textMuted, textAlign: 'center' },
+  cancelRow: { minHeight: 44, alignItems: 'center', justifyContent: 'center', marginTop: 12 },
+  cancelText: { fontSize: 14, fontWeight: '600', color: colors.textMuted, textDecorationLine: 'underline', textAlign: 'center' },
   panel: { marginTop: 20, padding: 20, borderRadius: radius.lg, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.borderLight },
   howTitle: { fontSize: 15, fontWeight: '700', color: colors.heading, marginBottom: 12 },
   step: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginBottom: 12 },

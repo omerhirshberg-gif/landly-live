@@ -85,9 +85,8 @@ export async function finishCustomerOAuthSignIn(
   if (names && !cred.user.displayName) {
     await updateProfile(cred.user, { displayName: fullName(names.firstName, names.lastName) }).catch(() => undefined)
   }
-  // Google and Apple skip the sign-up checkbox: consent is the disclosure under
-  // the "Continue with" buttons, recorded when the account's doc is created.
-  await ensureUserDocument(cred.user, { preferredLanguage: currentLang, agreedToTerms: true, names })
+  // A new account's doc is a stub with no consent: the legal reader in onboarding asks for it first.
+  await ensureUserDocument(cred.user, { preferredLanguage: currentLang, names })
   return {
     status: 'signedIn',
     user: cred.user,

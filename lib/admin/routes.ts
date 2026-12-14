@@ -41,6 +41,7 @@ export const ADMIN_ROUTES: readonly AdminRoute[] = [
   { pattern: '/admin/merchants', title: 'Merchant Invites', parent: '/admin' },
   { pattern: '/admin/merchants/invite', title: 'Invite Merchant', parent: '/admin/merchants' },
   { pattern: '/admin/merchants/batch', title: 'Batch Invites', parent: '/admin/merchants' },
+  { pattern: '/admin/cancellations', title: 'Cancellations', parent: '/admin' },
   { pattern: '/admin/payouts', title: 'Payouts', parent: '/admin' },
   { pattern: '/admin/payouts/[batchId]', title: 'Payout Batch', parent: '/admin/payouts' },
   { pattern: '/admin/orphans', title: 'Orphans', parent: '/admin' },

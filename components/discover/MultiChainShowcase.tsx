@@ -55,7 +55,7 @@ function VoucherCard({ card, uniform }: { card: ShowcaseCard; uniform: boolean }
 
       <div className="relative z-10 mt-6 flex flex-wrap items-baseline gap-x-3 gap-y-1.5">
         <bdi dir="ltr" className={`text-3xl font-extrabold tracking-tight tabular-nums ${dark ? 'text-white' : 'text-[#0B1B3D]'}`}>₪{card.price}</bdi>
-        <bdi dir="ltr" className={`text-sm tabular-nums line-through ${dark ? 'text-white/50' : 'text-slate-400'}`}>₪{card.value}</bdi>
+        <bdi dir="ltr" className={`text-sm tabular-nums line-through ${dark ? 'text-white/50' : 'text-slate-500'}`}>₪{card.value}</bdi>
       </div>
 
       <span className={`relative z-10 mt-6 inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl px-5 text-sm font-bold transition-colors ${dark ? 'bg-white text-[#0B1B3D] group-hover:bg-blue-50' : 'bg-brand text-white group-hover:bg-brandHover'}`}>

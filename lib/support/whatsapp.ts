@@ -30,6 +30,8 @@ const HIDDEN_PATHS = [
 
 export function showsWhatsAppWidget(pathname: string | null): boolean {
   if (!pathname) return false
+  // The cancellation form ends at the bottom of the screen on phones, where the badge would cover its button.
+  if (/^\/member\/vouchers\/[^/]+\/cancel$/.test(pathname)) return false
   return !HIDDEN_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`))
 }
 

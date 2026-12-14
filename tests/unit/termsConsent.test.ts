@@ -67,7 +67,7 @@ describe('consent text templates', () => {
   })
 
   it.each(LANGS)('the checkout consent links only the Terms, which hold the refund policy (%s)', (lang) => {
-    const links = consentParts(translations[lang].checkout_agree).filter((p) => 'link' in p)
+    const links = consentParts(translations[lang].checkout_confirm).filter((p) => 'link' in p)
     expect(links).toEqual([{ link: 'terms' }])
   })
 })
@@ -94,13 +94,14 @@ describe('web ConsentText', () => {
 describe('recording consent on the user document', () => {
   const user = { uid: 'u1', email: 'g@example.com', displayName: 'Gal Cohen', emailVerified: true } as never
 
-  it('stores agreedToTerms and termsAgreedAt for a new Google account', async () => {
+  it('writes a new Google account as a stub with no consent: the legal reader asks first', async () => {
     const { finishCustomerGoogleSignIn } = await import('@/lib/auth/signInCustomer')
     await finishCustomerGoogleSignIn({ user } as never, 'he')
     expect(mocks.setDoc).toHaveBeenCalledTimes(1)
     const [path, data] = mocks.setDoc.mock.calls[0]
     expect(path).toBe('users/u1')
-    expect(data).toMatchObject({ email: 'g@example.com', preferredLanguage: 'he', agreedToTerms: true, isAgeConfirmed: true, termsAgreedAt: 'SERVER_TS' })
+    expect(data).toMatchObject({ email: 'g@example.com', preferredLanguage: 'he' })
+    for (const field of ['agreedToTerms', 'isAgeConfirmed', 'termsAgreedAt', 'termsScrolledAt']) expect(data).not.toHaveProperty(field)
   })
 
   it('never opts a Google account into marketing emails', async () => {
@@ -137,8 +138,9 @@ describe('Apple\'s first-time name', () => {
     await finishCustomerOAuthSignIn({ user: appleUser() } as never, 'he', { names })
     const data = mocks.setDoc.mock.calls[0][1]
     expect(data).toMatchObject({
-      email: 'x7@privaterelay.appleid.com', firstName: 'Noa', lastName: 'Levi', displayName: 'Noa Levi', agreedToTerms: true, isAgeConfirmed: true,
+      email: 'x7@privaterelay.appleid.com', firstName: 'Noa', lastName: 'Levi', displayName: 'Noa Levi',
     })
+    expect(data).not.toHaveProperty('agreedToTerms')
   })
 
   it('puts the name on the Auth record first, only when it has none', async () => {
@@ -187,7 +189,7 @@ describe('marketing opt-in on the sign-up form', () => {
     const src = await read(path)
     expect(src).toContain('const [marketingOptIn, setMarketingOptIn] = useState(false)')
     expect(src).toContain("t('signup_marketing_optin')")
-    expect(src).toMatch(/signUpCustomer\(\{ firstName, lastName, agreedToTerms, marketingOptIn \}/)
+    expect(src).toMatch(/signUpCustomer\(\{ firstName, lastName, agreedToTerms: true, marketingOptIn, legalReviewed: true \}/)
     // It never gates submission: only the Terms box is validated.
     expect(src).not.toMatch(/signUpFieldErrors\([^)]*marketingOptIn/)
     // Placed after the Terms box and before the submit button.

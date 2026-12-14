@@ -30,7 +30,7 @@ export default function SettingsRow({
         <span className="block truncate text-copy font-semibold">{title}</span>
         {subtitle && <span className={`block truncate text-meta ${destructive ? 'text-red-500/80' : 'text-slate-500'}`}>{subtitle}</span>}
       </span>
-      <ChevronRight aria-hidden="true" className={`h-4 w-4 flex-shrink-0 rtl:-scale-x-100 ${destructive ? 'text-red-300' : 'text-slate-400'}`} strokeWidth={1.75} />
+      <ChevronRight aria-hidden="true" className={`h-4 w-4 flex-shrink-0 rtl:-scale-x-100 ${destructive ? 'text-red-300' : 'text-slate-500'}`} strokeWidth={1.75} />
     </>
   )
   return href ? (

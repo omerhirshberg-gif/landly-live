@@ -3,6 +3,8 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import TermsPage, { metadata } from '@/app/terms/page'
 import TermsContent from '@/components/legal/TermsContent'
+import { termsSections } from '@/lib/legal/termsSections'
+import { voucherRuleKeys } from '@/lib/legal/voucherRules'
 import { LangContext, LangProvider } from '@/lib/i18n/LangProvider'
 import { LANGUAGES } from '@/lib/i18n/languages'
 import { RTL_LANGS, translations, Lang, TranslationKey } from '@/lib/i18n/translations'
@@ -42,7 +44,7 @@ describe('terms page', () => {
     expect(metadata.robots).toEqual({ index: true, follow: true })
   })
 
-  it('has the eight legal sections in order', () => {
+  it('has the ten legal sections in order, neutral until the flag is confirmed', () => {
     const headings = [...html.matchAll(/<h2[^>]*>([^<]+)<\/h2>/g)].map((m) => m[1])
     expect(headings).toEqual([
       '1. Payments',
@@ -53,14 +55,35 @@ describe('terms page', () => {
       '6. Governing Law',
       '7. Seller and Contact',
       '8. WhatsApp Support',
+      '9. Super Tav Multi-Chain Vouchers',
+      '10. Single-Business Vouchers',
     ])
   })
 
   it('identifies the title, date, seller and contact', () => {
     expect(text).toContain('Terms and Conditions')
-    expect(text).toContain('Last updated: October 2026')
-    expect(text).toContain('GoLandly operates from Tel Aviv-Yafo, Israel')
+    expect(text).toContain('Last updated: December 2026')
+    expect(text).toContain('The seller is GoLandly, a licensed exempt dealer (Osek Patur), Tel Aviv-Yafo, Israel')
     expect(text).toContain('contact@golandly.com')
+  })
+
+  it('never names the partner in the server HTML, and states the voucher conditions', () => {
+    expect(text).not.toContain('Raayonit')
+    expect(text).toContain('issued through our multi-chain voucher partner')
+    expect(text).toContain('Valid for 5 years from purchase, or until the expiry date shown on your voucher')
+    expect(text).toContain('up to 50% of the transaction')
+  })
+
+  it.each(['en', 'ru', 'es', 'fr', 'he'] as const)('neutral rules never name the partner; named rules do (%s)', (lang) => {
+    const t = (key: TranslationKey) => translations[lang][key]
+    const all = (named: boolean) => termsSections(named).at(-2)!
+    const words = (named: boolean) => [all(named).heading, ...all(named).body.flat()].map(t).join(' ')
+    expect(words(false)).not.toMatch(/raayonit|רעיונית/i)
+    expect(words(true)).toMatch(/raayonit|רעיונית/i)
+    for (const named of [true, false]) {
+      expect(voucherRuleKeys('raayonit_pool', named)).toContain('terms_p9f')
+      expect(voucherRuleKeys('direct_merchant', named)).toEqual(['terms_p10a', 'terms_p10b', 'terms_p9f'])
+    }
   })
 
   it('states the pay-per-offer payment model', () => {
@@ -73,10 +96,12 @@ describe('terms page', () => {
 
   it('states the 14-day cancellation policy, its fee and how to cancel', () => {
     expect(text).toContain(
-      'Within 14 days: In accordance with the Israeli Consumer Protection Law, 5741-1981, you may cancel a purchase within 14 days of the purchase date, as long as the voucher has not been redeemed'
+      'Within 14 days: Under the Israeli Consumer Protection Law, 5741-1981, you may cancel a purchase within 14 days of the purchase, or of receiving the written transaction details, whichever is later, as long as the voucher has not been redeemed'
     )
     expect(text).toContain('5% of the price or ₪100, whichever is lower')
-    expect(text).toContain('How to cancel: Email contact@golandly.com with your order number')
+    expect(text).toContain('How to cancel: Open the voucher in My Pass and choose Cancel order, or email contact@golandly.com with your order number')
+    expect(text).toContain('may cancel within 4 months')
+    expect(text).toContain('at least 2 days that are not days of rest')
     expect(text).toContain('After redemption: Once a voucher has been redeemed')
     expect(text).toContain('final and non-refundable')
   })
@@ -94,7 +119,7 @@ describe('terms page', () => {
     expect(text).toContain('Settings → Delete Account')
     expect(text).toContain('Within 30 days: We delete your account and personal data')
     expect(text).toContain('Unredeemed vouchers: Closing your account cancels any vouchers you have not redeemed')
-    expect(text).toMatch(/14-day cancellation period, cancel it as described in section 2/)
+    expect(text).toMatch(/still within its cancellation period, cancel it as described in section 2/)
   })
 
   it('places responsibility for who can unlock the device with the member', () => {
@@ -104,10 +129,10 @@ describe('terms page', () => {
     expect(text).toContain('more than 30 days')
   })
 
-  it('has one h1 and a heading for each of its eight sections', () => {
+  it('has one h1 and a heading for each of its ten sections', () => {
     expect(html.match(/<h1[ >]/g)).toHaveLength(1)
-    expect(html.match(/<section[ >]/g)).toHaveLength(8)
-    expect(html.match(/<h2[ >]/g)).toHaveLength(8)
+    expect(html.match(/<section[ >]/g)).toHaveLength(10)
+    expect(html.match(/<h2[ >]/g)).toHaveLength(10)
   })
 
   it('carries no sign-up CTA, and its only link goes to account deletion', () => {

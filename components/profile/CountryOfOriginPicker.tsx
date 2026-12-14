@@ -83,7 +83,7 @@ export default function CountryOfOriginPicker({
   return (
     <div>
       <div className="relative mb-3">
-        <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 -translate-y-1/2 start-4 h-4 w-4 text-slate-400" strokeWidth={1.75} />
+        <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 -translate-y-1/2 start-4 h-4 w-4 text-slate-500" strokeWidth={1.75} />
         <input
           id={searchId}
           type="search"
@@ -99,7 +99,7 @@ export default function CountryOfOriginPicker({
           autoComplete="off"
           enterKeyHint="search"
           // 16px so iOS Safari doesn't zoom the page on focus.
-          className="w-full h-12 ps-11 pe-4 rounded-[14px] border border-slate-200 bg-slate-50 text-base text-ink placeholder:text-slate-400 focus:outline-none focus:border-brand focus:bg-white focus:ring-4 focus:ring-brand/10"
+          className="w-full h-12 ps-11 pe-4 rounded-[14px] border border-slate-200 bg-slate-50 text-base text-ink placeholder:text-slate-500 focus:outline-none focus:border-brand focus:bg-white focus:ring-4 focus:ring-brand/10"
         />
       </div>
       <div

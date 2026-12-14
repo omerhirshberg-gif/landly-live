@@ -3,7 +3,7 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after } from 'next/server'
-import { type Firestore, Timestamp } from 'firebase-admin/firestore'
+import { FieldValue, type Firestore, Timestamp } from 'firebase-admin/firestore'
 import { getAdminAuth } from '@/lib/firebase/admin'
 import { applicationOrigin, isValidLang } from '@/lib/auth/requestContext'
 import { EmailProviderError, emailConfigProblem, renderBrandedEmail } from '@/lib/email/brandedEmail'
@@ -117,6 +117,10 @@ export async function sendOrderConfirmation(db: Firestore, orderId: string): Pro
       return
     }
     await sendOrderConfirmationEmail({ to: user.email, lang, origin, order: details })
+    // When the written disclosure (Consumer Protection Law §14ג(ב)) was handed to the mail provider. The email has
+    // gone, so a failed stamp is its own log line, never a failed send.
+    await db.collection('orders').doc(orderId).update({ disclosureEmailSentAt: FieldValue.serverTimestamp() })
+      .catch((err: unknown) => console.error('Order disclosure timestamp not saved', { orderId, reason: err instanceof Error ? err.message : 'Unknown error' }))
   } catch (err) {
     console.error('Order confirmation email failed', {
       orderId,

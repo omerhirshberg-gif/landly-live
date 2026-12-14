@@ -83,6 +83,6 @@ describe('category grid', () => {
     expect(css).toContain('.group:hover .cat-card-nudge{transform:translate3d(3px,0,0);}')
     expect(css).toContain('[dir="rtl"] .group:hover .cat-card-nudge{transform:translate3d(-3px,0,0);}')
     expect(css).not.toContain('perks-canvas')
-    expect(readFileSync('app/categories/page.tsx', 'utf8')).toContain('<div className="below-header member-canvas">')
+    expect(readFileSync('app/categories/page.tsx', 'utf8')).toContain('<main className="below-header member-canvas">')
   })
 })

@@ -10,6 +10,8 @@ import { auth } from '@shared/firebase/config'
 import { getAuthErrorMessage } from '@shared/firebase/authErrors'
 import { confirmPhoneVerified, useLiveUserDocument } from '@shared/firebase/useLiveUserDocument'
 import { completeOnboardingProfile } from '@shared/firebase/users'
+import { requestConsentRecord } from '@shared/auth/requestConsentRecord'
+import { legalReviewed, markLegalReviewed } from '@shared/legal/legalReview'
 import { requestWelcomeEmail } from '@shared/auth/requestWelcomeEmail'
 import { useAuth } from '@shared/firebase/useAuth'
 import type { Lang, TranslationKey } from '@shared/i18n/translations'
@@ -18,6 +20,7 @@ import Button from '../../components/Button'
 import CountryOfOriginList from '../../components/CountryOfOriginList'
 import Notice from '../../components/Notice'
 import OtpSheet from '../../components/OtpSheet'
+import LegalReaderSheet from '../../components/legal/LegalReaderSheet'
 import TextField from '../../components/TextField'
 import { useLang } from '../../i18n/LangProvider'
 import { API_BASE_URL } from '../../lib/env'
@@ -78,11 +81,14 @@ export default function OnboardingWizard({
   name,
   draft,
   onComplete,
+  onDecline,
 }: {
   uid: string
   name: string | null
   draft: OnboardingDraft | null
   onComplete: () => void
+  /** A new account closed the legal reader: sign it out. */
+  onDecline: () => void
 }) {
   const { t, lang, setLang, isRtl } = useLang()
   const { setOnboardingComplete } = useAuth()
@@ -120,6 +126,16 @@ export default function OnboardingWizard({
   const langTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
 
   useEffect(() => () => clearTimeout(langTimer.current), [])
+
+  // A new account that hasn't been through the legal reader (Google or Apple from Sign In) reads it before setup.
+  const [reviewed, setReviewed] = useState(legalReviewed)
+  const needsReview = !reviewed && live.loaded && !live.profile?.termsScrolled
+
+  // The new account's Terms acceptance, kept server-side as soon as setup opens (and again once the reader is accepted).
+  useEffect(() => {
+    const user = auth.currentUser
+    if (user) void requestConsentRecord(() => user.getIdToken(), API_BASE_URL)
+  }, [uid, reviewed])
 
   // Progress is kept as it's made; the celebration only follows a save, which clears it.
   useEffect(() => {
@@ -252,6 +268,13 @@ export default function OnboardingWizard({
     advance()
   }
 
+  // Country of origin is optional: skipping clears it and moves on.
+  const handleSkipOrigin = () => {
+    setFieldErrors((prev) => ({ ...prev, countryOfOrigin: undefined }))
+    set('countryOfOrigin', '')
+    advance()
+  }
+
   // Skip leaves the number out, unless one was already verified: that one stays.
   const handleSkipPhone = () => {
     setFieldErrors((prev) => ({ ...prev, phone: undefined }))
@@ -268,6 +291,12 @@ export default function OnboardingWizard({
       return
     }
     setError(null)
+    // Setup never finishes for an account with no Terms record: keep it (again, if the first attempt failed) first.
+    if (!live.profile?.termsAccepted && !(await requestConsentRecord(() => user.getIdToken(), API_BASE_URL))) {
+      setError(getAuthErrorMessage(null))
+      setBusy(null)
+      return
+    }
     try {
       await completeOnboardingProfile(user.uid, {
         ...(phone === undefined ? {} : { phone }),
@@ -357,7 +386,12 @@ export default function OnboardingWizard({
           onChange={(code) => set('countryOfOrigin', code)}
           error={fieldErrors.countryOfOrigin}
         />,
-        <View key="actions">{continueButton}</View>,
+        <View key="actions" style={styles.actions}>
+          {continueButton}
+          <Pressable accessibilityRole="button" onPress={handleSkipOrigin} hitSlop={8} style={styles.skip}>
+            {({ pressed }) => <AppText style={[styles.skipText, pressed && styles.skipPressed]}>{t('onb_phone_skip')}</AppText>}
+          </Pressable>
+        </View>,
       ]
     }
     if (step === 'phone') {
@@ -429,6 +463,17 @@ export default function OnboardingWizard({
             setOtp(null)
             if (target.kind === 'phone') acceptPhone(target.phone, true)
           }}
+        />
+      )}
+      {needsReview && (
+        <LegalReaderSheet
+          visible
+          acceptLabel={t('legal_reader_accept_oauth')}
+          onAccept={() => {
+            markLegalReviewed()
+            setReviewed(true)
+          }}
+          onClose={onDecline}
         />
       )}
     </Animated.View>

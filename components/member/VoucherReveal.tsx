@@ -67,7 +67,7 @@ export function QrReveal({ redeemKey }: { redeemKey: string }) {
         className="w-[288px] max-w-full"
         front={
           <div className={`${FACE} ${WATERMARK} h-full min-h-[360px] gap-4`}>
-            <QrCode aria-hidden="true" className="h-[72px] w-[72px] text-slate-400 opacity-30 blur-[2px]" strokeWidth={1.5} />
+            <QrCode aria-hidden="true" className="h-[72px] w-[72px] text-slate-500 opacity-30 blur-[2px]" strokeWidth={1.5} />
             <p className="max-w-[200px] text-sm font-semibold text-slate-600">{t('voucher_qr_tap_reveal')}</p>
             <p className="max-w-[200px] text-xs text-slate-500">{t('voucher_qr_hidden')}</p>
             <button

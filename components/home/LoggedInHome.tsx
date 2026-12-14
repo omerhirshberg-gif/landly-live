@@ -19,6 +19,7 @@ import { applyLocationFilter } from '@/lib/perks/locationFilter'
 import { useOffers } from '@/lib/offers/useOffers'
 import { useMemberProfile } from '@/lib/firebase/useMemberProfile'
 import { useVouchers } from '@/lib/firebase/VouchersProvider'
+import { voucherDisplayState } from '@/lib/vouchers/status'
 import { greetingKey } from '@/lib/auth/greeting'
 import { useGreetingPeriod } from '@/lib/home/useGreetingPeriod'
 import { useLang } from '@/lib/i18n/useLang'
@@ -47,7 +48,9 @@ export default function LoggedInHome({ user }: { user: User }) {
     : firstName ? t('home_welcome').replace('{name}', firstName) : t('home_welcome_generic')
   // Live from the shared voucher listener: a purchase or a redemption updates the count without a reload.
   // null until the first snapshot (or if the read is refused): the card shows "–", never a fake 0.
-  const activeCount = useVouchers().active?.length ?? null
+  const { active: passes } = useVouchers()
+  const [countedAt] = useState(Date.now)
+  const activeCount = passes?.filter((v) => voucherDisplayState(v, countedAt) === 'active').length ?? null
   const [photoOpen, setPhotoOpen] = useState(false)
 
   // The shared catalog (lib/offers/offersStore.ts): a held or saved copy draws on the first frame, a stale one refreshes

@@ -1,3 +1,4 @@
+import { TERMS_VERSION } from '@/lib/legal/termsVersion'
 import { describe, expect, it } from 'vitest'
 import { Timestamp } from 'firebase-admin/firestore'
 import { claimOfferForOrder } from '@/lib/payments/claimOfferForOrder'
@@ -309,7 +310,8 @@ describe('frozen purchase terms', () => {
     expect(await initiateOrder(db.db, 'user', 'offer', terminal, { acceptTerms: true })).toMatchObject({ termsAccepted: true })
     const accepted = db.read('orders/user_offer')!
     expect(accepted.termsAcceptedAt).toBeInstanceOf(Timestamp)
-    expect({ ...accepted, termsAcceptedAt: null }).toEqual(created)
+    expect(accepted.termsVersion).toBe(TERMS_VERSION)
+    expect({ ...accepted, termsAcceptedAt: null, termsVersion: null }).toEqual(created)
     await initiateOrder(db.db, 'user', 'offer', terminal, { acceptTerms: true })
     expect(db.read('orders/user_offer')).toEqual(accepted)
     expect(await initiateOrder(db.db, 'user', 'offer', terminal)).toMatchObject({ termsAccepted: true })

@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, it } from 'vitest'
 import { Firestore } from 'firebase-admin/firestore'
 import { initializeApp, deleteApp } from 'firebase/app'
-import { connectFirestoreEmulator, deleteField, doc, getDoc, getFirestore, setDoc, terminate, updateDoc } from 'firebase/firestore'
+import { connectFirestoreEmulator, deleteField, doc, getDoc, getFirestore, serverTimestamp, setDoc, terminate, updateDoc } from 'firebase/firestore'
 
 if (process.env.FIRESTORE_EMULATOR_HOST !== '127.0.0.1:8787') {
   throw new Error('Run npm run test:emulator; only the isolated loopback emulator is permitted.')
@@ -87,4 +87,24 @@ it('passkeys, WebAuthn challenges and the WebAuthn user handle are server-only',
   } finally {
     await Promise.all(['passkeys/owner-credential', 'webauthnChallenges/owner-challenge'].map((p) => admin.doc(p).delete()))
   }
+})
+
+it('the Terms acceptance is written once at creation and frozen; only the server sets its version', async () => {
+  const member = client('contact-consent')
+  const ref = doc(member, 'users/contact-consent')
+  const base = { email: 'c@landly.test', agreedToTerms: true, isAgeConfirmed: true }
+  await expect(setDoc(ref, { ...base, termsAgreedAt: new Date('2020-01-01') })).rejects.toMatchObject({ code: 'permission-denied' })
+  await expect(setDoc(ref, { ...base, termsAgreedAt: serverTimestamp(), termsVersion: '2099-01-01' })).rejects.toMatchObject({ code: 'permission-denied' })
+  // Only the server says the sign-up reader was scrolled through.
+  await expect(setDoc(ref, { ...base, termsAgreedAt: serverTimestamp(), termsScrolledAt: serverTimestamp() })).rejects.toMatchObject({ code: 'permission-denied' })
+  await expect(setDoc(ref, { ...base, termsAgreedAt: serverTimestamp() })).resolves.toBeUndefined()
+  for (const patch of [{ agreedToTerms: false }, { isAgeConfirmed: false }, { termsAgreedAt: serverTimestamp() }, { termsAgreedAt: deleteField() }, { termsVersion: '2099-01-01' }, { termsScrolledAt: serverTimestamp() }]) {
+    await expect(updateDoc(ref, patch), JSON.stringify(Object.keys(patch))).rejects.toMatchObject({ code: 'permission-denied' })
+  }
+  await expect(updateDoc(ref, { israelRegion: 'center' })).resolves.toBeUndefined()
+  for (const path of ['consents/contact-consent', 'cancellationRequests/some-voucher']) {
+    await expect(getDoc(doc(member, path))).rejects.toMatchObject({ code: 'permission-denied' })
+    await expect(setDoc(doc(member, path), { userId: 'contact-consent' })).rejects.toMatchObject({ code: 'permission-denied' })
+  }
+  await admin.doc('users/contact-consent').delete()
 })

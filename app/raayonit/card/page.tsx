@@ -42,9 +42,9 @@ export default function RaayonitCardPage() {
   return (
     <>
       <Navbar />
-      <div className="below-header member-canvas">
+      <main className="below-header member-canvas">
         <Suspense fallback={null}><Details /></Suspense>
-      </div>
+      </main>
     </>
   )
 }

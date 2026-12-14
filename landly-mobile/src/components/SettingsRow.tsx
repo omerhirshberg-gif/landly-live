@@ -42,11 +42,12 @@ export default function SettingsRow({
         </View>
       )}
       <View style={styles.text}>
-        <AppText style={[styles.title, selected && styles.titleSelected]} numberOfLines={1}>
+        {/* Titles wrap, so large text sizes (Dynamic Type) never cut them off. */}
+        <AppText style={[styles.title, selected && styles.titleSelected]}>
           {title}
         </AppText>
         {!!subtitle && (
-          <AppText style={styles.subtitle} numberOfLines={1}>
+          <AppText style={styles.subtitle}>
             {subtitle}
           </AppText>
         )}

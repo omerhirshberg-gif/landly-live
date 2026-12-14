@@ -146,7 +146,7 @@ export default memo(function OfferCard({ offer, showWishlistButton = false, layo
             <>
               <bdi dir="ltr" className="text-price tabular-nums text-brand">{formatPrice(offer.offerPrice)}</bdi>
               {discount > 0 && (
-                <bdi dir="ltr" className="text-price-was tabular-nums text-slate-400 line-through decoration-slate-400/70">{formatPrice(offer.originalPrice)}</bdi>
+                <bdi dir="ltr" className="text-price-was tabular-nums text-slate-500 line-through decoration-slate-400/70">{formatPrice(offer.originalPrice)}</bdi>
               )}
             </>
           )}

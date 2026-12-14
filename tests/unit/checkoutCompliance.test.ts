@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { excludesAccessibilityWidget } from '@/components/layout/AccessibilityWidget'
+import { excludedLinkTarget, excludesAccessibilityWidget } from '@/components/layout/AccessibilityWidget'
 import { LangContext } from '@/lib/i18n/LangProvider'
 import { RTL_LANGS, translations, type Lang, type TranslationKey } from '@/lib/i18n/translations'
 import VoucherTerms from '@/components/member/VoucherTerms'
@@ -12,7 +12,7 @@ const LANGS = Object.keys(translations) as Lang[]
 const CHECKOUT_KEYS: TranslationKey[] = [
   'checkout_total_label', 'checkout_original_price_label', 'checkout_discount_label', 'checkout_vat_note',
   'checkout_voucher_details_title', 'checkout_validity', 'voucher_redemption_terms_label',
-  'checkout_cancellation_title', 'checkout_cancellation_body', 'checkout_agree', 'checkout_pay_button', 'checkout_you_save',
+  'checkout_cancellation_title', 'checkout_cancellation_body', 'checkout_confirm', 'checkout_pay_button', 'checkout_you_save',
   'checkout_loading', 'success_order_number_label', 'success_receipt_note', 'voucher_valid_until', 'voucher_expired_on',
 ]
 
@@ -76,5 +76,22 @@ describe('voucher terms on the pass', () => {
 
   it('renders nothing for a voucher from before validity periods', () => {
     expect(renderTerms('en', { expiresAt: null, redemptionTerms: '' })).toBe('')
+  })
+})
+
+describe('leaving a page where the accessibility script already ran', () => {
+  const origin = 'https://golandly.com'
+  const click = (href: string, over: Record<string, unknown> = {}, anchor: Record<string, unknown> = {}) => ({
+    button: 0, metaKey: false, ctrlKey: false, shiftKey: false, altKey: false, defaultPrevented: false,
+    target: { closest: () => ({ href, target: '', hasAttribute: () => false, ...anchor }) } as never, ...over,
+  })
+  it.each(['/login', '/signup', '/checkout?offer=1', '/member/vouchers/abc', '/business/onboard/tok'])('loads %s as a new document', (path) => {
+    expect(excludedLinkTarget(click(origin + path), origin)).toBe(origin + path)
+  })
+  it('leaves public pages, other sites, new tabs and modified clicks to the browser', () => {
+    expect(excludedLinkTarget(click(origin + '/offers/1'), origin)).toBeNull()
+    expect(excludedLinkTarget(click('https://elsewhere.example/login'), origin)).toBeNull()
+    expect(excludedLinkTarget(click(origin + '/login', { metaKey: true }), origin)).toBeNull()
+    expect(excludedLinkTarget(click(origin + '/login', {}, { target: '_blank' }), origin)).toBeNull()
   })
 })

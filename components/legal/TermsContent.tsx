@@ -5,7 +5,8 @@ import { ArrowRight } from 'lucide-react'
 import { useLang } from '@/lib/i18n/useLang'
 import { TranslationKey } from '@/lib/i18n/translations'
 import { splitEmails } from '@/lib/legal/bidi'
-import { TERMS_SECTIONS } from '@/lib/legal/termsSections'
+import { termsSections } from '@/lib/legal/termsSections'
+import { useRaayonitConfirmed } from '@/lib/flags/raayonitDisplayStore'
 
 // The Terms of Service on /terms, from the sections the app's Terms screen
 // also renders (lib/legal/termsSections.ts). Client-rendered through useLang
@@ -23,6 +24,7 @@ function Text({ value }: { value: string }) {
 
 export default function TermsContent() {
   const { t, isRtl } = useLang()
+  const sections = termsSections(useRaayonitConfirmed())
 
   return (
     <article dir={isRtl ? 'rtl' : 'ltr'} className="text-body text-copy leading-relaxed">
@@ -31,7 +33,7 @@ export default function TermsContent() {
         <strong className="font-semibold">{t('terms_updated_label')}</strong> <span>{t('terms_updated_date')}</span>
       </p>
       <div className="space-y-7">
-        {TERMS_SECTIONS.map((s) => {
+        {sections.map((s) => {
           const link = LINKS[s.heading]
           return (
             <section key={s.heading}>

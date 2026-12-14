@@ -70,7 +70,8 @@ describe('a new Apple account lands in the wizard', () => {
     const result = await finishCustomerOAuthSignIn({ user: appleUser() }, 'en', { names: { firstName: 'Noa', lastName: 'Levi' } })
     expect(result).toMatchObject({ status: 'signedIn' })
     const written = mocks.setDoc.mock.calls[0][1]
-    expect(written).toMatchObject({ firstName: 'Noa', lastName: 'Levi', phone: '', customerType: '', agreedToTerms: true })
+    expect(written).toMatchObject({ firstName: 'Noa', lastName: 'Levi', phone: '', customerType: '' })
+    expect(written).not.toHaveProperty('agreedToTerms')
     expect(written).not.toHaveProperty('onboardingCompletedAt')
     expect(isOnboardingComplete(written)).toBe(false)
   })
@@ -113,7 +114,8 @@ describe('resumeCustomerSession', () => {
     const resumed = await resumeCustomerSession(appleUser(), 'en')
     expect(mocks.businessSignOut).toHaveBeenCalledWith('a1')
     expect(mocks.setDoc).toHaveBeenCalledTimes(1)
-    expect(mocks.setDoc.mock.calls[0][1]).toMatchObject({ email: 'x7@privaterelay.appleid.com', agreedToTerms: true })
+    expect(mocks.setDoc.mock.calls[0][1]).toMatchObject({ email: 'x7@privaterelay.appleid.com' })
+    expect(mocks.setDoc.mock.calls[0][1]).not.toHaveProperty('agreedToTerms')
     expect(resumed).toMatchObject({ status: 'resume', doc: { email: 'x7@privaterelay.appleid.com' } })
   })
 

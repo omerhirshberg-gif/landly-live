@@ -7,6 +7,8 @@ import MemberPageShell, { PAGE_TITLE } from '@/components/layout/MemberPageShell
 import MemberTabs, { MemberTab } from '@/components/member/MemberTabs'
 import PerksTab from '@/components/member/PerksTab'
 import RedeemedTab from '@/components/member/RedeemedTab'
+import PastTab from '@/components/member/PastTab'
+import { splitWalletLists } from '@/lib/vouchers/walletLists'
 import DashboardStats from '@/components/member/DashboardStats'
 import { useLang } from '@/lib/i18n/useLang'
 import { useAuth } from '@/lib/firebase/useAuth'
@@ -40,6 +42,10 @@ export default function MemberPage() {
   const vouchers = useVouchers({ redeemed: true })
   const active = vouchers.active ?? (vouchers.failed ? NO_VOUCHERS : null)
   const redeemed = vouchers.redeemed ?? (vouchers.failed ? NO_VOUCHERS : null)
+  const closed = vouchers.closed ?? (vouchers.failed ? NO_VOUCHERS : null)
+  // Read once per mount (render stays pure); a pass past its date moves to Past.
+  const [now] = useState(Date.now)
+  const { usable, past } = splitWalletLists(active, closed, now)
   const [saved, setSaved] = useState<number | null>(null)
 
   useEffect(() => {
@@ -82,9 +88,9 @@ export default function MemberPage() {
     return (
       <>
         <Navbar />
-        <div className="below-header member-canvas flex flex-col">
+        <main className="below-header member-canvas flex flex-col">
           <BrandLoader size="lg" fill />
-        </div>
+        </main>
       </>
     )
   }
@@ -92,7 +98,7 @@ export default function MemberPage() {
   return (
     <>
       <Navbar />
-      <div className="below-header member-canvas">
+      <main className="below-header member-canvas">
         <MemberPageShell>
           {/* One top-to-bottom flow on every screen, as in the app's My Pass: the greeting
               and persona, the three stats in one row, the tabs, then the passes, centred
@@ -108,18 +114,19 @@ export default function MemberPage() {
             </div>
 
             {/* Snapshot stats: Active perks / Perks redeemed / Savings */}
-            <DashboardStats activePerks={active?.length ?? null} redeemed={redeemed?.length ?? null} saved={saved} />
+            <DashboardStats activePerks={usable?.length ?? null} redeemed={redeemed?.length ?? null} saved={saved} />
 
             {/* Tabs: My Perks / Redeemed, the full width of the column */}
             <MemberTabs active={activeTab} onChange={setActiveTab} />
 
             <div>
-              {activeTab === 'perks' && <PerksTab vouchers={active} />}
+              {activeTab === 'perks' && <PerksTab vouchers={usable} />}
               {activeTab === 'redeemed' && <RedeemedTab vouchers={redeemed} />}
+              {activeTab === 'past' && <PastTab vouchers={past} />}
             </div>
           </div>
         </MemberPageShell>
-      </div>
+      </main>
     </>
   )
 }

@@ -131,6 +131,16 @@ describe('deleteUserPermanently', () => {
     expect(auth.calls.slice(0, 2)).toEqual(['update:{"disabled":true}', 'revoke'])
     expect(auth.calls.at(-1)).toBe('delete')
   })
+  it('keeps a nameless proof of the Terms acceptance, written before the originals go', async () => {
+    seed(store)
+    await store.db.collection('consents').doc(UID).set({ agreedToTerms: true, isAgeConfirmed: true, termsVersion: '2026-12-14', termsAgreedAt: 'AGREED', termsScrolledAt: 'SCROLLED', source: 'onboarding_reader' })
+    await deleteUserPermanently(deps(), request(), UID, { refundAcknowledged: false })
+    const proof = store.read(`consentArchive/${uidAuditHash(UID)}`)!
+    expect(Object.keys(proof).sort()).toEqual(['agreedToTerms', 'anonymizedOrderCount', 'deletedAt', 'isAgeConfirmed', 'termsAgreedAt', 'termsScrolledAt', 'termsVersion', 'uidHash'])
+    expect(proof).toMatchObject({ uidHash: uidAuditHash(UID), agreedToTerms: true, termsVersion: '2026-12-14', termsAgreedAt: 'AGREED', anonymizedOrderCount: 2 })
+    for (const personal of [UID, EMAIL, PHONE]) expect(JSON.stringify(proof)).not.toContain(personal)
+    expect(store.read(`consents/${UID}`)).toBeUndefined()
+  })
   it('completes the deletion request and drops what identified the member in it', async () => {
     seed(store)
     await deleteUserPermanently(deps(), request(), UID, { refundAcknowledged: false })

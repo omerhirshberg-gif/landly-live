@@ -182,7 +182,7 @@ describe('sitemap and robots', () => {
 
   it('falls back to the static pages without Firestore', async () => {
     const entries = await sitemap()
-    expect(entries).toHaveLength(9)
+    expect(entries).toHaveLength(10)
     expect(entries.map((e) => e.url)).toContain('https://www.golandly.com/about')
     expect(entries.every((e) => !e.url.includes('/offers/'))).toBe(true)
   })

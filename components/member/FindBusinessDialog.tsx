@@ -77,8 +77,8 @@ export default function FindBusinessDialog({ chains, only, onClose, initialCateg
       ) : (
         <>
           <label className="mb-3 flex h-11 shrink-0 items-center gap-2 rounded-[14px] bg-slate-100 px-3.5 focus-within:ring-2 focus-within:ring-brand/40">
-            <Search aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-400" strokeWidth={2} />
-            <input autoFocus value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('voucher_biz_find_search')} aria-label={t('voucher_biz_find_search')} className="min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-slate-400" />
+            <Search aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-500" strokeWidth={2} />
+            <input autoFocus value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('voucher_biz_find_search')} aria-label={t('voucher_biz_find_search')} className="min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-slate-500" />
           </label>
           {index.categories.length > 1 && (
             <div className="mb-3 flex h-11 shrink-0 items-center gap-2">
@@ -105,7 +105,7 @@ export default function FindBusinessDialog({ chains, only, onClose, initialCateg
                     <bdi dir="auto" className="block truncate text-[15px] font-bold text-ink">{localizedBusinessName(o, lang).text}</bdi>
                     <span className="block truncate text-[13px] text-slate-500">{raayonitCategoryName(raayonitCategoryOf(o), lang)}</span>
                   </span>
-                  <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-400 rtl:-scale-x-100" strokeWidth={2} />
+                  <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-500 rtl:-scale-x-100" strokeWidth={2} />
                 </button>
               </li>
             ))}

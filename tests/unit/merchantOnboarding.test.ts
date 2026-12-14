@@ -7,8 +7,9 @@ import { parseBatchFile, parseCommission, parseCsv, parseInviteInput } from '@/l
 import { generateInviteToken, hashInviteToken } from '@/lib/merchants/inviteToken'
 import { commissionAgorot, isCommissionRate, parseFrozenTerms, paymentTermsDays } from '@/lib/merchants/terms'
 import { isValidIsraeliId, validateOnboarding } from '@/lib/merchants/validation'
-import { visualRuns } from '@/lib/merchants/pdfText'
+import { fontSegments, visualRuns } from '@/lib/merchants/pdfText'
 import { renderContractPdf } from '@/lib/merchants/contractPdf'
+import { AGREEMENT_VERSION } from '@/lib/merchants/agreementText'
 import { InviteUnavailableError, completeOnboarding, loadInvite } from '@/lib/merchants/onboarding'
 import { createInvite, whatsappHref } from '@/lib/merchants/invites'
 import { TransactionStore } from '../helpers/transactionStore'
@@ -76,10 +77,14 @@ describe('PDF text order', () => {
     expect(visualRuns('שלום', true)).toEqual([{ kind: 'he', text: 'םולש' }])
     const runs = visualRuns('עמלה 10% מ-GoLandly', true).map((r) => r.text).join('|')
     expect(runs.startsWith('GoLandly')).toBe(true)
-    expect(runs).toContain('10')
+    expect(runs).toContain('10%')
     expect(visualRuns('Pay Net 30', false).map((r) => r.text).join('')).toBe('Pay Net 30')
   })
-  it('renders a one-page A4 PDF in both languages', async () => {
+  it('draws punctuation and digits with the Latin font, which the Hebrew font lacks', () => {
+    expect(fontSegments('. 10%, (₪)')).toEqual([{ kind: 'la', text: '. 10%, (' }, { kind: 'he', text: '₪' }, { kind: 'la', text: ')' }])
+    expect(fontSegments('״א')).toEqual([{ kind: 'he', text: '״א' }])
+  })
+  it('renders an A4 PDF in both languages', async () => {
     // A 1x1 transparent PNG.
     const png = Uint8Array.from(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64'))
     for (const lang of ['en', 'he'] as const) {
@@ -120,7 +125,7 @@ describe('onboarding completion', () => {
     const invite = await createInvite(store.db, request, { businessName: 'Cafe', contactEmail: 'o@cafe.co', contactPhone: '0501234567', commissionRate: 0.1, paymentTerms: 'net_30', category: 'Restaurants and Cafes', lang: 'en', existingBusinessUid: '' })
     token = invite.link.split('/').pop()!
   })
-  const run = (over: Record<string, unknown> = {}) => completeOnboarding(store.db, auth as never, storage, { token, raw: fields, signaturePng: pngBytes(), cheque: { bytes: chequeBytes(), type: 'image/jpeg' }, request, ...over })
+  const run = (over: Record<string, unknown> = {}) => completeOnboarding(store.db, auth as never, storage, { token, raw: { ...fields, agreementVersion: AGREEMENT_VERSION }, signaturePng: pngBytes(), cheque: { bytes: chequeBytes(), type: 'image/jpeg' }, request, ...over })
 
   it('stores only the hash of the token, and a live link loads', async () => {
     expect(store.snapshot()[`merchantInvites/${hashInviteToken(token)}`]).toBeDefined()

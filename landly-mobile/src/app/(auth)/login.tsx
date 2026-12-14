@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type TextInput } from 'react-native'
+import { Keyboard, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, type TextInput, View, useWindowDimensions } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import * as WebBrowser from 'expo-web-browser'
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated'
-import { inMemoryPersistence, setPersistence } from 'firebase/auth'
+import { inMemoryPersistence, setPersistence, signOut } from 'firebase/auth'
 import {
   firstInvalidSignUpField,
   greetingName,
@@ -16,6 +16,7 @@ import {
 import { EASE_FADE, EASE_SILK, ONB } from '@shared/brand/onboardingMotion'
 import { isAppleMobileWeb, providerOrder } from '@shared/auth/appleDevice'
 import { resumeCustomerSession, signInCustomerWithCustomToken, signInCustomerWithEmail, type CustomerSignInResult } from '@shared/auth/signInCustomer'
+import { requestProfileDiscard } from '@shared/auth/requestConsentRecord'
 import { signUpCustomer, type PendingVerification } from '@shared/auth/signUpCustomer'
 import { signupOtpStatus } from '@shared/account/contactChange'
 import { OTP_RESEND_SECONDS } from '@shared/auth/otp'
@@ -31,7 +32,11 @@ import AppText from '../../components/AppText'
 import Button from '../../components/Button'
 import Checkbox from '../../components/Checkbox'
 import EmailTypoHint from '../../components/EmailTypoHint'
+import { consentPlainText } from '@shared/legal/consentText'
 import ConsentText from '../../components/ConsentText'
+import LegalReaderSheet from '../../components/legal/LegalReaderSheet'
+import { clearLegalReview, markLegalReviewed } from '@shared/legal/legalReview'
+import type { LegalStep } from '@shared/legal/scrollGate'
 import OtpSheet from '../../components/OtpSheet'
 import { ENTRANCE_SPRING, useEntrance } from '../../components/Entrance'
 import Notice from '../../components/Notice'
@@ -151,6 +156,11 @@ export default function LoginScreen() {
     })
   const signUpErrorText = (field: SignUpField) => (signUpErrors[field] ? t(signUpErrors[field]) : undefined)
   const [agreedToTerms, setAgreedToTerms] = useState(false)
+  // The legal reader, scrolled through and accepted on this screen. What it was opened for decides what
+  // happens once it's gone: 'form' creates the account if the form is complete, 'view' only closes.
+  const [legalAccepted, setLegalAccepted] = useState(false)
+  const [reader, setReader] = useState<{ intent: 'form' | 'view' | 'google' | 'apple'; step: LegalStep }>({ intent: 'view', step: 'terms' })
+  const [readerOpen, setReaderOpen] = useState(false)
   // Optional and unticked by default (Israeli Spam Law / GDPR consent).
   const [marketingOptIn, setMarketingOptIn] = useState(false)
   const [passwordFocused, setPasswordFocused] = useState(false)
@@ -252,6 +262,7 @@ export default function LoginScreen() {
   }, [])
 
   const handleSubmit = async () => {
+    clearLegalReview()
     setError(null)
     setBusinessAccount(false)
     setSubmitting(true)
@@ -288,9 +299,21 @@ export default function LoginScreen() {
   // verifies the account; the password still in this form signs the member
   // back in (handleOtpVerified), and the wizard runs on that first verified
   // sign-in.
-  const handleSignUp = async () => {
+  const openReader = (intent: 'form' | 'view' | 'google' | 'apple', step: LegalStep = 'terms') => {
+    Keyboard.dismiss()
+    setReader({ intent: intent === 'form' && legalAccepted ? 'view' : intent, step })
+    setReaderOpen(true)
+  }
+
+  // A Terms or Privacy link on the sign-up form: the reader, not the browser (which loses the gate).
+  const openLegalLink = (path: string) => openReader('form', legalAccepted && path === '/privacy' ? 'privacy' : 'terms')
+
+  const formErrors = (agreed: boolean) => signUpFieldErrors({ firstName, lastName, email, password, confirm, agreedToTerms: agreed })
+
+  const handleSignUp = () => {
     setError(null)
-    const errors = signUpFieldErrors({ firstName, lastName, email, password, confirm, agreedToTerms })
+    // Until the reader has been accepted, the checkbox isn't the member's job: only the typed fields are checked.
+    const errors = formErrors(legalAccepted ? agreedToTerms : true)
     setSignUpErrors(errors)
     const first = firstInvalidSignUpField(errors)
     if (first) {
@@ -299,11 +322,17 @@ export default function LoginScreen() {
       if (first !== 'terms') signUpRefs.current[first]?.focus()
       return
     }
+    if (!legalAccepted) return openReader('form')
+    void createAccount()
+  }
+
+  const createAccount = async () => {
+    markLegalReviewed()
     setSubmitting(true)
     // Keeps the root layout from reacting to the brief unverified session.
     setChecking(true)
     try {
-      const result = await signUpCustomer({ firstName, lastName, agreedToTerms, marketingOptIn }, email.trim(), password, lang, API_BASE_URL)
+      const result = await signUpCustomer({ firstName, lastName, agreedToTerms: true, marketingOptIn, legalReviewed: true }, email.trim(), password, lang, API_BASE_URL)
       setPending({ variant: 'signup', email: result.email, idToken: result.idToken, send: result.send })
     } catch (err) {
       showAuthError(err)
@@ -326,6 +355,8 @@ export default function LoginScreen() {
   // Google or Apple from either tab: a new (or never finished) account
   // continues in the wizard; everyone else goes on in.
   const handleOAuth = async (provider: 'google' | 'apple', signIn: (lang: Lang) => Promise<CustomerSignInResult>) => {
+    if (mode === 'signUp') markLegalReviewed()
+    else clearLegalReview()
     setError(null)
     setBusinessAccount(false)
     setOAuthBusy(provider)
@@ -346,15 +377,50 @@ export default function LoginScreen() {
 
   // Native builds need a Google OAuth client ID per platform (see
   // auth/googleSignIn.ts); until then the button explains why.
+  const startGoogle = () => handleOAuth('google', signInWithGoogle)
+  const handleApple = () => handleOAuth('apple', signInWithApple)
+
+  // On the sign-up tab the reader comes first; a member signing in is never asked.
   const handleGoogle = () => {
     if (!GOOGLE_SIGN_IN_CONFIGURED) {
       setError({ key: 'onb_googleUnavailable', code: null })
       return
     }
-    return handleOAuth('google', signInWithGoogle)
+    if (mode === 'signUp' && !legalAccepted) return openReader('google')
+    return startGoogle()
   }
 
-  const handleApple = () => handleOAuth('apple', signInWithApple)
+  const pressApple = () => (mode === 'signUp' && !legalAccepted ? openReader('apple') : handleApple())
+
+  const runAccepted = () => {
+    if (reader.intent === 'google') void startGoogle()
+    else if (reader.intent === 'apple') void handleApple()
+    else if (reader.intent === 'form' && !firstInvalidSignUpField(formErrors(true))) void createAccount()
+  }
+
+  const handleLegalAccept = () => {
+    setLegalAccepted(true)
+    setAgreedToTerms(true)
+    clearSignUpError('terms')
+    setReaderOpen(false)
+    // The web build's provider popup opens only from the tap itself; native waits for the sheet to be gone.
+    if (Platform.OS === 'web') runAccepted()
+  }
+
+  // A new Google or Apple account that closes the reader before onboarding doesn't stay signed in.
+  const declineTerms = async () => {
+    const user = auth.currentUser
+    if (user) await requestProfileDiscard(() => user.getIdToken(), API_BASE_URL)
+    await signOut(auth)
+    setWizard(null)
+    setWizardShown(false)
+    setRestoring(false)
+    setOnboarding(false)
+    cardOpacity.set(1)
+    cardY.set(0)
+    heroOpacity.set(1)
+    switchMode('signIn')
+  }
 
   // The celebration's "Let's explore": fade out, then open the gate; the
   // tabs fade in (root layout).
@@ -494,7 +560,7 @@ export default function LoginScreen() {
             {!restoring && (
               <Animated.View style={[styles.card, bounded && styles.cardBounded, riseStyle]} onLayout={reportHero}>
                 {wizardShown && wizard ? (
-                  <OnboardingWizard uid={wizard.uid} name={onboardingName} draft={wizard.draft} onComplete={handleWizardComplete} />
+                  <OnboardingWizard uid={wizard.uid} name={onboardingName} draft={wizard.draft} onComplete={handleWizardComplete} onDecline={declineTerms} />
                 ) : (
                   <>
                     <SegmentedControl
@@ -524,6 +590,7 @@ export default function LoginScreen() {
                           <View style={nameRow && styles.nameCell}>
                             <TextField
                               label={t('onb_firstNameLabel')}
+                              showLabel
                               icon="user"
                               natural
                               value={firstName}
@@ -546,6 +613,7 @@ export default function LoginScreen() {
                           <View style={nameRow && styles.nameCell}>
                             <TextField
                               label={t('onb_lastNameLabel')}
+                              showLabel
                               natural
                               value={lastName}
                               onChangeText={(v) => {
@@ -567,6 +635,7 @@ export default function LoginScreen() {
                         </View>
                         <TextField
                           label={t('signup_emailLabel')}
+                          showLabel
                           icon="mail"
                           value={email}
                           onChangeText={(v) => {
@@ -647,9 +716,11 @@ export default function LoginScreen() {
                         />
                         <View style={styles.consent}>
                           <Checkbox
-                            label={<ConsentText template={t('signup_terms_agree')} t={t} onOpen={openWebSheet} />}
+                            label={<ConsentText template={t('signup_terms_agree')} t={t} onOpen={openLegalLink} />}
+                            accessibilityLabel={consentPlainText(t('signup_terms_agree'), { terms: t('legal_terms_link'), privacy: t('legal_privacy_link') })}
                             checked={agreedToTerms}
                             onChange={(checked) => {
+                              if (checked && !legalAccepted) return openReader('form')
                               setAgreedToTerms(checked)
                               if (checked) clearSignUpError('terms')
                             }}
@@ -678,6 +749,7 @@ export default function LoginScreen() {
                       <>
                         <TextField
                           label={t('login_emailLabel')}
+                          showLabel
                           icon="mail"
                           value={email}
                           onChangeText={setEmail}
@@ -689,6 +761,7 @@ export default function LoginScreen() {
                         />
                         <TextField
                           label={t('login_passwordLabel')}
+                          showLabel
                           icon="lock"
                           value={password}
                           onChangeText={setPassword}
@@ -735,7 +808,7 @@ export default function LoginScreen() {
                             label={t(signUp ? 'signup_appleBtn' : 'login_appleBtn')}
                             busy={oauthBusy === 'apple'}
                             disabled={busy}
-                            onPress={handleApple}
+                            onPress={pressApple}
                           />
                         ) : (
                           <ProviderTile
@@ -751,7 +824,7 @@ export default function LoginScreen() {
                     </View>
                     {/* On both tabs: Google or Apple from either one can create an account. */}
                     <AppText style={styles.disclosure}>
-                      <ConsentText template={t('auth_google_disclosure')} t={t} onOpen={openWebSheet} />
+                      <ConsentText template={t('auth_google_disclosure')} t={t} onOpen={signUp ? openLegalLink : openWebSheet} />
                     </AppText>
                   </>
                 )}
@@ -766,9 +839,22 @@ export default function LoginScreen() {
                 </Pressable>
               </Animated.View>
             )}
+            {!pending && !wizardShown && !restoring && (
+              <Pressable accessibilityRole="link" onPress={() => openWebSheet('/accessibility')} style={styles.a11yLink}>
+                <AppText style={styles.a11yLinkText}>{t('a11y_title')}</AppText>
+              </Pressable>
+            )}
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
+      <LegalReaderSheet
+        visible={readerOpen}
+        initialStep={reader.step}
+        acceptLabel={t(reader.intent === 'google' || reader.intent === 'apple' ? 'legal_reader_accept_oauth' : 'legal_reader_accept')}
+        onAccept={handleLegalAccept}
+        onClosed={Platform.OS === 'web' ? undefined : runAccepted}
+        onClose={() => setReaderOpen(false)}
+      />
       {pending && (
         <OtpSheet
           signup={{ getIdToken: () => Promise.resolve(pending.idToken), initialSend: pending.send }}
@@ -852,5 +938,7 @@ const styles = StyleSheet.create({
   providerRow: { flexDirection: 'column', gap: 12, alignSelf: 'stretch' },
   rule: { flex: 1, height: 1, backgroundColor: colors.border },
   or: { fontSize: 12, fontWeight: '600', color: colors.textFaint, textTransform: 'uppercase' },
+  a11yLink: { alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: 12, marginTop: 4 },
+  a11yLinkText: { fontSize: 13, color: colors.textMuted, textDecorationLine: 'underline', textAlign: 'center' },
   footer: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', gap: 6, marginTop: 24 },
 })

@@ -1,7 +1,8 @@
 'use client'
 
-import { FileText, Globe, Headset, ShieldCheck, ShieldUser, Trash2 } from 'lucide-react'
+import { Accessibility, FileText, Globe, Headset, ShieldCheck, ShieldUser, Trash2 } from 'lucide-react'
 import SettingsPageShell from '@/components/settings/SettingsPageShell'
+import MarketingToggle from '@/components/settings/MarketingToggle'
 import SettingsRow, { SettingsGroup } from '@/components/settings/SettingsRow'
 import { fromSettingsHref } from '@/components/settings/BackToSettings'
 import { useLang } from '@/lib/i18n/useLang'
@@ -49,10 +50,17 @@ export default function SettingsPage() {
         </SettingsGroup>
       )}
 
+      {user && (
+        <SettingsGroup id="settings-marketing" title={t('settings_marketing_group')}>
+          <MarketingToggle user={user} optIn={profile ? profile.marketingOptIn : null} />
+        </SettingsGroup>
+      )}
+
       <SettingsGroup id="settings-help" title={t('settings_group_help')}>
         <SettingsRow icon={Headset} title={t('nav_support_title')} subtitle={t('nav_support_sub')} href={fromSettingsHref('/support')} />
         <SettingsRow icon={FileText} title={t('nav_terms_link')} href={fromSettingsHref('/terms')} />
         <SettingsRow icon={ShieldUser} title={t('nav_privacy_link')} href={fromSettingsHref('/privacy')} />
+        <SettingsRow icon={Accessibility} title={t('nav_accessibility')} href={fromSettingsHref('/accessibility')} />
       </SettingsGroup>
 
       {user && (
@@ -64,7 +72,7 @@ export default function SettingsPage() {
       {/* Signed-out visitors land here too (the drawer links it); the account rows wait for auth to settle */}
       {(loading || held) && <div className="h-24" aria-hidden="true" />}
 
-      <p className="mt-2 text-center text-xs text-slate-400">
+      <p className="mt-2 text-center text-xs text-slate-500">
         <bdi>GoLandly</bdi> · {t('nav_version')} <bdi>{APP_VERSION}</bdi>
       </p>
     </SettingsPageShell>

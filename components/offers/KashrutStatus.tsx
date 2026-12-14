@@ -30,7 +30,7 @@ export function KashrutStatus({ offer, inline = false, className = inline ? '' :
   useFitWrappedLine(textRef, label, !!row, inline)
   if (!row) return null
   // The break falls after a separator (its trailing space), never inside a level and its count ("Kosher Mehadrin (13)").
-  const sep = <span className="text-slate-400">{'\u00a0·'}</span>
+  const sep = <span className="text-slate-500">{'\u00a0·'}</span>
   return (
     <div role="note" aria-label={label} className={`flex items-start text-start ${inline ? 'gap-1.5' : 'max-w-xl gap-1.5 rounded-lg border border-emerald-200/80 bg-emerald-50/50 px-3 py-2 sm:gap-2'} ${className}`}>
       <BadgeCheck aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" strokeWidth={1.75} />

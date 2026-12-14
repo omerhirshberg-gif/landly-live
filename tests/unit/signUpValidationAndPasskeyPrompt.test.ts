@@ -20,7 +20,7 @@ describe.each([
   it('can always be submitted, so a missing name is explained instead of greying out the button', async () => {
     const src = await readFile(path, 'utf8')
     expect(src).not.toMatch(/disabled=\{[^}]*firstName\.trim\(\)/)
-    expect(src).toContain('signUpFieldErrors({ firstName, lastName, email, password, confirm, agreedToTerms })')
+    expect(src).toContain('signUpFieldErrors({ firstName, lastName, email, password, confirm, agreedToTerms: agreed })')
     expect(src).toContain('firstInvalidSignUpField(errors)')
   })
 

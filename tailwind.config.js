@@ -74,7 +74,7 @@ module.exports = {
         // Member design system (mirrors landly-mobile/src/theme.ts)
         ink: '#0b1b3d',
         body: '#475569',
-        muted: '#94a3b8',
+        muted: '#64748b',
         line: '#e2e8f0',
         canvas: '#f8fafc',
         // The discount pill: emerald-700, 5.5:1 under white text (DiscountBadge).

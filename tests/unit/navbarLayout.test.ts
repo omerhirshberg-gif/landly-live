@@ -212,14 +212,13 @@ describe('header account actions', () => {
     const html = render(lang, { loggedIn: true })
     const drawer = html.slice(html.indexOf('</nav>'))
     const t = translations[lang]
-    expect([...drawer.matchAll(/href="([^"]*)"/g)].map((m) => m[1])).toEqual(['/profile', '/', '/member', '/categories', '/raayonit', '/settings'])
+    expect([...drawer.matchAll(/href="([^"]*)"/g)].map((m) => m[1])).toEqual(['/profile', '/', '/member', '/categories', '/raayonit', '/settings', '/terms', '/privacy', '/accessibility'])
     expect(drawer).toContain(`>${t.nav_home}<`)
     expect(drawer).not.toContain(`>${t.nav_perks}<`)
-    // Preferences live on /settings now: no accordions, language buttons, security or legal links in the drawer.
+    // Preferences live on /settings now: no accordions, language buttons or security in the drawer; the legal pages have their own section.
     expect(drawer).not.toContain('aria-expanded')
     expect(drawer).not.toMatch(/<button[^>]*lang="[a-z]{2}"/)
-    expect(drawer).not.toContain('lucide-shield')
-    expect(drawer).not.toContain('href="/terms"')
+    expect(drawer).toContain(t.nav_legal_group.replace('&', '&amp;'))
     expect(drawer).not.toContain('lucide-bell')
   })
 
@@ -402,9 +401,9 @@ describe('mobile drawer: signed-out layout', () => {
     expect(d.indexOf('contact@golandly.com')).toBeGreaterThan(d.indexOf('href="/signup"'))
     expect(d).toContain('<bdi>GoLandly</bdi>')
     expect(d).not.toContain('Ltd')
-    // Guests get no Sign Out, and no loose legal links (they're on /settings).
+    // Guests get no Sign Out; the legal pages sit in their own section.
     expect(d).not.toContain(`>${t.nav_logout}<`)
-    expect(d).not.toContain('href="/terms"')
+    for (const href of ['/terms', '/privacy', '/accessibility']) expect(d).toContain(`href="${href}"`)
   })
 })
 
@@ -419,7 +418,7 @@ describe('mobile drawer: Settings link', () => {
       expect(link[2]).toContain('lucide-settings')
       expect(link[2]).toContain('>' + t.nav_settings_heading + '<')
       expect(link[2]).toMatch(/lucide-chevron-right[^"]*rtl:-scale-x-100/)
-      expect(d).not.toContain('<h2')
+      expect(d.match(/<h2/g)).toHaveLength(1)
     }
   })
 })

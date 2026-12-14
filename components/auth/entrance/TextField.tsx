@@ -71,7 +71,7 @@ export default function TextField({
       <div
         ref={boxRef}
         className={`group flex items-center h-12 px-4 rounded-xl border bg-slate-50/80 cursor-text transition-[border-color,background-color,box-shadow] duration-200 focus-within:bg-white focus-within:ring-2 ${
-          error ? 'border-red-600 focus-within:ring-red-600/15' : 'border-slate-200 focus-within:border-[#0038B8] focus-within:ring-[#0038B8]/15'
+          error ? 'border-red-600 focus-within:ring-red-600/35' : 'border-slate-200 focus-within:border-[#0038B8] focus-within:ring-[#0038B8]/35'
         }`}
       >
         {prefix}
@@ -98,7 +98,7 @@ export default function TextField({
           aria-label={label}
           placeholder={showLabel ? undefined : label}
           {...directionalProps(String(props.value ?? props.defaultValue ?? ''), showLabel ? undefined : label, isRtl, type === 'text' ? 'text' : 'ltr')}
-          className="flex-1 min-w-0 h-full bg-transparent border-0 p-0 text-base text-slate-900 placeholder:text-slate-400 outline-none focus:ring-0 text-start"
+          className="flex-1 min-w-0 h-full bg-transparent border-0 p-0 text-base text-slate-900 placeholder:text-slate-500 outline-none focus:ring-0 text-start"
           {...props}
         />
         {password && (

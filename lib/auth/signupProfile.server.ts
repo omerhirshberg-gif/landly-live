@@ -3,6 +3,8 @@ import { FieldValue } from 'firebase-admin/firestore'
 import { getAdminAuth, getAdminDb } from '@/lib/firebase/admin'
 import type { Lang } from '@/lib/i18n/translations'
 import { fullName } from '@/lib/auth/names'
+import { recordConsent } from '@/lib/legal/consent.server'
+import { TERMS_VERSION } from '@/lib/legal/termsVersion'
 
 // gRPC status for a create() on a doc that's already there.
 const ALREADY_EXISTS = 6
@@ -23,8 +25,12 @@ export async function ensureCustomerProfile(
   names: { firstName: string; lastName: string },
   agreedToTerms: boolean,
   marketingOptIn: boolean,
-  onError: (err: unknown) => void
+  onError: (err: unknown) => void,
+  // The client reports the sign-up reader was scrolled to the end (termsScrolledAt, server time).
+  scrolled = false
 ) {
+  // Kept apart from the profile write, so the acceptance survives if that fails.
+  if (agreedToTerms) await recordConsent(getAdminDb(), uid, 'signup_checkbox', scrolled).catch(onError)
   try {
     await getAdminDb().collection('users').doc(uid).create({
       email,
@@ -39,7 +45,8 @@ export async function ensureCustomerProfile(
       createdAt: FieldValue.serverTimestamp(),
       // The sign-up form's Terms/Privacy checkbox (required there to submit),
       // which also confirms the member is 16 or older.
-      ...(agreedToTerms ? { agreedToTerms: true, isAgeConfirmed: true, termsAgreedAt: FieldValue.serverTimestamp() } : {}),
+      ...(agreedToTerms ? { agreedToTerms: true, isAgeConfirmed: true, termsAgreedAt: FieldValue.serverTimestamp(), termsVersion: TERMS_VERSION } : {}),
+      ...(agreedToTerms && scrolled ? { termsScrolledAt: FieldValue.serverTimestamp() } : {}),
       // The optional marketing checkbox, unticked unless the member ticked it.
       // An opt-in keeps when and where it was given: the Israeli Spam Law
       // (Communications Law §30A) puts proving consent on the sender.

@@ -151,7 +151,7 @@ export default function SignatureCanvas({
         {empty && (
           <>
             <div aria-hidden="true" className="pointer-events-none absolute inset-x-6 bottom-12 border-b border-dashed border-slate-300" />
-            <p aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-4 text-center text-sm text-slate-400">{hint}</p>
+            <p aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-4 text-center text-sm text-slate-500">{hint}</p>
           </>
         )}
       </div>

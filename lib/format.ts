@@ -2,7 +2,8 @@
 // standalone helper (previously lived in the now-deleted lib/plans.ts) so
 // nothing here is coupled to subscriptions or any other pricing concept.
 export function formatPrice(amount: number): string {
-  return `₪${amount}`
+  // Agorot always show as two digits ("₪4.50"), whole shekels none.
+  return `₪${Number.isInteger(amount) ? amount : amount.toFixed(2)}`
 }
 
 // A shekel amount in the reader's language: "₪1,250" in English, "1,250 ₪"

@@ -14,3 +14,8 @@ export function consentParts(template: string): ConsentPart[] {
     .filter(Boolean)
     .map((piece) => (piece === '{terms}' ? { link: 'terms' } : piece === '{privacy}' ? { link: 'privacy' } : { text: piece }))
 }
+
+/** The same sentence with the link names written in, for a control's spoken name. */
+export function consentPlainText(template: string, names: Record<ConsentLink, string>): string {
+  return consentParts(template).map((part) => ('link' in part ? names[part.link] : part.text)).join('')
+}

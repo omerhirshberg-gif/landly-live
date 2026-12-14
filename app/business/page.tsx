@@ -94,7 +94,7 @@ export default function BusinessPage() {
   return (
     <>
       <Navbar />
-      <div className="below-header member-canvas">
+      <main className="below-header member-canvas">
         <div className="max-w-4xl lg:max-w-6xl mx-auto px-5 sm:px-6 py-8 sm:py-10">
           <div className="max-w-3xl mx-auto text-center mb-10 sm:mb-12">
             <IconFrame icon={Handshake} size="lg" tone="white" className="mx-auto mb-5 shadow-card" />
@@ -192,7 +192,7 @@ export default function BusinessPage() {
             </div>
           </div>
         </div>
-      </div>
+      </main>
     </>
   )
 }

@@ -83,7 +83,7 @@ export default function ChainOfferView({ offer, hint }: { offer: OfferDocument; 
   return (
     <>
       <Navbar />
-      <div className="member-canvas below-header">
+      <main className="member-canvas below-header">
         <div className="mx-auto w-full max-w-5xl px-4 pb-28 pt-4 sm:px-6 lg:px-8 lg:pb-14 lg:pt-8">
           {hint}
           <BackButton fallback={user ? '/' : '/categories'} contextLabel className="mb-4" />
@@ -157,7 +157,7 @@ export default function ChainOfferView({ offer, hint }: { offer: OfferDocument; 
         <div data-floating-clearance="" className="sticky bottom-0 z-10 border-t border-slate-100 bg-white/95 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur-md sm:px-6 lg:hidden">
           <Link href={RAAYONIT_CARD_PAGE} className={ctaClass}><span>{cta}</span></Link>
         </div>
-      </div>
+      </main>
     </>
   )
 }

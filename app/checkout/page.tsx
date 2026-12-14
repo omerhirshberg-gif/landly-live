@@ -1,7 +1,7 @@
 'use client'
 
 import { superTavHeadline } from '@/lib/offers/superTav'
-import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { Fragment, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { CalendarCheck, CircleAlert, History, LoaderCircle, Lock, PiggyBank, Play, RotateCw } from 'lucide-react'
 import BrandLoader from '@/components/ui/BrandLoader'
@@ -12,12 +12,14 @@ import DevSandboxPaymentWidget from '@/components/checkout/DevSandboxPaymentWidg
 import CheckoutSteps from '@/components/checkout/CheckoutSteps'
 import CheckoutTrustBadges from '@/components/checkout/CheckoutTrustBadges'
 import ConsentText from '@/components/auth/entrance/ConsentText'
+import Checkbox from '@/components/auth/entrance/Checkbox'
 import MerchantBadge from '@/components/discover/MerchantBadge'
 import IssuerAttribution from '@/components/member/IssuerAttribution'
+import VoucherRules from '@/components/legal/VoucherRules'
 import PerkImage from '@/components/discover/PerkImage'
 import { purchaseMediaProps } from '@/lib/offers/merchantLogoProps'
 import { RAAYONIT_ISSUER } from '@/lib/payments/issuer'
-import { isPooled } from '@/lib/inventory/types'
+import { isPooled, parseFulfillmentType } from '@/lib/inventory/types'
 import RedemptionBadge from '@/components/discover/RedemptionBadge'
 import { useLang } from '@/lib/i18n/useLang'
 import { localizeText } from '@/lib/i18n/contentTranslation'
@@ -135,6 +137,10 @@ function CheckoutContent() {
       .catch(() => {})
     return () => { cancelled = true }
   }, [offerId])
+  // The purchase and cancellation terms: never pre-ticked, and required to pay.
+  const [agreed, setAgreed] = useState(false)
+  const [termsMissing, setTermsMissing] = useState(false)
+
 
   const handlePay = async () => {
     if (!user || !offerId) return
@@ -202,12 +208,12 @@ function CheckoutContent() {
     return (
       <>
         <Navbar />
-        <div className="checkout-canvas below-header flex min-h-screen min-h-dvh flex-col">
+        <main className="checkout-canvas below-header flex min-h-screen min-h-dvh flex-col">
           <div className="mx-auto flex w-full max-w-xl flex-1 flex-col items-center justify-center gap-3 px-5 pb-16 text-slate-500 sm:px-6">
             <BrandLoader size="lg" label={t('checkout_loading')} />
             <span aria-hidden="true" className="text-sm">{t('checkout_loading')}</span>
           </div>
-        </div>
+        </main>
       </>
     )
   }
@@ -253,7 +259,7 @@ function CheckoutContent() {
   return (
     <>
       <Navbar />
-      <div className="checkout-canvas below-header min-h-screen min-h-dvh">
+      <main className="checkout-canvas below-header min-h-screen min-h-dvh">
         <div className="mx-auto max-w-xl px-5 sm:px-6 pt-4 sm:pt-8 pb-6 sm:pb-12 lg:max-w-6xl lg:px-8 lg:pt-10 lg:pb-16">
           <BackButton fallback={backFallback} className="mb-3" />
           <div className="mb-6 lg:mb-8 lg:flex lg:items-end lg:justify-between lg:gap-8">
@@ -360,8 +366,11 @@ function CheckoutContent() {
                   <section aria-labelledby="checkout-cancellation-heading" className="mt-8 border-t border-slate-100 pt-7 lg:mt-0 lg:border-t-0 lg:border-s lg:pt-0 lg:ps-10">
                     <h2 id="checkout-cancellation-heading" className="text-sm font-bold text-ink mb-3">{t('checkout_cancellation_title')}</h2>
                     <p className="text-sm text-slate-600 leading-[1.7]">
-                      {t('checkout_cancellation_body').replace('{fee}', formatPrice(fee))}
+                      {t('checkout_cancellation_body').split('{fee}').map((part, i) => (i === 0 ? part : <Fragment key="fee"><bdi dir="ltr">{formatPrice(fee)}</bdi>{part}</Fragment>))}
+                      <span className="mt-2 block">{t('checkout_cancellation_extended')}</span>
+                      <span className="mt-2 block">{t('checkout_cancellation_dated')}</span>
                     </p>
+                    <VoucherRules type={parseFulfillmentType(order.fulfillmentType ?? offer?.fulfillmentType)} className="mt-5 border-t border-slate-100 pt-4" />
                   </section>
                   </div>
 
@@ -376,15 +385,27 @@ function CheckoutContent() {
 
               {/* Sticky on phones (above the home indicator), in the flow from 640px. */}
               <div className="checkout-paybar sticky bottom-0 z-10 -mx-5 mt-5 px-5 pt-4 sm:static sm:mx-0 sm:px-0 sm:pt-0">
-                <p className="mb-4 text-center text-xs leading-6 text-slate-600">
-                  <ConsentText template={t('checkout_agree').replace('{price}', formatPrice(order.amount))} t={t} />
-                </p>
+                <div className="mb-4">
+                  <Checkbox
+                    label={<ConsentText template={t('checkout_confirm')} t={t} />}
+                    checked={agreed}
+                    onChange={(checked) => {
+                      setAgreed(checked)
+                      setTermsMissing(false)
+                    }}
+                    invalid={termsMissing}
+                    describedBy={termsMissing ? 'checkout-terms-error' : undefined}
+                  />
+                </div>
+                {termsMissing && (
+                  <p id="checkout-terms-error" role="alert" className="mb-3 text-center text-sm font-semibold text-red-700">{t('checkout_confirm_required')}</p>
+                )}
                 {payError && (
                   <p role="alert" className="mb-3 text-center text-sm font-semibold text-red-600">{payError}</p>
                 )}
                 <button
                   type="button"
-                  onClick={handlePay}
+                  onClick={() => (agreed ? void handlePay() : setTermsMissing(true))}
                   disabled={proceeding}
                   aria-busy={proceeding || undefined}
                   className="checkout-pay ds-btn ds-btn-primary ds-btn-wrap w-full"
@@ -428,7 +449,7 @@ function CheckoutContent() {
             </div>
           )}
         </div>
-      </div>
+      </main>
     </>
   )
 }

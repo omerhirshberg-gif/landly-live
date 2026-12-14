@@ -25,7 +25,7 @@ const COUNTRY_ORDER = ['IL', 'US', 'GB', 'FR', 'RU', 'UA', 'CA', 'AU', 'AR', 'BR
 // One border colour or the other, never both: Tailwind's order, not this string's, would pick the winner.
 // focus:outline-none, because the site's :focus-visible outline would otherwise sit around the ring.
 // The same tokens as .inp-consumer (app/globals.css): the field's name is the hint inside the box, no label above.
-const FIELD_CLASS = 'h-12 min-h-[48px] w-full rounded-xl border bg-slate-50/80 px-4 text-start text-base text-ink transition-[border-color,background-color,box-shadow] placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2'
+const FIELD_CLASS = 'h-12 min-h-[48px] w-full rounded-xl border bg-slate-50/80 px-4 text-start text-base text-ink transition-[border-color,background-color,box-shadow] placeholder:text-slate-500 focus:bg-white focus:outline-none focus:ring-2'
 const VALID_CLASS = 'border-slate-200 focus:border-[#0038B8] focus:ring-[#0038B8]/15'
 const INVALID_CLASS = 'border-red-600 focus:border-red-600 focus:ring-red-600/15'
 
@@ -65,7 +65,7 @@ function SelectField({ id, name, label, value, empty, onChange, children }: {
           name={name}
           value={value}
           onChange={(event) => onChange(event.target.value)}
-          className={`${FIELD_CLASS} ${VALID_CLASS} cursor-pointer appearance-none pe-10 ${empty ? 'text-slate-400' : ''}`}
+          className={`${FIELD_CLASS} ${VALID_CLASS} cursor-pointer appearance-none pe-10 ${empty ? 'text-slate-500' : ''}`}
         >
           {children}
         </select>

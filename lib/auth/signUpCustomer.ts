@@ -10,6 +10,8 @@ export interface SignUpNames {
   lastName: string
   /** The sign-up form's Terms of Service / Privacy Policy checkbox. */
   agreedToTerms?: boolean
+  /** The form's legal reader was scrolled through and accepted. */
+  legalReviewed?: boolean
   /** The sign-up form's optional marketing email checkbox (unticked by default). */
   marketingOptIn?: boolean
 }
@@ -64,6 +66,7 @@ export async function signUpCustomer(
         lastName: normalizePersonName(names.lastName),
         agreedToTerms: names.agreedToTerms === true,
         marketingOptIn: names.marketingOptIn === true,
+        ...(names.legalReviewed ? { legalReviewed: true } : {}),
       },
       apiBaseUrl
     )

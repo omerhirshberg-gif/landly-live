@@ -123,6 +123,7 @@ describe('sending on settlement', () => {
     expect(message.html).toContain('src="https://images.test/offer.jpg"')
     expect(message.html).toContain('חסכת')
     expect(message.html).toContain('>#1007</span>')
+    expect(store.read('orders/user_offer')!.disclosureEmailSentAt).toBeDefined()
   })
 
   it('writes a local preview instead of sending when dev has no Resend key', async () => {
@@ -155,6 +156,7 @@ describe('sending on settlement', () => {
     mocks.send.mockResolvedValue({ error: { name: 'daily_quota_exceeded', statusCode: 429, message: 'quota' } })
     await expect(sendOrderConfirmation(store.db as never, 'user_offer')).resolves.toBeUndefined()
     expect(console.error).toHaveBeenCalledWith('Order confirmation email failed', { orderId: 'user_offer', reason: 'daily_quota_exceeded' })
+    expect(store.read('orders/user_offer')!.disclosureEmailSentAt).toBeUndefined()
   })
 
   it('defers the send until after the response, and still sends outside a request scope', async () => {

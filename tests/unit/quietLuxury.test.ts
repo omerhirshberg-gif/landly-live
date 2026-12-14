@@ -41,7 +41,7 @@ describe('the shekel sign in the price font', () => {
     for (const lang of ['en', 'he'] as const) {
       const html = withLang(lang, createElement(OfferCard, { offer, layout: 'grid' }))
       expect(html).toContain('<bdi dir="ltr" class="text-price tabular-nums text-brand">₪29</bdi>')
-      expect(html).toContain('<bdi dir="ltr" class="text-price-was tabular-nums text-slate-400 line-through decoration-slate-400/70">₪45</bdi>')
+      expect(html).toContain('<bdi dir="ltr" class="text-price-was tabular-nums text-slate-500 line-through decoration-slate-400/70">₪45</bdi>')
       expect(html).not.toContain('font-display')
       expect(html).not.toContain('fa-solid')
     }

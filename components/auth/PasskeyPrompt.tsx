@@ -196,7 +196,7 @@ export default function PasskeyPrompt() {
           type="button"
           onClick={() => close(phase !== 'added')}
           aria-label={t('passkeyPrompt_close')}
-          className="tap-target flex-shrink-0 -me-2 -mt-2 flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 [@media(hover:hover)]:hover:bg-slate-50 [@media(hover:hover)]:hover:text-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
+          className="tap-target flex-shrink-0 -me-2 -mt-2 flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 [@media(hover:hover)]:hover:bg-slate-50 [@media(hover:hover)]:hover:text-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
         >
           <svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden="true">
             <path d="M18 6 6 18M6 6l12 12" />

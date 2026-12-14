@@ -131,7 +131,9 @@ describe('native checkout screen', () => {
     expect(screen).toContain('checkoutBack({ paying: locked, step })')
     expect(screen).toContain("router.replace({ pathname: '/order-success/[orderId]', params: { orderId } })")
     expect(screen).toContain('useSafeAreaInsets()')
-    expect(screen).toContain("t('checkout_agree')")
+    expect(screen).toContain("t('checkout_confirm')")
+    expect(screen).toContain('const [agreed, setAgreed] = useState(false)')
+    expect(screen).toContain('onPress={() => (agreed ? void pay() : setTermsMissing(true))}')
   })
 
   it('has the new strings in all five languages', () => {

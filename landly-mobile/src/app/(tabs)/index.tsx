@@ -14,6 +14,7 @@ import { isFlagship, isRaayonitOffer, landlyOffers } from '@shared/offers/discov
 import { useAuth } from '@shared/firebase/useAuth'
 import { useMemberProfile } from '@shared/firebase/useMemberProfile'
 import { useVouchers } from '@shared/firebase/VouchersProvider'
+import { voucherDisplayState } from '@shared/vouchers/status'
 import { greetingKey } from '@shared/auth/greeting'
 import { useGreetingPeriod } from '@shared/home/useGreetingPeriod'
 import { buildHomeCategorySlots, homeIsEmpty, type HomeCategorySlots } from '@shared/home/categoryRails'
@@ -86,7 +87,9 @@ export default function HomeScreen() {
   // Live from the shared voucher listener (one for Home and the wallet): a web purchase or a
   // business redemption updates the badge in moments. null until the first snapshot (or if the
   // read is refused): the card shows "–", never a fake 0.
-  const activeCount = useVouchers().active?.length ?? null
+  const { active: passes } = useVouchers()
+  const [countedAt] = useState(Date.now)
+  const activeCount = passes?.filter((v) => voucherDisplayState(v, countedAt) === 'active').length ?? null
   // "Good afternoon, Dana" by the member's own clock, like the website's Home; the plain welcome only until it is read.
   const period = useGreetingPeriod()
   // The shared catalog (lib/offers/offersStore.ts): the saved or held copy draws on the first frame, a stale one refreshes behind it.

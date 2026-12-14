@@ -34,7 +34,8 @@ export async function settleOrderById(
   }
   // Already settled (by this path, the confirmation or the signed response): acknowledge a repeat Notify without asking Tranzila
   // again, which also spares the report host's rate limit. Only a verified settlement ever sets `paid`.
-  if (order.status === 'paid') return { status: 'paid', alreadyProcessed: true, approved: true, event: null }
+  // 'refunded' was paid first: a replayed notification changes nothing.
+  if (order.status === 'paid' || order.status === 'refunded') return { status: 'paid', alreadyProcessed: true, approved: true, event: null }
   const verified = await verifier.byOrderId(order.terminal, orderId)
   if (!verified) return { status: 'pending', alreadyProcessed: false, approved: false, event: null }
   assertMatchesExpected(verified, { orderId, terminal: order.terminal, amountAgorot: order.amountAgorot })

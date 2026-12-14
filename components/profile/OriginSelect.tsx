@@ -76,10 +76,10 @@ export default function OriginSelect({ id, value, onChange }: { id: string; valu
         className="tap-target flex min-h-[52px] w-full items-center gap-3 rounded-[14px] border-[1.5px] border-slate-200 bg-slate-50 px-3.5 text-start transition-colors duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:border-brand focus-visible:bg-white focus-visible:ring-4 focus-visible:ring-brand/20 [@media(hover:hover)]:hover:border-slate-300"
       >
         {chosen && <span aria-hidden="true" className="text-xl leading-6">{flagEmoji(chosen)}</span>}
-        <span className={`min-w-0 flex-1 truncate text-base ${chosen ? 'text-ink' : 'text-slate-400'}`}>
+        <span className={`min-w-0 flex-1 truncate text-base ${chosen ? 'text-ink' : 'text-slate-500'}`}>
           {chosen ? countryName(chosen, lang) : t('profile_origin_select')}
         </span>
-        <ChevronRight aria-hidden="true" className="h-[18px] w-[18px] flex-shrink-0 text-slate-400 rtl:-scale-x-100" strokeWidth={2} />
+        <ChevronRight aria-hidden="true" className="h-[18px] w-[18px] flex-shrink-0 text-slate-500 rtl:-scale-x-100" strokeWidth={2} />
       </button>
       {open &&
         createPortal(
