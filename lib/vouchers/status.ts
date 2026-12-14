@@ -16,5 +16,13 @@ export function parseVoucherStatus(value: unknown): VoucherStatus {
   return value === 'redeemed' || value === 'refunded' || value === 'cancelled' ? value : 'active'
 }
 
+/** What a screen shows: the stored status, plus 'expired' for a live voucher past its date (never stored on the wallet document). */
+export type VoucherDisplayState = VoucherStatus | 'expired'
+
+export function voucherDisplayState(voucher: { status: VoucherStatus; expiresAt: Date | null }, nowMs: number): VoucherDisplayState {
+  if (voucher.status !== 'active') return voucher.status
+  return voucher.expiresAt && voucher.expiresAt.getTime() <= nowMs ? 'expired' : 'active'
+}
+
 /** Whether a voucher in this status can still be redeemed or added to Wallet. */
 export const isLiveVoucherStatus = (status: VoucherStatus): boolean => status === 'active'

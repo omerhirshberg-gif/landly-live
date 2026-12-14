@@ -214,7 +214,7 @@ export default function OtpDialog({
           onClick={onClose}
           disabled={busy}
           aria-label={t('otp_close')}
-          className="tap-target absolute top-3 end-3 inline-flex items-center justify-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition-colors"
+          className="tap-target absolute top-3 end-3 inline-flex items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-600 transition-colors"
         >
           <X aria-hidden="true" className="h-5 w-5" strokeWidth={1.75} />
         </button>

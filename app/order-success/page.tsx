@@ -79,9 +79,9 @@ function OrderSuccessContent() {
     return (
       <>
         <Navbar />
-        <div className="below-header member-canvas flex flex-col">
+        <main className="below-header member-canvas flex flex-col">
           <BrandLoader size="lg" fill />
-        </div>
+        </main>
       </>
     )
   }
@@ -95,7 +95,7 @@ function OrderSuccessContent() {
     <>
       <Navbar />
       {paid && <Confetti fromTop />}
-      <div className="below-header member-canvas">
+      <main className="below-header member-canvas">
         <div className={`mx-auto px-5 sm:px-6 pt-6 pb-8 sm:pt-10 sm:pb-10 ${paid ? 'max-w-lg lg:max-w-5xl lg:px-8 lg:pt-12 lg:pb-16' : 'max-w-lg'}`}>
           {paid && <CheckoutSteps current="done" className="mb-8 justify-center" />}
           <div className={`bg-white border border-slate-100 rounded-3xl p-6 sm:p-8 shadow-card text-center ${paid ? 'lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:gap-x-14 lg:p-12' : ''}`}>
@@ -209,7 +209,7 @@ function OrderSuccessContent() {
             )}
           </div>
         </div>
-      </div>
+      </main>
     </>
   )
 }

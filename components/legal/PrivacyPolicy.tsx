@@ -77,7 +77,7 @@ function Block({ block }: { block: PolicyBlock }) {
       )
     case 'ul':
       return (
-        <ul className="list-disc ps-6 space-y-2 marker:text-slate-400">
+        <ul className="list-disc ps-6 space-y-2 marker:text-slate-500">
           {block.items.map((item, i) => <li key={i}><Runs parts={item} /></li>)}
         </ul>
       )
@@ -118,7 +118,7 @@ export default function PrivacyPolicy({ lang = 'en' }: { lang?: Lang }) {
 
       <nav aria-label={policy.contents} className="mb-10 rounded-xl border border-slate-200 bg-canvas p-5 sm:p-6">
         <h2 className="text-sm font-bold uppercase tracking-wider text-slate-900 mb-3">{policy.contents}</h2>
-        <ol className="grid gap-x-6 gap-y-1.5 sm:grid-cols-2 list-decimal ps-5 text-sm marker:text-slate-400">
+        <ol className="grid gap-x-6 gap-y-1.5 sm:grid-cols-2 list-decimal ps-5 text-sm marker:text-slate-500">
           {policy.sections.map((s) => (
             <li key={s.id}>
               <a href={`#${s.id}`} className="text-brand hover:underline underline-offset-2">{s.title}</a>

@@ -1,7 +1,7 @@
 import { Lock, ShieldCheck } from 'lucide-react'
 
 export const FIELD =
-  'block w-full min-h-12 rounded-xl border border-slate-200 bg-white px-4 py-3 text-start text-base text-ink placeholder:text-slate-400 ' +
+  'block w-full min-h-12 rounded-xl border border-slate-200 bg-white px-4 py-3 text-start text-base text-ink placeholder:text-slate-500 ' +
   'outline-none transition-[border-color,box-shadow] duration-150 focus:border-brand focus:ring-4 focus:ring-brand/15 disabled:bg-slate-50'
 
 /** A frosted section card, the page's one surface treatment. */
@@ -27,7 +27,7 @@ export function Field({ id, label, help, error, children }: { id: string; label:
     <div>
       <label htmlFor={id} className="mb-1.5 block text-sm font-semibold text-ink">
         {label}
-        {help && <span className="ms-1.5 font-normal text-slate-400">· {help}</span>}
+        {help && <span className="ms-1.5 font-normal text-slate-500">· {help}</span>}
       </label>
       {children}
       {error && <p id={`${id}-error`} role="alert" className="mt-1.5 text-sm font-medium text-red-600">{error}</p>}

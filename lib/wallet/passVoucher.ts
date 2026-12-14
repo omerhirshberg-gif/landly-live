@@ -16,7 +16,7 @@ export type PassVoucher = Pick<
   | 'userId' | 'offerId' | 'businessName' | 'offerTitle' | 'redemptionCode' | 'redeemToken' | 'status' | 'expiresAt'
   | 'redemptionTerms' | 'redemptionMethod' | 'redemptionInstructions' | 'displayOrderNumber'
   | 'translations' | 'businessTranslations' | 'businessAddress' | 'businessGeo' | 'redemptionKind' | 'issuer' | 'externalCode'
-  | 'amountAgorot' | 'faceValueAgorot' | 'savingsAgorot'
+  | 'amountAgorot' | 'faceValueAgorot' | 'savingsAgorot' | 'cancellationPending'
 > & { id: string; /** The live size of the Raayonit network, set by the pass route for a Raayonit voucher; absent or 0 leaves it out of the sentence. */ chainCount?: number }
 
 const REDEEM_TOKEN_PATTERN = /^[0-9a-f]{32}$/
@@ -37,6 +37,7 @@ export function readPassVoucher(snap: DocumentSnapshot): PassVoucher | null {
     redemptionCode: typeof data.redemptionCode === 'string' ? data.redemptionCode : '',
     redeemToken: typeof token === 'string' && REDEEM_TOKEN_PATTERN.test(token) ? token : null,
     status: parseVoucherStatus(data.status),
+    cancellationPending: data.cancellationPending === true,
     expiresAt: data.expiresAt instanceof Timestamp ? data.expiresAt.toDate() : null,
     redemptionTerms: normalizeRedemptionTerms(data.redemptionTerms),
     redemptionMethod: normalizeRedemptionMethod(data.redemptionMethod),
@@ -61,7 +62,7 @@ export function readPassVoucher(snap: DocumentSnapshot): PassVoucher | null {
  * would keep that code long after the backfill replaced it.
  */
 export function isPassEligible(voucher: PassVoucher, nowMs = Date.now()): boolean {
-  if (voucher.status !== 'active') return false
+  if (voucher.status !== 'active' || voucher.cancellationPending) return false
   // A code-only voucher (Raayonit) has no QR code, so no redeem token: it needs its own code instead.
   if (voucher.redemptionKind === 'code_only') {
     if (!voucher.externalCode) return false

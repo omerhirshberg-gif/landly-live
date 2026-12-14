@@ -30,11 +30,11 @@ describe('consumer inputs', () => {
     expect(native).toContain('borderRadius: 12')
   })
 
-  it('keeps a small label only on password pairs', () => {
+  it('shows a visible label on every sign-in and sign-up field', () => {
     const withLabel = [
-      ['components/auth/entrance/AuthScreen.tsx', 2],
+      ['components/auth/entrance/AuthScreen.tsx', 7],
       ['app/reset-password/page.tsx', 2],
-      ['landly-mobile/src/app/(auth)/login.tsx', 2],
+      ['landly-mobile/src/app/(auth)/login.tsx', 7],
       ['landly-mobile/src/components/ChangePassword.tsx', 2],
     ] as const
     for (const [file, count] of withLabel) expect(read(file).match(/^\s*showLabel$/gm)?.length, file).toBe(count)

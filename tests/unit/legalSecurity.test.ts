@@ -124,7 +124,7 @@ describe('legal text matches the code', () => {
 describe('legal entity, contact and governing law', () => {
   // Third parties keep their own legal names (Meta Platforms, Inc.); only GoLandly's is checked.
   it.each(LANGS)('names the entity "GoLandly" with no company suffix (%s)', (lang) => {
-    for (const key of legalKeys) expect(tr(lang, key).replace('Meta Platforms, Inc.', ''), `${lang}.${key}`).not.toMatch(/\bLtd\b|בע״מ|בע"מ|Ltée|\bS\.?L\.?\b|\bS\.A\.?\b|\bSARL\b|ООО|\bInc\b/)
+    for (const key of legalKeys) expect(tr(lang, key).replace('Meta Platforms, Inc.', '').replace(/Raayonit Ltd\.|רעיונית בע״מ/, ''), `${lang}.${key}`).not.toMatch(/\bLtd\b|בע״מ|בע"מ|Ltée|\bS\.?L\.?\b|\bS\.A\.?\b|\bSARL\b|ООО|\bInc\b/)
   })
 
   it.each(LANGS)('points every address at the support email (%s)', (lang) => {
@@ -134,8 +134,8 @@ describe('legal entity, contact and governing law', () => {
     expect(tr(lang, 'terms_p7')).toContain(SUPPORT_EMAIL)
   })
 
-  it.each(LANGS)('numbers the eight Terms sections 1 to 8 in order (%s)', (lang) => {
-    expect(TERMS_SECTIONS.map((s) => tr(lang, s.heading).match(/^(\d)\. /)?.[1])).toEqual(['1', '2', '3', '4', '5', '6', '7', '8'])
+  it.each(LANGS)('numbers the ten Terms sections 1 to 10 in order (%s)', (lang) => {
+    expect(TERMS_SECTIONS.map((s) => tr(lang, s.heading).match(/^(\d+)\. /)?.[1])).toEqual(['1', '2', '3', '4', '5', '6', '7', '8', '9', '10'])
   })
 
   it.each(LANGS)('gives Tel Aviv-Yafo courts exclusive jurisdiction under Israeli law (%s)', (lang) => {

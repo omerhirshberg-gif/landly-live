@@ -36,7 +36,8 @@ describe('privacy policy', () => {
   it('explains deletion, retention, rights and the minimum age', () => {
     expect(text).toContain('Delete my account')
     expect(text).toContain('within 30 days')
-    expect(text).toContain('up to 7 years')
+    expect(text).toContain('at least 7 years')
+    expect(text).toContain('Proof of your acceptance')
     expect(text).toContain('16 and over')
     expect(text).toMatch(/Protection of Privacy Law/)
     expect(text).toMatch(/GDPR/)

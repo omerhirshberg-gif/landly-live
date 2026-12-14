@@ -11,6 +11,7 @@ import { hasAppleSignIn, type AppleRevocation } from '@/lib/account/appleRevocat
 import { requestAccountDeletion, type DeletionRequestResult } from '@/lib/account/requestAccountDeletion'
 import { confirmAndRevokeAppleOnWeb } from '@/lib/auth/appleWebRevocation'
 import { directionalProps } from '@/lib/directionalInput'
+import CancellableVouchers from './CancellableVouchers'
 
 // The Delete Account request form on /settings/delete-account (app:
 // DeleteAccountSheet): the account email (read-only), an optional reason and
@@ -91,6 +92,7 @@ export default function DeleteAccountForm({ user, onLeave }: { user: User; onLea
         <form onSubmit={submit} className="space-y-4">
           <p className="text-copy text-body">{t('del_intro')}</p>
           <p className="text-copy text-body">{t('del_vouchers_note')}</p>
+          <CancellableVouchers />
           {appleAccount && <p className="text-copy text-body">{t('del_apple_note')}</p>}
 
           <div>

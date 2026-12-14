@@ -8,6 +8,7 @@ import { clientIp } from '@/lib/auth/clientIp'
 import { INVITE_COLLECTION } from './invites'
 import { hashInviteToken, isInviteTokenShape } from './inviteToken'
 import { isPublicTaxId, validateOnboarding, type OnboardingField } from './validation'
+import { AGREEMENT_VERSION } from './agreementText'
 import { renderContractPdf } from './contractPdf'
 import { parseFrozenTerms, type PaymentTerms } from './terms'
 
@@ -82,6 +83,11 @@ export async function completeOnboarding(db: Firestore, auth: Auth, storage: Sto
   const validated = validateOnboarding(input.raw)
   if (!validated.ok) throw new OnboardingInputError('Some details need another look.', validated.errors)
   const { fields } = validated
+  // The text the merchant was shown: a page from before a wording change, or with no agreement on it, can't sign.
+  if (input.raw.agreementVersion !== AGREEMENT_VERSION) {
+    throw new OnboardingInputError('The agreement has changed. Reload the page, read it and sign again.', {})
+  }
+  const agreementLang = input.raw.agreementLang === 'en' ? 'en' : input.raw.agreementLang === 'he' ? 'he' : null
   if (!isPng(input.signaturePng) || input.signaturePng.byteLength > MAX_SIGNATURE_BYTES || input.signaturePng.byteLength < 200) {
     throw new OnboardingInputError('Please sign in the box.', { signature: 'invalid' })
   }
@@ -108,6 +114,8 @@ export async function completeOnboarding(db: Firestore, auth: Auth, storage: Sto
     if (!terms) throw new Error('Invite has invalid terms.')
     const contractId = db.collection('businessContracts').doc().id
     const signedAt = new Date()
+    // The PDF is in the language the merchant read on screen, which the page lets them switch.
+    const lang = agreementLang ?? (claimed.lang === 'en' ? 'en' : 'he')
     const signaturePngSha256 = createHash('sha256').update(input.signaturePng).digest('hex')
 
     // The account: attach to an existing business, or create the login (random password; the
@@ -130,7 +138,7 @@ export async function completeOnboarding(db: Firestore, auth: Auth, storage: Sto
     const pdfPath = `${base}/contract-${contractId}.pdf`
 
     const pdf = await renderContractPdf({
-      lang: claimed.lang === 'en' ? 'en' : 'he', contractId, businessName: claimed.businessName, legalName: fields.legalName,
+      lang, contractId, businessName: claimed.businessName, legalName: fields.legalName,
       legalEntityType: fields.legalEntityType, taxIdLast4: taxLast4, signatoryName: fields.signatoryName, signatoryRole: fields.signatoryRole,
       commissionRate: terms.commissionRate, paymentTerms: terms.paymentTerms, signedAt,
       signerIp: clientIp(input.request), userAgent: input.request.headers.get('user-agent') ?? 'unknown',
@@ -171,7 +179,7 @@ export async function completeOnboarding(db: Firestore, auth: Auth, storage: Sto
         chequeStoragePath: chequePath, updatedAt: now,
       })
       tx.create(db.collection('businessContracts').doc(contractId), {
-        businessId, inviteHash: inviteRef.id, termsSnapshot: { ...terms, version: '2026-1' }, lang: claimed.lang,
+        businessId, inviteHash: inviteRef.id, termsSnapshot: { ...terms, version: AGREEMENT_VERSION }, lang,
         signaturePngSha256, signaturePngPath: signaturePath, pdfSha256, pdfStoragePath: pdfPath,
         signerIp: clientIp(input.request), userAgent: (input.request.headers.get('user-agent') ?? 'unknown').slice(0, 300), signedAt: now,
       })

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Alert, Modal, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native'
+import { router } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import Svg, { Path } from 'react-native-svg'
 import type { User } from 'firebase/auth'
@@ -10,6 +11,7 @@ import { requestAccountDeletion, type DeletionRequestResult } from '@shared/acco
 import AppText from './AppText'
 import { useModalSidePadding } from './SheetSlot'
 import Button from './Button'
+import CancellableVouchers from './CancellableVouchers'
 import Checkbox from './Checkbox'
 import Notice from './Notice'
 import { confirmAndRevokeApple } from '../auth/appleRevocation'
@@ -151,6 +153,12 @@ export default function DeleteAccountSheet({ user }: { user: User }) {
               <>
                 <AppText style={styles.intro}>{t('del_intro')}</AppText>
                 <AppText style={styles.intro}>{t('del_vouchers_note')}</AppText>
+                <CancellableVouchers
+                  onOpen={(voucherId) => {
+                    setOpen(false)
+                    router.push({ pathname: '/voucher/cancel/[voucherId]', params: { voucherId } })
+                  }}
+                />
                 {confirmWithApple && <AppText style={styles.intro}>{t('del_apple_note')}</AppText>}
 
                 <View style={styles.card}>

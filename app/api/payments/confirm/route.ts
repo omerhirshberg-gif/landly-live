@@ -42,7 +42,7 @@ export async function POST(request: Request) {
     // Someone else's order reads as missing.
     if (!order || order.userId !== uid) throw new PaymentError('Order not found.', 404)
     if (order.terminal === DEV_SANDBOX_TERMINAL) throw new PaymentError('Not a live order.', 409)
-    if (order.status === 'paid' || order.status === 'failed') return json({ orderId: body.orderId, status: order.status })
+    if (order.status === 'paid' || order.status === 'failed' || order.status === 'refunded') return json({ orderId: body.orderId, status: order.status })
     // A pending order answers with what Tranzila holds: pending (nothing yet), declined (retry with a fresh Handshake) or paid.
     const config = requireTranzilaConfig()
     // response_hash mode settles from the signed charge response the client forwarded (verified server-side, never trusted

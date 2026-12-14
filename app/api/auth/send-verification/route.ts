@@ -91,7 +91,7 @@ export async function POST(request: Request) {
   const names = { firstName: normalizePersonName(body?.firstName), lastName: normalizePersonName(body?.lastName) }
   // Runs alongside the email; it never throws.
   const profile = Promise.all([
-    ensureCustomerProfile(decoded.uid, userRecord.email, lang, names, body?.agreedToTerms === true, body?.marketingOptIn === true, (err) => logFailure('profile', decoded.uid, err)),
+    ensureCustomerProfile(decoded.uid, userRecord.email, lang, names, body?.agreedToTerms === true, body?.marketingOptIn === true, (err) => logFailure('profile', decoded.uid, err), body?.legalReviewed === true),
     ensureAuthDisplayName(decoded.uid, userRecord.displayName, names, (err) => logFailure('profile', decoded.uid, err)),
   ])
   const fail = async (step: Step, err: unknown, reason: 'config' | 'link' | 'provider') => {

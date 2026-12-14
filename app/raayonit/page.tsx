@@ -43,9 +43,9 @@ export default function RaayonitPage() {
   return (
     <>
       <Navbar />
-      <div className="below-header member-canvas">
+      <main className="below-header member-canvas">
         <Suspense fallback={null}><Catalog /></Suspense>
-      </div>
+      </main>
     </>
   )
 }

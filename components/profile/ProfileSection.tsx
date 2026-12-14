@@ -232,7 +232,7 @@ export default function ProfileSection({ user }: { user: User }) {
           </button>
         )
       ) : (
-        <Lock aria-hidden="true" className="h-3.5 w-3.5 flex-shrink-0 text-slate-400" strokeWidth={1.75} />
+        <Lock aria-hidden="true" className="h-3.5 w-3.5 flex-shrink-0 text-slate-500" strokeWidth={1.75} />
       )}
     </div>
   )

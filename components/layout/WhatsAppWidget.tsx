@@ -259,7 +259,7 @@ export function WhatsAppWidgetView({
               onClick={onDismiss}
               aria-label={t('whatsapp_bubble_dismiss')}
               // A 28px visible circle in a 44px touch area.
-              className="absolute top-1.5 end-1.5 flex h-7 w-7 items-center justify-center rounded-full p-1 text-slate-400 transition-colors after:absolute after:-inset-2 after:content-[''] hover:bg-slate-100 hover:text-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+              className="absolute top-1.5 end-1.5 flex h-7 w-7 items-center justify-center rounded-full p-1 text-slate-500 transition-colors after:absolute after:-inset-2 after:content-[''] hover:bg-slate-100 hover:text-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
             >
               <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true">
                 <path d="M6 6l12 12M18 6L6 18" />

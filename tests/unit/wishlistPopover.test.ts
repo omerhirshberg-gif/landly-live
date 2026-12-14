@@ -60,7 +60,7 @@ describe('WishlistPopover', () => {
   it('rows link to the offer and close, show discounted and struck original prices in LTR islands, and can be removed', () => {
     expect(src).toContain('href={webOfferHref(offer)} onClick={onNavigate}')
     expect(src).toMatch(/<bdi dir="ltr" className="text-sm font-bold tabular-nums text-brand">\{formatPrice\(offer\.offerPrice\)\}/)
-    expect(src).toMatch(/text-xs tabular-nums text-slate-400 line-through/)
+    expect(src).toMatch(/text-xs tabular-nums text-slate-500 line-through/)
     expect(src).toContain('h-12 w-12 flex-shrink-0')
     expect(src).toContain('toggleWishlist(offer.id)')
   })

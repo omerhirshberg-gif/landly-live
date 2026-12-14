@@ -1,3 +1,4 @@
+import { TERMS_VERSION } from '@/lib/legal/termsVersion'
 import 'server-only'
 import { type DocumentData, Firestore, Timestamp } from 'firebase-admin/firestore'
 import { isOfferActive } from '@/lib/admin/offerStatus'
@@ -130,7 +131,7 @@ export async function initiateOrder(
       // Orders created before validity/terms were frozen read them from the offer.
       const legacyOffer = offerSnap.exists ? offerSnap.data()! : {}
       const termsAccepted = order.termsAcceptedAt instanceof Timestamp
-      if (acceptTerms && !termsAccepted) tx.update(orderRef, { termsAcceptedAt: Timestamp.now() })
+      if (acceptTerms && !termsAccepted) tx.update(orderRef, { termsAcceptedAt: Timestamp.now(), termsVersion: TERMS_VERSION })
       // A reload after the 15 minutes may hold a different code now: the order follows it.
       // Held on the server-only internal document. A legacy order (fields still on the order itself) is carried over whole,
       // so the internal document never holds less than the order did.
@@ -216,7 +217,7 @@ export async function initiateOrder(
       // The business's logo and the offer's picture as they were at purchase (additive, optional), so the order summary and
       // the confirmation draw the right logo at once, with no second read of the offer.
       businessLogoUrl: frozenImage(offer.businessLogoUrl), offerImageUrl: frozenImage(offer.imageUrl),
-      status: 'pending', createdAt: now, termsAcceptedAt: acceptTerms ? now : null,
+      status: 'pending', createdAt: now, termsAcceptedAt: acceptTerms ? now : null, termsVersion: acceptTerms ? TERMS_VERSION : null,
       paidAt: null, tranzilaTxnId: null, voucherId: null,
     }
     // Commission terms, the held code and the place coordinates: never on the member-readable order (lib/payments/orderInternal.ts).

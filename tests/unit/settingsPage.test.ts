@@ -13,6 +13,7 @@ vi.mock('@/lib/firebase/users', () => ({ updateUserLanguage: vi.fn() }))
 // The deletion form's Apple step (lib/auth/appleWebRevocation.ts) would initialise Firebase.
 vi.mock('@/lib/auth/appleWebRevocation', () => ({ confirmAndRevokeAppleOnWeb: vi.fn() }))
 vi.mock('@/lib/firebase/useMemberProfile', () => ({ useMemberProfile: () => ({ loaded: true, profile: null, firstName: null, initials: '', photoURL: null }) }))
+vi.mock('@/lib/firebase/VouchersProvider', () => ({ useVouchers: () => ({ active: [] }) }))
 vi.mock('@/components/layout/Navbar', () => ({ default: () => 'NAVBAR' }))
 
 const { default: SettingsPage } = await import('@/app/settings/page')
@@ -45,7 +46,7 @@ describe('/settings', () => {
   it.each(['en', 'ru', 'es', 'fr', 'he'] as const)('shows members every group in order, with mirrored chevrons and no Sign Out (%s)', (lang) => {
     const html = render(lang, { loggedIn: true })
     const t = translations[lang]
-    const order = [t.settings_group_prefs, t.nav_lang_region, t.settings_group_account, t.nav_security, t.settings_group_help, t.nav_support_title, t.nav_terms_link, t.nav_privacy_link, t.settings_group_danger, t.del_row_title]
+    const order = [t.settings_group_prefs, t.nav_lang_region, t.settings_group_account, t.nav_security, t.settings_group_help, t.nav_support_title, t.nav_terms_link, t.nav_privacy_link, t.nav_accessibility, t.settings_group_danger, t.del_row_title]
       .map((s) => html.indexOf(`>${amp(s)}<`))
     expect(order.every((i) => i > -1)).toBe(true)
     expect([...order].sort((a, b) => a - b)).toEqual(order)

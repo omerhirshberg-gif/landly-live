@@ -224,6 +224,17 @@ export function newsletterFrom(): string {
   return process.env.NEWSLETTER_FROM?.trim() || DEFAULT_NEWSLETTER_FROM
 }
 
+// Communications Law §30A: a marketing email's subject opens with the word "advertisement".
+export const AD_LABEL: Record<NewsletterLang, string> = { he: 'פרסומת', en: 'Advertisement', ru: 'Реклама', fr: 'Publicité', es: 'Publicidad' }
+const HEBREW_CHAR = /[\u0590-\u05FF]/
+
+/** A Hebrew subject, or a Hebrew recipient, gets "פרסומת: "; otherwise the recipient's word. A subject that already opens with the label is left as it is. */
+export function adSubject(subject: string, lang: NewsletterLang): string {
+  const opening = subject.trimStart().toLocaleLowerCase()
+  if (Object.values(AD_LABEL).some((label) => opening.startsWith(label.toLocaleLowerCase()))) return subject
+  return `${AD_LABEL[HEBREW_CHAR.test(subject) ? 'he' : lang]}: ${subject}`
+}
+
 /** One recipient's complete message, with RFC 8058 one-click headers. */
 export function buildNewsletterMessage(content: NewsletterContent, recipient: NewsletterMessageRecipient, origin: string): NewsletterMessage {
   const links = unsubscribeLinks(recipient.email, recipient.lang, origin)
@@ -231,7 +242,7 @@ export function buildNewsletterMessage(content: NewsletterContent, recipient: Ne
     from: newsletterFrom(),
     to: recipient.email,
     replyTo: SUPPORT_EMAIL,
-    subject: personalizePlain(content.subject, recipient.firstName),
+    subject: adSubject(personalizePlain(content.subject, recipient.firstName), recipient.lang),
     html: renderNewsletterEmail({ content, recipient, origin, unsubscribeUrl: links.page }),
     text: renderNewsletterText(content, recipient, links.page),
     headers: {

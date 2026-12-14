@@ -12,15 +12,17 @@ import { formatPrice, priceDifference } from '@shared/format'
 import type { TranslationKey } from '@shared/i18n/translations'
 import { confirmPayment, initiateCheckout, settleSandboxOrder, type CheckoutFailure, type CheckoutOrder } from '@shared/payments/checkoutClient'
 import type { CardFrameErrorCode, CardFrameEvent } from '@shared/payments/hostedFieldsProtocol'
+import { consentPlainText } from '@shared/legal/consentText'
 import { cancellationFeeAgorot } from '@shared/payments/voucherTerms'
 import { checkoutBack, checkoutSwipeAllowed } from '@shared/navigation/backGuard'
 import { localizeText } from '@shared/i18n/contentTranslation'
 import { localizedBusinessName } from '@shared/business/businessText'
-import { isPooled } from '@shared/inventory/types'
+import { isPooled, parseFulfillmentType } from '@shared/inventory/types'
 import { RAAYONIT_ISSUER } from '@shared/payments/issuer'
 import AppText from '../../components/AppText'
 import BrandLoader from '../../components/BrandLoader'
 import Button from '../../components/Button'
+import Checkbox from '../../components/Checkbox'
 import ComingSoonNotice from '../../components/ComingSoonNotice'
 import ConsentText from '../../components/ConsentText'
 import LineIcon from '../../components/LineIcon'
@@ -28,6 +30,7 @@ import Notice from '../../components/Notice'
 import IssuerAttribution from '../../components/IssuerAttribution'
 import PurchaseMedia from '../../components/PurchaseMedia'
 import ScreenHeader from '../../components/ScreenHeader'
+import VoucherRules from '../../components/VoucherRules'
 import TranzilaPaymentStep from '../../components/TranzilaPaymentStep'
 import { useLang } from '../../i18n/LangProvider'
 import { API_BASE_URL } from '../../lib/env'
@@ -90,6 +93,9 @@ export default function CheckoutScreen() {
   const [attempt, setAttempt] = useState(0)
   const [step, setStep] = useState<'summary' | 'payment'>('summary')
   const [paying, setPaying] = useState(false)
+  // The purchase and cancellation terms: never pre-ticked, and required to pay.
+  const [agreed, setAgreed] = useState(false)
+  const [termsMissing, setTermsMissing] = useState(false)
   const [payError, setPayError] = useState<string | null>(null)
   // Live card step: the charge is in flight or being confirmed (locks back like `paying`, without the dimmed overlay that would hide a 3-D Secure challenge).
   const [cardBusy, setCardBusy] = useState(false)
@@ -411,23 +417,33 @@ export default function CheckoutScreen() {
 
               <View style={styles.divider} />
               <AppText style={styles.sectionTitle} accessibilityRole="header">{t('checkout_cancellation_title')}</AppText>
-              <AppText style={styles.body}>{t('checkout_cancellation_body').replace('{fee}', formatPrice(fee))}</AppText>
+              <AppText style={styles.body}>{t('checkout_cancellation_body').split('{fee}').map((part, i) => (i === 0 ? part : [<AppText key="fee" ltr>{formatPrice(fee)}</AppText>, part]))}</AppText>
+              <AppText style={styles.body}>{t('checkout_cancellation_extended')}</AppText>
+              <AppText style={styles.body}>{t('checkout_cancellation_dated')}</AppText>
+              <View style={styles.divider} />
+              <View style={styles.rules}><VoucherRules type={parseFulfillmentType(order.fulfillmentType ?? offer?.fulfillmentType)} /></View>
             </View>
           </ScrollView>
 
           {/* Pinned above the home indicator. */}
           <View style={[styles.actionBar, { paddingBottom: Math.max(insets.bottom, 12) }]}>
             {payError && <Notice message={payError} />}
-            <AppText style={styles.consent}>
-              <ConsentText
-                template={t('checkout_agree').replace('{price}', formatPrice(order.amount))}
-                t={t}
-                onOpen={(path) => router.push(`/settings${path}` as Href)}
+            {termsMissing && <Notice message={t('checkout_confirm_required')} />}
+            <View style={styles.consent}>
+              <Checkbox
+                label={<ConsentText template={t('checkout_confirm')} t={t} onOpen={(path) => router.push(`/settings${path}` as Href)} />}
+                accessibilityLabel={consentPlainText(t('checkout_confirm'), { terms: t('legal_terms_link'), privacy: t('legal_privacy_link') })}
+                checked={agreed}
+                onChange={(checked) => {
+                  setAgreed(checked)
+                  setTermsMissing(false)
+                }}
+                invalid={termsMissing}
               />
-            </AppText>
+            </View>
             <Button
               label={t('checkout_pay_button').replace('{price}', formatPrice(order.amount))}
-              onPress={pay}
+              onPress={() => (agreed ? void pay() : setTermsMissing(true))}
               busy={paying}
               large
             />
@@ -503,7 +519,8 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: colors.borderLight,
   },
-  consent: { fontSize: 12, lineHeight: 22, color: colors.body, textAlign: 'center', marginBottom: 16 },
+  consent: { marginBottom: 16 },
+  rules: { marginTop: 20 },
   overlay: {
     ...StyleSheet.absoluteFill,
     alignItems: 'center',

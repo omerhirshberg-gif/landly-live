@@ -24,7 +24,7 @@ export const colors = {
   textStrong: '#0f172a', // slate-900
   text: '#334155', // slate-700
   textMuted: '#64748b', // slate-500
-  textFaint: '#94a3b8', // slate-400, subtitles and inactive tabs (web: text-muted)
+  textFaint: '#64748b', // slate-500, subtitles and inactive tabs: 4.5:1 on white (web: text-muted)
   danger: '#dc2626', // red-600
   dangerPressed: '#b91c1c', // red-700
   dangerBg: '#fef2f2', // red-50

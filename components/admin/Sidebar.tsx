@@ -31,6 +31,7 @@ const NAV_GROUPS = [
     label: 'nav.operations',
     items: [
       { href: '/admin/support', label: 'nav.support', icon: 'fa-comments', exact: false },
+      { href: '/admin/cancellations', label: 'nav.cancellations', icon: 'fa-rotate-left', exact: false },
       { href: '/admin/users', label: 'nav.users', icon: 'fa-users', exact: false },
       { href: '/admin/prelaunch', label: 'nav.prelaunch', icon: 'fa-rocket', exact: false },
       { href: '/admin/newsletter', label: 'nav.newsletter', icon: 'fa-envelope', exact: false },

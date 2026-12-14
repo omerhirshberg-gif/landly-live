@@ -6,6 +6,7 @@ import { sendWelcomeEmail } from '@/lib/email/sendWelcomeEmail'
 import { EmailProviderError, emailConfigProblem } from '@/lib/email/brandedEmail'
 import { corsHeaders } from '@/lib/auth/cors'
 import { applicationOrigin, isValidLang } from '@/lib/auth/requestContext'
+import { syncNewAccountConsent } from '@/lib/legal/consent.server'
 
 // Only a member who finished onboarding this recently is welcomed, so the
 // route can never email members who onboarded before it existed.
@@ -62,6 +63,9 @@ export async function POST(request: Request) {
     logFailure('config', uid, err)
     return reply({ error: 'Could not send welcome email.' }, 502)
   }
+
+  // App builds that don't call /api/account/consent still end onboarding here. Never blocks the email.
+  await syncNewAccountConsent(getAdminDb(), uid, null).catch(() => console.error('[welcome-email] consent record failed'))
 
   const ref = getAdminDb().collection('users').doc(uid)
   let profile: { lang: string; firstName: string } | null

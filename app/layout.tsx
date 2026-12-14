@@ -9,6 +9,7 @@ import SessionHeartbeat from '@/components/settings/SessionHeartbeat'
 import { WishlistProvider } from '@/lib/firebase/WishlistProvider'
 import { VouchersProvider } from '@/lib/firebase/VouchersProvider'
 import { PerksSearchProvider } from '@/lib/perks/PerksSearchProvider'
+import SkipLink from '@/components/layout/SkipLink'
 import CookieNotice from '@/components/layout/CookieNotice'
 import WishlistErrorNotice from '@/components/layout/WishlistErrorNotice'
 import PasskeyPrompt from '@/components/auth/PasskeyPrompt'
@@ -131,6 +132,7 @@ export default function RootLayout({
               <PerksSearchProvider>
               <PreferredLanguageSync />
               <SectionBoundary name="session-heartbeat"><SessionHeartbeat /></SectionBoundary>
+              <SkipLink />
               <div className="page-clip">{children}</div>
               <SectionBoundary name="whatsapp-widget"><WhatsAppWidget /></SectionBoundary>
               <SectionBoundary name="cookie-notice"><CookieNotice /></SectionBoundary>

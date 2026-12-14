@@ -30,6 +30,7 @@ export default function Footer() {
     { href: '/support#faq', label: t('faq_label_short') },
     { href: '/terms', label: t('terms_link') },
     { href: '/privacy', label: t('privacy_link') },
+    { href: '/accessibility', label: t('nav_accessibility') },
     { href: '/business/login', label: t('footer_biz_login'), biz: true },
   ]
 

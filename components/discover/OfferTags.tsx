@@ -20,7 +20,7 @@ export default function OfferTags({ category, method, modes, bookingChannel, sho
             {tile && <CategoryIcon category={tile.category} className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />}
             <span className="truncate">{tile ? t(tile.labelKey) : <span dir="auto">{categoryName ?? category}</span>}</span>
           </span>
-          {showMethod && <span aria-hidden="true" className="text-slate-400">·</span>}
+          {showMethod && <span aria-hidden="true" className="text-slate-500">·</span>}
         </>
       )}
       {showMethod && <span className="shrink-0">{t(redemptionTagKey({ redemptionMethod: method, redemptionModes: modes, bookingChannel }))}</span>}

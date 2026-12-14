@@ -143,7 +143,7 @@ export type SignupOtpStart = { resendIn: number }
  */
 export function requestSignupOtp(
   idToken: string,
-  params: { lang: Lang; firstName?: string; lastName?: string; agreedToTerms?: boolean; marketingOptIn?: boolean },
+  params: { lang: Lang; firstName?: string; lastName?: string; agreedToTerms?: boolean; marketingOptIn?: boolean; legalReviewed?: boolean },
   apiBaseUrl = ''
 ) {
   return post<SignupOtpStart>('/api/auth/send-signup-otp', idToken, params, apiBaseUrl)

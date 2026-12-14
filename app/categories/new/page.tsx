@@ -13,14 +13,14 @@ export default function NewOffersPage() {
   return (
     <>
       <Navbar />
-      <div className="below-header member-canvas">
+      <main className="below-header member-canvas">
         <OfferListView
           icon={CirclePlus}
           title={t('row_new')}
           depKey="new"
           fetchOffers={() => getAllOffers().then((offers) => landlyOffers(offers).filter((offer) => isOfferNew(offer.createdAt)))}
         />
-      </div>
+      </main>
     </>
   )
 }

@@ -75,7 +75,7 @@ export function OpenInAppBar({ t, appUrl, onDismiss, className = '' }: {
         type="button"
         onClick={onDismiss}
         aria-label={t('openInApp_dismiss')}
-        className="-my-1 -ms-1 -me-1 inline-flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand"
+        className="-my-1 -ms-1 -me-1 inline-flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand"
       >
         <X aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={2} />
       </button>

@@ -175,7 +175,7 @@ export default function OfferDetailPage() {
     return (
       <>
         <Navbar />
-        <div className="below-header member-canvas">
+        <main className="below-header member-canvas">
           <div className="max-w-lg mx-auto px-5 sm:px-6 py-16">
             <div className="dash-empty-state bg-white border border-slate-100 rounded-2xl">
               <Tags aria-hidden="true" strokeWidth={1.75} />
@@ -186,7 +186,7 @@ export default function OfferDetailPage() {
               </Link>
             </div>
           </div>
-        </div>
+        </main>
       </>
     )
   }
@@ -252,7 +252,7 @@ export default function OfferDetailPage() {
   return (
     <>
       <Navbar />
-      <div className="member-canvas below-header">
+      <main className="member-canvas below-header">
         <div className={`mx-auto w-full max-w-2xl fold:max-w-6xl ${chainPage ? 'lg:max-w-5xl' : 'lg:max-w-[1520px]'} pb-[env(safe-area-inset-bottom)] fold:px-6 fold:pb-12 lg:px-10`}>
           <OpenInAppHint className="mx-4 my-3 fold:mx-0 fold:mt-0" />
           {/* The persistent search row, where it sits on every other page. Not on phones: there the photo runs under the navbar with the back button on it. */}
@@ -356,7 +356,7 @@ export default function OfferDetailPage() {
                 <div className="mt-6 flex flex-wrap items-baseline gap-x-3 gap-y-2 lg:rounded-xl lg:bg-slate-50/90 lg:p-4">
                   <bdi className="text-price-lg tabular-nums text-brand">{formatPrice(price)}</bdi>
                   {discount > 0 && (
-                    <bdi className="text-price-was sm:text-base tabular-nums text-slate-400 line-through decoration-slate-400/70">{formatPrice(original)}</bdi>
+                    <bdi className="text-price-was sm:text-base tabular-nums text-slate-500 line-through decoration-slate-400/70">{formatPrice(original)}</bdi>
                   )}
                   {discount > 0 && (
                     <span className="whitespace-nowrap text-sm font-semibold text-emerald-700 lg:rounded-full lg:bg-emerald-50 lg:px-3 lg:py-1">{t('offer_you_save').replace('{amount}', formatPrice(original - price))}</span>
@@ -541,7 +541,7 @@ export default function OfferDetailPage() {
             </div>
           </article>
         </div>
-      </div>
+      </main>
     </>
   )
 }

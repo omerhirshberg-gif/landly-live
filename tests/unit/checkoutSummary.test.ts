@@ -19,20 +19,20 @@ function renderBadges(lang: Lang) {
   return renderToStaticMarkup(createElement(LangContext.Provider, { value: { lang, setLang: () => {}, t, isRtl } }, createElement(CheckoutTrustBadges)))
 }
 
-describe('checkout terms are clickwrap', () => {
-  it('has no separate terms checkbox to tick', () => {
-    expect(page).not.toMatch(/Checkbox|agreeMissing|setAgreed|checkout_agree_required/)
+describe('checkout terms need an explicit tick', () => {
+  it('has an unchecked terms checkbox above Pay, and Pay does nothing without it', () => {
+    expect(page).toContain('const [agreed, setAgreed] = useState(false)')
+    expect(page.indexOf('<Checkbox')).toBeLessThan(page.indexOf('className="checkout-pay '))
+    expect(page).toContain('onClick={() => (agreed ? void handlePay() : setTermsMissing(true))}')
   })
-  it('accepts the terms with Pay, recorded on the order', () => {
+  it('records the acceptance on the order', () => {
     expect(page).toMatch(/initiate\(await user\.getIdToken\(\), offerId, true, false, variantPoolId\)/)
-    expect(page).toContain("t('checkout_agree').replace('{price}'")
   })
-  it.each(LANGS)('names the Pay price and links the Terms (%s)', (lang) => {
+  it.each(LANGS)('links the Terms from the checkbox (%s)', (lang) => {
     const t = translations[lang]
-    expect(t.checkout_agree).toContain('{price}')
-    expect(consentParts(t.checkout_agree).filter((p) => 'link' in p)).toEqual([{ link: 'terms' }])
+    expect(consentParts(t.checkout_confirm).filter((p) => 'link' in p)).toEqual([{ link: 'terms' }])
+    expect(t.checkout_confirm_required).toBeTruthy()
     expect(t.checkout_pay_button).toContain('{price}')
-    expect(t).not.toHaveProperty('checkout_agree_required')
   })
 })
 

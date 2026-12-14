@@ -9,6 +9,7 @@ import { chainsByCategory } from '@/lib/offers/discoverTab'
 import { RAAYONIT_ROW_COUNT } from '@/lib/offers/raayonitRows'
 import RaayonitCategoryDialog from './RaayonitCategoryDialog'
 import RaayonitCategoryRail from './RaayonitCategoryRail'
+import VoucherRules from '@/components/legal/VoucherRules'
 
 // What sits under the value choice on the details page (native: landly-mobile/src/components/RaayonitCardDetails.tsx): what the voucher is and
 // its conditions, how to redeem it, and the businesses that accept it as one row with "Show all" and a link to the whole hub.
@@ -25,7 +26,7 @@ export default function RaayonitCardDetails({ offer, chains }: { offer: OfferDoc
             <h2 id="raayonit-about" className={heading}>{t('raayonit_about_title')}</h2>
             <div className="mt-3 space-y-2.5 rounded-2xl border border-slate-200/80 bg-white p-4 text-[14px] leading-6 text-body shadow-[0_2px_8px_rgba(15,23,42,0.05)]">
               <p>{t('raayonit_flagship_desc')}</p>
-              <p>{t('raayonit_hotel_notice')}</p>
+              <VoucherRules type="raayonit_pool" />
             </div>
           </section>
           <section aria-labelledby="raayonit-redeem">

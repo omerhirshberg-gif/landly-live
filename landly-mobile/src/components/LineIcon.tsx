@@ -1,4 +1,5 @@
 import type { ColorValue, StyleProp, ViewStyle } from 'react-native'
+import AccessibilityGlyph from 'lucide-react-native/icons/accessibility'
 import ArrowDownWideNarrow from 'lucide-react-native/icons/arrow-down-wide-narrow'
 import ArrowLeft from 'lucide-react-native/icons/arrow-left'
 import ArrowRight from 'lucide-react-native/icons/arrow-right'
@@ -68,6 +69,7 @@ const ICONS = {
   shield: Shield,
   help: MessageCircleQuestionMark,
   file: FileText,
+  accessibility: AccessibilityGlyph,
   lock: Lock,
   eyeOff: EyeOff,
   flag: Flag,

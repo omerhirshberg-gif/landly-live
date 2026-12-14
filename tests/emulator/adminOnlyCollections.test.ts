@@ -16,7 +16,7 @@ connectFirestoreEmulator(client, '127.0.0.1', 8787, { mockUserToken: { sub: 'mem
 // (and so any stolen login) must get nothing from them, by read or write.
 const PATHS = [
   'couponPools/pool1', 'couponPools/pool1/items/00000001', 'couponPools/pool1/codeHashes/abc',
-  'merchantInvites/hash1', 'merchantInviteBatches/b1', 'businessFinancials/biz1', 'businessContracts/c1',
+  'consentArchive/hash1', 'merchantInvites/hash1', 'merchantInviteBatches/b1', 'businessFinancials/biz1', 'businessContracts/c1',
   'payoutBatches/p1', 'payoutBatches/p1/lines/biz1', 'adminAuditLog/a1', 'raayonit_sync_logs/2026-01-01', 'rateLimits/r1', 'orderCounter/0',
   // Raayonit review queue and its open-change locks.
   'businessChanges/2026-01-01_added_l-1', 'businessChangesOpen/added_l-1',

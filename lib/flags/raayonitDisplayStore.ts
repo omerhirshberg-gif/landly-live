@@ -15,8 +15,9 @@ export const getRaayonitDisplay = () => current
 const subscribe = (fn: () => void) => { listeners.add(fn); return () => { listeners.delete(fn) } }
 
 export function setRaayonitDisplay(next: boolean) {
+  const firstAnswer = !loadedAt
   loadedAt = Date.now()
-  if (next === current) return
+  if (next === current && !firstAnswer) return
   current = next
   for (const fn of listeners) fn()
 }
@@ -41,6 +42,16 @@ export function loadRaayonitDisplay(fetchImpl: typeof fetch = fetch): Promise<vo
 /** Whether Raayonit's name, logo and business list are shown. true unless the server's kill switch says otherwise. */
 export function useRaayonitDisplay(): boolean {
   const value = useSyncExternalStore(subscribe, getRaayonitDisplay, () => true)
+  useEffect(() => { void loadRaayonitDisplay() }, [])
+  return value
+}
+
+/**
+ * True only once the server has said Raayonit may be named. For legal text that must never name it early: the server
+ * HTML and the first paint read the neutral wording, unlike useRaayonitDisplay, which starts ON.
+ */
+export function useRaayonitConfirmed(): boolean {
+  const value = useSyncExternalStore(subscribe, () => loadedAt > 0 && current, () => false)
   useEffect(() => { void loadRaayonitDisplay() }, [])
   return value
 }

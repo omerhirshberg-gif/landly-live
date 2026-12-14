@@ -229,7 +229,7 @@ function WishlistRow({ offer, lang, onNavigate, onRemove, removeLabel }: { offer
           )}
           <span className="mt-0.5 flex items-baseline gap-2">
             <bdi dir="ltr" className="text-sm font-bold tabular-nums text-brand">{formatPrice(offer.offerPrice)}</bdi>
-            {discounted && <bdi dir="ltr" className="text-xs tabular-nums text-slate-400 line-through">{formatPrice(offer.originalPrice)}</bdi>}
+            {discounted && <bdi dir="ltr" className="text-xs tabular-nums text-slate-500 line-through">{formatPrice(offer.originalPrice)}</bdi>}
           </span>
         </span>
       </Link>

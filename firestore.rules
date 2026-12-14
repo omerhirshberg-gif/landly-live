@@ -47,6 +47,14 @@ service cloud.firestore {
         'status', 'statusChangedAt', 'statusReason', 'kycTier', 'passId'];
     }
 
+    // The Terms acceptance, frozen once written. The server writes it (sign-up, or the legal reader in onboarding,
+    // lib/legal/consent.server.ts). Create still allows agreedToTerms and termsAgreedAt, stamped with the server's
+    // time, because installed older app builds write them for Google and Apple sign-ups. termsVersion is only ever
+    // written by the server, which also keeps its own copy in consents/{uid}.
+    function consentKeys() {
+      return ['agreedToTerms', 'isAgeConfirmed', 'termsAgreedAt', 'termsVersion', 'termsScrolledAt'];
+    }
+
     // "Sign out of all devices" and a verified email change revoke every
     // refresh token, but an ID token already issued stays valid here until
     // it expires (up to an hour): rules never see a revocation. Those routes
@@ -65,12 +73,13 @@ service cloud.firestore {
 
     match /users/{userId} {
       allow create: if isCustomer() && request.auth.uid == userId
-        && !request.resource.data.keys().hasAny(serverOnlyUserKeys());
+        && !request.resource.data.keys().hasAny(serverOnlyUserKeys().concat(['termsVersion', 'termsScrolledAt']))
+        && (!('termsAgreedAt' in request.resource.data) || request.resource.data.termsAgreedAt == request.time);
       allow read: if isCustomer() && request.auth.uid == userId
         && (resource == null || (isVerified() && sessionFreshFor(resource.data)));
       allow update: if isCustomer() && request.auth.uid == userId && isVerified()
         && sessionFreshFor(resource.data)
-        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(serverOnlyUserKeys().concat(['email']));
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(serverOnlyUserKeys().concat(['email']).concat(consentKeys()));
       allow delete: if isCustomer() && request.auth.uid == userId && isVerified()
         && sessionFreshFor(resource.data);
     }
@@ -187,6 +196,21 @@ service cloud.firestore {
       allow read: if isCustomer() && isVerified()
         && request.auth.uid == resource.data.userId && authFresh();
       allow write: if false;
+    }
+
+    // The server's record of each Terms acceptance (lib/legal/consent.server.ts)
+    // and members' cancellation requests (/api/vouchers/[voucherId]/cancel-request).
+    match /consents/{userId} {
+      allow read, write: if false;
+    }
+    // Acceptance proof kept after an account is deleted, keyed by a salted uid hash
+    // (lib/users/deleteUserPermanently.server.ts). Admin SDK only.
+    match /consentArchive/{uidHash} {
+      allow read, write: if false;
+    }
+
+    match /cancellationRequests/{voucherId} {
+      allow read, write: if false;
     }
 
     // One order per (user, offer), deterministic doc ID (`${uid}_${offerId}`).

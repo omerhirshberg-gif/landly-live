@@ -46,6 +46,10 @@ html:has([data-admin-portal]) [data-public-widget]{display:none !important;}
 /* Anchor targets get top offset so smooth-scroll lands cleanly below the fixed navbar (65px) instead of hiding the section heading behind it */
 #deals, #how, #pricing, #faq, #waitlist{scroll-margin-top:80px;}
 /* Sideways clipping lives on the page wrapper (app/layout.tsx), never on <body>: overflow on body reaches the viewport, and iOS in-app browsers can stop touch scrolling for it. clip makes no scroll container, so sticky keeps working; iOS 15 takes hidden. */
+/* Off screen until a keyboard user tabs to it (components/layout/SkipLink.tsx). */
+.skip-link{position:fixed;inset-inline-start:12px;top:calc(env(safe-area-inset-top, 0px) + 8px);z-index:1000;padding:12px 18px;border-radius:12px;background:#0038b8;color:#fff;font-weight:700;font-size:14px;transform:translateY(-200%);}
+.skip-link:focus{transform:translateY(0);}
+main[tabindex="-1"]:focus{outline:none;}
 .page-clip{overflow-x:hidden;overflow-x:clip;}
 
 /* ── Touch targets ─────────────────────────────────── */
@@ -102,9 +106,9 @@ select.inp,select.inp-consumer,select.admin-select{-webkit-appearance:none;appea
    no label above. Separate from .inp, which the business portal keeps. 16px text so iOS Safari never zooms. */
 .inp-consumer{width:100%;height:48px;min-height:48px;border:1px solid #e2e8f0;border-radius:12px;padding:0 16px;font-size:16px;font-family:inherit;outline:none;background:rgba(248,250,252,.8);color:#0f172a;text-align:start;transition:border-color .2s,background-color .2s,box-shadow .2s;}
 .inp-consumer::placeholder{color:#94a3b8;}
-.inp-consumer:focus{background-color:#fff;border-color:#0038b8;box-shadow:0 0 0 2px rgba(0,56,184,.15);}
+.inp-consumer:focus{background-color:#fff;border-color:#0038b8;box-shadow:0 0 0 2px rgba(0,56,184,.35);}
 .inp-consumer[aria-invalid="true"]{border-color:#dc2626;}
-.inp-consumer[aria-invalid="true"]:focus{box-shadow:0 0 0 2px rgba(220,38,38,.15);}
+.inp-consumer[aria-invalid="true"]:focus{box-shadow:0 0 0 2px rgba(220,38,38,.35);}
 .inp-consumer:disabled,.inp-consumer[readonly]{background-color:#f1f5f9;color:#475569;}
 textarea.inp-consumer{height:auto;min-height:96px;padding:12px 16px;line-height:1.5;}
 select.inp-consumer{cursor:pointer;}
@@ -175,7 +179,7 @@ html[dir="rtl"] .fa-arrow-right{ transform:scaleX(-1); display:inline-block; }
 /* Member dashboard tab nav */
 .dash-tabs{display:flex;gap:6px;overflow-x:auto;-webkit-overflow-scrolling:touch;background:#eef2f7;border-radius:100px;padding:5px;scrollbar-width:none;}
 .dash-tabs::-webkit-scrollbar{display:none;}
-.dash-tab{flex:1 0 auto;white-space:nowrap;text-align:center;font-size:13.5px;font-weight:800;color:#64748b;padding:10px 18px;border-radius:100px;border:none;background:transparent;cursor:pointer;transition:background .2s,color .2s;}
+.dash-tab{flex:1 0 auto;white-space:nowrap;text-align:center;font-size:13.5px;font-weight:800;color:#475569;padding:10px 18px;border-radius:100px;border:none;background:transparent;cursor:pointer;transition:background .2s,color .2s;}
 .dash-tab:hover{color:#0f172a;}
 .dash-tab.dash-tab-active{background:#0038b8;color:#fff;box-shadow:0 4px 14px rgba(0,56,184,.3);}
 
@@ -470,7 +474,7 @@ html:has([aria-modal="true"]:not([id^="enable"]):not([id^="enable"] *)) #enable-
    the Pay bar stuck to the bottom on phones above the home indicator, and
    the Pay button (a .ds-btn-primary with the brand glow). */
 .checkout-canvas{background:radial-gradient(900px 360px at 50% -80px,#E0EFFE 0%,rgba(224,239,254,0) 70%),#F8FAFC;}
-.checkout-paybar{padding-bottom:calc(16px + env(safe-area-inset-bottom));background:linear-gradient(to top,#F8FAFC 72%,rgba(248,250,252,0));}
+.checkout-paybar{padding-bottom:calc(16px + env(safe-area-inset-bottom));background:linear-gradient(to bottom,rgba(248,250,252,0),#F8FAFC 16px);}
 @media (min-width:640px){.checkout-paybar{padding-bottom:0;background:none;}}
 .checkout-pay{box-shadow:0 12px 28px -12px rgba(0,56,184,.65);}
 @media (prefers-reduced-motion: reduce){

@@ -6,12 +6,14 @@ import { useMemberProfile } from '@shared/firebase/useMemberProfile'
 import { useVouchers } from '@shared/firebase/VouchersProvider'
 import type { VoucherDocument } from '@shared/firebase/vouchers'
 import { totalSaved } from '@shared/member/savings'
+import { splitWalletLists } from '@shared/vouchers/walletLists'
 import AppText from '../../components/AppText'
 import Button from '../../components/Button'
 import DashboardStats from '../../components/DashboardStats'
 import FeedCell, { feedColumnWrapper } from '../../components/FeedCell'
 import Notice from '../../components/Notice'
 import RedeemedPass from '../../components/RedeemedPass'
+import PastPass from '../../components/PastPass'
 import TabScreen from '../../components/TabScreen'
 import ScreenTitleRow from '../../components/ScreenTitleRow'
 import SegmentBadge from '../../components/SegmentBadge'
@@ -25,7 +27,7 @@ import { colors, header } from '../../theme'
 import LineIcon, { type LineIconName } from '../../components/LineIcon'
 
 type Voucher = VoucherDocument & { id: string }
-type PassTab = 'perks' | 'redeemed'
+type PassTab = 'perks' | 'redeemed' | 'past'
 
 // The member dashboard (web: /member): the My Pass title and customer-type
 // badge (no welcome: Home already greets the member), the Active / Redeemed / Saved snapshot, then My Perks (scannable passes)
@@ -43,7 +45,10 @@ export default function WalletScreen() {
   const [tab, setTab] = useState<PassTab>('perks')
   const [saved, setSaved] = useState<number | null>(null)
   // The shared listeners (Home reads the same active list); pull-to-refresh re-opens them after an error.
-  const { active, redeemed, failed, reload } = useVouchers({ redeemed: true })
+  const { active, redeemed, closed, failed, reload } = useVouchers({ redeemed: true })
+  // Read once per mount (render stays pure); a pass past its date moves to Past.
+  const [now] = useState(Date.now)
+  const { usable, past } = splitWalletLists(active, closed, now)
 
   // Savings count from purchase (lib/member/savings.ts): active and redeemed passes alike.
   useEffect(() => {
@@ -59,7 +64,7 @@ export default function WalletScreen() {
     }
   }, [user, active, redeemed])
 
-  const list = tab === 'perks' ? active : redeemed
+  const list = tab === 'perks' ? usable : tab === 'redeemed' ? redeemed : past
 
   return (
     <TabScreen>
@@ -71,7 +76,9 @@ export default function WalletScreen() {
         keyExtractor={(voucher) => voucher.id}
         numColumns={columns}
         columnWrapperStyle={feedColumnWrapper(columns)}
-        renderItem={({ item }) => <FeedCell>{tab === 'perks' ? <VoucherPass voucher={item} /> : <RedeemedPass voucher={item} />}</FeedCell>}
+        renderItem={({ item }) => (
+          <FeedCell>{tab === 'perks' ? <VoucherPass voucher={item} /> : tab === 'redeemed' ? <RedeemedPass voucher={item} /> : <PastPass voucher={item} now={now} />}</FeedCell>
+        )}
         contentContainerStyle={[styles.content, { paddingLeft, paddingRight }]}
         contentInsetAdjustmentBehavior="automatic"
         refreshControl={<RefreshControl refreshing={false} onRefresh={reload} tintColor={colors.brand} />}
@@ -85,7 +92,7 @@ export default function WalletScreen() {
               </View>
             </View>
 
-            <DashboardStats activePerks={active?.length ?? null} redeemed={redeemed?.length ?? null} saved={saved} />
+            <DashboardStats activePerks={usable?.length ?? null} redeemed={redeemed?.length ?? null} saved={saved} />
 
             <SegmentedControl
               tone="brand"
@@ -94,6 +101,7 @@ export default function WalletScreen() {
               options={[
                 { value: 'perks', label: t('dash_tab_perks') },
                 { value: 'redeemed', label: t('dash_tab_redeemed') },
+                { value: 'past', label: t('dash_tab_past') },
               ]}
             />
             {failed && <Notice message={t('mobile_load_error')} />}
@@ -106,8 +114,10 @@ export default function WalletScreen() {
             <EmptyState icon={PASS_ICONS.emptyActive} title={t('dash_perks_empty_title')} sub={t('dash_perks_empty_sub')}>
               <Button label={t('nav_cta')} onPress={() => router.navigate({ pathname: '/perks', params: { cat: '', sort: '' } })} />
             </EmptyState>
-          ) : (
+          ) : tab === 'redeemed' ? (
             <EmptyState icon={PASS_ICONS.emptyRedeemed} title={t('dash_redeemed_empty_title')} sub={t('dash_redeemed_empty_sub')} />
+          ) : (
+            <EmptyState icon={PASS_ICONS.emptyRedeemed} title={t('dash_past_empty_title')} sub={t('dash_past_empty_sub')} />
           )
         }
       />

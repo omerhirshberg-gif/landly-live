@@ -15,7 +15,8 @@ export function parseFulfillmentType(value: unknown): FulfillmentType {
 export const isPooled = (type: unknown): boolean => parseFulfillmentType(type) === 'raayonit_pool'
 
 export type PoolStatus = 'active' | 'depleted' | 'archived'
-export type PoolItemStatus = 'available' | 'reserved' | 'allocated' | 'expired'
+/** refund_hold: its buyer was refunded; kept off sale until Raayonit confirms the code is unused and void. */
+export type PoolItemStatus = 'available' | 'reserved' | 'allocated' | 'expired' | 'refund_hold'
 
 // couponPools/{poolId}: Admin SDK only (firestore.rules denies clients).
 // Money is in agorot. Items are numbered 1..lastSeq and handed out in order

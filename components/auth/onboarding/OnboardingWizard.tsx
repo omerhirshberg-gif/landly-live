@@ -8,6 +8,9 @@ import { auth } from '@/lib/firebase/config'
 import { getAuthErrorMessage } from '@/lib/firebase/authErrors'
 import { confirmPhoneVerified, useLiveUserDocument } from '@/lib/firebase/useLiveUserDocument'
 import { completeOnboardingProfile } from '@/lib/firebase/users'
+import { requestConsentRecord } from '@/lib/auth/requestConsentRecord'
+import { legalReviewed, markLegalReviewed } from '@/lib/legal/legalReview'
+import LegalReaderDialog from '@/components/legal/LegalReaderDialog'
 import { requestWelcomeEmail } from '@/lib/auth/requestWelcomeEmail'
 import { useAuth } from '@/lib/firebase/useAuth'
 import {
@@ -100,6 +103,7 @@ export default function OnboardingWizard({
   draft,
   onStepChange,
   onComplete,
+  onDecline,
 }: {
   uid: string
   name: string | null
@@ -107,6 +111,8 @@ export default function OnboardingWizard({
   /** Each card as it comes up, for the desktop brand panel's step list. */
   onStepChange?: (step: OnboardingStep) => void
   onComplete: () => void
+  /** A new account closed the legal reader: sign it out. */
+  onDecline: () => void
 }) {
   const { t, lang, setLang, isRtl } = useLang()
   const { setOnboardingComplete } = useAuth()
@@ -142,6 +148,16 @@ export default function OnboardingWizard({
   const leaveTimer = useRef<number | undefined>(undefined)
   const langTimer = useRef<number | undefined>(undefined)
   const pendingLangRef = useRef<Lang | null>(null)
+
+  // A new account that hasn't been through the legal reader (Google or Apple from Sign In) reads it before setup.
+  const [reviewed, setReviewed] = useState(legalReviewed)
+  const needsReview = !reviewed && live.loaded && !live.profile?.termsScrolled
+
+  // The new account's Terms acceptance, kept server-side as soon as setup opens (and again once the reader is accepted).
+  useEffect(() => {
+    const user = auth.currentUser
+    if (user) void requestConsentRecord(() => user.getIdToken())
+  }, [reviewed])
 
   useEffect(
     () => () => {
@@ -279,6 +295,13 @@ export default function OnboardingWizard({
     advance()
   }
 
+  // Country of origin is optional: skipping clears it and moves on.
+  const handleSkipOrigin = () => {
+    setFieldErrors((prev) => ({ ...prev, countryOfOrigin: undefined }))
+    set('countryOfOrigin', '')
+    advance()
+  }
+
   // Skip leaves the number out, unless one was already verified: that one stays.
   const handleSkipPhone = () => {
     setFieldErrors((prev) => ({ ...prev, phone: undefined }))
@@ -295,6 +318,12 @@ export default function OnboardingWizard({
       return
     }
     setError(null)
+    // Setup never finishes for an account with no Terms record: keep it (again, if the first attempt failed) first.
+    if (!live.profile?.termsAccepted && !(await requestConsentRecord(() => user.getIdToken()))) {
+      setError(getAuthErrorMessage(null))
+      setBusy(null)
+      return
+    }
     try {
       await completeOnboardingProfile(user.uid, {
         ...(phone === undefined ? {} : { phone }),
@@ -395,11 +424,11 @@ export default function OnboardingWizard({
               <Button type="submit" label={t('onb_continue')} busy={s === 'phone' && phoneBusy} large arrow />
             </div>
 
-            {s === 'phone' && (
+            {(s === 'phone' || s === 'origin') && (
               <div className="mt-5 flex justify-center">
                 <button
                   type="button"
-                  onClick={handleSkipPhone}
+                  onClick={s === 'origin' ? handleSkipOrigin : handleSkipPhone}
                   className="py-2.5 px-3 rounded-lg text-sm font-bold text-slate-500 cursor-pointer transition-colors duration-200 [@media(hover:hover)]:hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
                 >
                   {t('onb_phone_skip')}
@@ -444,6 +473,16 @@ export default function OnboardingWizard({
       {/* The finish gets a small confetti burst. Portalled to <body>: the
           step animates transform, which would trap a fixed canvas in its box. */}
       {step === 'done' && createPortal(<Confetti count={60} />, document.body)}
+      {needsReview && (
+        <LegalReaderDialog
+          acceptLabel={t('legal_reader_accept_oauth')}
+          onAccept={() => {
+            markLegalReviewed()
+            setReviewed(true)
+          }}
+          onClose={onDecline}
+        />
+      )}
       {otp && auth.currentUser && (
         <OtpDialog
           user={auth.currentUser}

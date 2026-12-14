@@ -45,7 +45,7 @@ export interface PrivacyPolicyText {
 }
 
 /** When the policy last changed; each language's pp_updated_date spells this date. */
-export const PRIVACY_POLICY_UPDATED_ISO = '2026-11-14'
+export const PRIVACY_POLICY_UPDATED_ISO = '2026-12-14'
 
 const PLACEHOLDERS: Record<string, PolicyInline> = {
   email: { email: true },
@@ -96,7 +96,7 @@ export const PRIVACY_POLICY_STRUCTURE: { id: string; title: TranslationKey; bloc
       h3('pp_collect_contact_h'),
       ul('pp_collect_contact_1', 'pp_collect_contact_2', 'pp_collect_contact_3', 'pp_collect_contact_4'),
       h3('pp_collect_orders_h'),
-      ul('pp_collect_orders_1', 'pp_collect_orders_2'),
+      ul('pp_collect_orders_1', 'pp_collect_orders_2', 'pp_collect_orders_3', 'pp_collect_orders_4'),
       h3('pp_collect_payment_h'),
       p('pp_collect_payment_1'),
       p('pp_collect_payment_2'),
@@ -158,7 +158,7 @@ export const PRIVACY_POLICY_STRUCTURE: { id: string; title: TranslationKey; bloc
     title: 'pp_providers_title',
     blocks: [
       p('pp_providers_p1'),
-      ul('pp_providers_1', 'pp_providers_2', 'pp_providers_3', 'pp_providers_4', 'pp_providers_5', 'pp_providers_6', 'pp_providers_7', 'pp_providers_8', 'pp_providers_9'),
+      ul('pp_providers_1', 'pp_providers_2', 'pp_providers_3', 'pp_providers_4', 'pp_providers_5', 'pp_providers_6', 'pp_providers_7', 'pp_providers_8', 'pp_providers_9', 'pp_providers_10'),
     ],
   },
   {
@@ -179,7 +179,7 @@ export const PRIVACY_POLICY_STRUCTURE: { id: string; title: TranslationKey; bloc
     id: 'retention',
     title: 'pp_retention_title',
     blocks: [
-      ul('pp_retention_1', 'pp_retention_2', 'pp_retention_3', 'pp_retention_4', 'pp_retention_5', 'pp_retention_7', 'pp_retention_8', 'pp_retention_9', 'pp_retention_10'),
+      ul('pp_retention_1', 'pp_retention_2', 'pp_retention_3', 'pp_retention_4', 'pp_retention_11', 'pp_retention_5', 'pp_retention_7', 'pp_retention_8', 'pp_retention_9', 'pp_retention_10'),
     ],
   },
   {

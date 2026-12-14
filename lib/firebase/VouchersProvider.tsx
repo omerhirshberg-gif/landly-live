@@ -2,7 +2,7 @@
 
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { useAuth } from './useAuth'
-import { subscribeToUserVouchers, type VoucherDocument } from './vouchers'
+import { subscribeToClosedVouchers, subscribeToUserVouchers, type VoucherDocument } from './vouchers'
 
 export type MemberVoucher = VoucherDocument & { id: string }
 
@@ -11,6 +11,8 @@ interface VouchersContextValue {
   active: MemberVoucher[] | null
   /** null until loaded (or never asked for: see useVouchers). */
   redeemed: MemberVoucher[] | null
+  /** Cancelled and refunded; opened together with `redeemed`. */
+  closed: MemberVoucher[] | null
   /** A listener was refused or failed; `reload` opens them again. */
   failed: boolean
   reload: () => void
@@ -30,6 +32,7 @@ export function VouchersProvider({ children }: { children: ReactNode }) {
   const uid = user?.uid ?? null
   const [active, setActive] = useState<MemberVoucher[] | null>(null)
   const [redeemed, setRedeemed] = useState<MemberVoucher[] | null>(null)
+  const [closed, setClosed] = useState<MemberVoucher[] | null>(null)
   const [failed, setFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const [watchers, setWatchers] = useState({ active: 0, redeemed: 0 })
@@ -63,13 +66,22 @@ export function VouchersProvider({ children }: { children: ReactNode }) {
     })
   }, [uid, watchingRedeemed, attempt])
 
+  useEffect(() => {
+    setClosed(null)
+    if (!uid || !watchingRedeemed) return
+    return subscribeToClosedVouchers(uid, setClosed, () => {
+      setClosed(null)
+      setFailed(true)
+    })
+  }, [uid, watchingRedeemed, attempt])
+
   const reload = useCallback(() => setAttempt((n) => n + 1), [])
   const watch = useCallback((list: 'active' | 'redeemed') => {
     setWatchers((w) => ({ ...w, [list]: w[list] + 1 }))
     return () => setWatchers((w) => ({ ...w, [list]: w[list] - 1 }))
   }, [])
 
-  const value = useMemo(() => ({ active, redeemed, failed, reload, watch }), [active, redeemed, failed, reload, watch])
+  const value = useMemo(() => ({ active, redeemed, closed, failed, reload, watch }), [active, redeemed, closed, failed, reload, watch])
   return <VouchersContext.Provider value={value}>{children}</VouchersContext.Provider>
 }
 

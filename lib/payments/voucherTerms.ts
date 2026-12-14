@@ -43,22 +43,39 @@ function israelDate(ms: number) {
   return { y: get('year'), m: get('month'), d: get('day') }
 }
 
+/** 23:59:59 Israel time of one calendar day. */
+function endOfIsraelDayMs(y: number, m: number, d: number): number {
+  // Israel is UTC+2 / +3: probe both offsets and keep the one whose local time is 23:59:59.
+  for (const offset of [3, 2]) {
+    const ms = Date.UTC(y, m - 1, d, 23 - offset, 59, 59)
+    const local = new Intl.DateTimeFormat('en-GB', { timeZone: ISRAEL_TZ, hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).format(new Date(ms))
+    if (local === '23:59:59') return ms
+  }
+  return Date.UTC(y, m - 1, d, 21, 59, 59)
+}
+
+/** The end of the Israeli calendar day `days` days after a purchase (day 14 counts in full). */
+export function addDaysEndOfIsraelDayMs(purchasedAtMs: number, days: number): number {
+  const { y, m, d } = israelDate(purchasedAtMs)
+  const target = new Date(Date.UTC(y, m - 1, d + days))
+  return endOfIsraelDayMs(target.getUTCFullYear(), target.getUTCMonth() + 1, target.getUTCDate())
+}
+
+/** The same, calendar months later; the 31st falls back to the month's last day. */
+export function addMonthsEndOfIsraelDayMs(purchasedAtMs: number, months: number): number {
+  const { y, m, d } = israelDate(purchasedAtMs)
+  const first = new Date(Date.UTC(y, m - 1 + months, 1))
+  const ty = first.getUTCFullYear()
+  const tm = first.getUTCMonth() + 1
+  return endOfIsraelDayMs(ty, tm, Math.min(d, new Date(Date.UTC(ty, tm, 0)).getUTCDate()))
+}
+
 /**
  * The last moment (23:59:59 Israel time) of the day `years` calendar years after a purchase, not
  * `years * 365` days, so leap years don't shift it. A 29 February purchase ends on 28 February.
  */
 export function addYearsEndOfIsraelDayMs(purchasedAtMs: number, years: number): number {
-  const { y, m, d } = israelDate(purchasedAtMs)
-  const ty = y + years
-  const lastDay = new Date(Date.UTC(ty, m, 0)).getUTCDate()
-  const day = Math.min(d, lastDay)
-  // Israel is UTC+2 / +3: probe both offsets and keep the one whose local time is 23:59:59.
-  for (const offset of [3, 2]) {
-    const ms = Date.UTC(ty, m - 1, day, 23 - offset, 59, 59)
-    const local = new Intl.DateTimeFormat('en-GB', { timeZone: ISRAEL_TZ, hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).format(new Date(ms))
-    if (local === '23:59:59') return ms
-  }
-  return Date.UTC(ty, m - 1, day, 21, 59, 59)
+  return addMonthsEndOfIsraelDayMs(purchasedAtMs, years * 12)
 }
 
 /**

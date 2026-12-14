@@ -23,6 +23,7 @@ import { parseVoucherStatus } from '@/lib/vouchers/status'
 // member's /join lead and its lookup keys.
 //
 // What stays, anonymised, because the law and the merchants' money need it:
+//  - the Terms acceptance, as consentArchive/{uidHash}: version and times only;
 //  - paid orders (statutory bookkeeping: 7 years): userId becomes
 //    'deleted-user', every personal field is dropped, the document id stays;
 //  - redeemed vouchers (merchant settlement, MASAV / zero-sum accounting): same
@@ -42,6 +43,7 @@ import { parseVoucherStatus } from '@/lib/vouchers/status'
 // from mailing the person again.
 
 export const DELETED_USER = 'deleted-user'
+export const CONSENT_ARCHIVE = 'consentArchive'
 const BATCH = 400
 // Domain-separated, so the hash can't be matched against any other uid hash in the system.
 const AUDIT_SALT = 'landly:user-permanent-delete:v1:'
@@ -150,6 +152,8 @@ export async function deleteUserPermanently(
     (id, data) => { if (typeof data.poolId === 'string' && data.poolId) poolOrders.push({ orderId: id, poolId: data.poolId }) },
   )
   await rewriteOwned(db, 'supersededOrders', uid, () => ({ userId: DELETED_USER, erasedAt: now, ...stripPersonal() }))
+  // Refund records stay for bookkeeping, without the member or their words.
+  await rewriteOwned(db, 'cancellationRequests', uid, () => ({ userId: DELETED_USER, erasedAt: now, memberEmail: FieldValue.delete(), reason: FieldValue.delete() }))
   let poolItemsReleased = 0
   for (const { orderId, poolId } of poolOrders) {
     const items = await db.collection('couponPools').doc(poolId).collection('items').where('orderId', '==', orderId).get()
@@ -159,10 +163,23 @@ export async function deleteUserPermanently(
     }
   }
 
+  // Proof of what the member accepted outlives the account, with nothing that names them (consentArchive/{uidHash}).
+  // Written once, before consents/{uid} and the profile go, so a re-run can't overwrite it with empties.
+  const consent = await db.collection('consents').doc(uid).get()
+  const accepted = (field: string) => consent.get(field) ?? userSnap.get(field) ?? null
+  const archiveRef = db.collection(CONSENT_ARCHIVE).doc(uidAuditHash(uid))
+  if (accepted('agreedToTerms') === true && !(await archiveRef.get()).exists) {
+    await archiveRef.set({
+      uidHash: uidAuditHash(uid), agreedToTerms: true, isAgeConfirmed: accepted('isAgeConfirmed') === true,
+      termsVersion: accepted('termsVersion'), termsAgreedAt: accepted('termsAgreedAt'), termsScrolledAt: accepted('termsScrolledAt'),
+      deletedAt: now, anonymizedOrderCount: ordersAnonymized,
+    })
+  }
+
   // 4. Passkeys and pending change codes.
   const passkeys = await db.collection('passkeys').where('uid', '==', uid).get()
   for (const doc of passkeys.docs) await doc.ref.delete()
-  await Promise.all([db.collection('emailChangeRequests').doc(uid).delete(), db.collection('phoneVerifications').doc(uid).delete()])
+  await Promise.all([db.collection('emailChangeRequests').doc(uid).delete(), db.collection('phoneVerifications').doc(uid).delete(), db.collection('consents').doc(uid).delete()])
 
   // 5. The member's /join lead, found through its email and phone keys, and the keys themselves.
   const leadIds = new Set<string>()

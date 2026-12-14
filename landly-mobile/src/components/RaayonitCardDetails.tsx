@@ -8,6 +8,7 @@ import { isolateNumbersNoBreak } from '@shared/inventory/raayonitRedemption'
 import AppText from './AppText'
 import RaayonitCategoryRail from './RaayonitCategoryRail'
 import RaayonitCategorySheet from './RaayonitCategorySheet'
+import VoucherRules from './VoucherRules'
 import { useLang } from '../i18n/LangProvider'
 import { colors } from '../theme'
 
@@ -23,7 +24,7 @@ export default function RaayonitCardDetails({ offer, chains }: { offer: OfferDoc
       <AppText accessibilityRole="header" style={styles.heading}>{t('raayonit_about_title')}</AppText>
       <View style={styles.box}>
         <AppText style={styles.body}>{t('raayonit_flagship_desc')}</AppText>
-        <AppText style={styles.body}>{t('raayonit_hotel_notice')}</AppText>
+        <VoucherRules type="raayonit_pool" />
       </View>
       <AppText accessibilityRole="header" style={styles.heading}>{t('offer_how_title')}</AppText>
       <View style={styles.box}>

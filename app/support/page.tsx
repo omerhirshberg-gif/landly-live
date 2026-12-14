@@ -75,7 +75,7 @@ export default function SupportPage() {
   return (
     <>
       <Navbar />
-      <div className="below-header member-canvas">
+      <main className="below-header member-canvas">
         <MemberPageShell>
           {/* Narrower than the column below 1024px, at its start edge, so the
               title lines up with the other tabs. From 1024px the column is
@@ -152,7 +152,7 @@ export default function SupportPage() {
         </MemberPageShell>
         <SectionDivider />
         <Faq />
-      </div>
+      </main>
     </>
   )
 }

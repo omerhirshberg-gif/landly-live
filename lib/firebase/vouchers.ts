@@ -41,6 +41,8 @@ export interface VoucherDocument {
   savingsAgorot?: number | null
   // How much of the voucher's worth has been used, in agorot; absent (= 0) until a redeem flow records a partial use. A redeemed voucher counts as fully used (lib/vouchers/redemptionProgress.ts).
   redeemedAgorot?: number | null
+  /** A cancellation request is under review: the code is hidden and can't be used (set by the server). */
+  cancellationPending?: boolean
   // What the QR code carries (redeemVoucherKey): 128 random bits, set by the
   // payment webhook. null for vouchers issued before it existed, until
   // scripts/backfill-redeem-tokens.mjs gives them one.
@@ -114,6 +116,7 @@ function toDoc(data: Record<string, unknown>): VoucherDocument {
     amountAgorot: typeof data.amountAgorot === 'number' && Number.isFinite(data.amountAgorot) && data.amountAgorot > 0 ? data.amountAgorot : null,
     faceValueAgorot: typeof data.faceValueAgorot === 'number' && Number.isInteger(data.faceValueAgorot) && data.faceValueAgorot > 0 ? data.faceValueAgorot : null,
     poolId: typeof data.poolId === 'string' && data.poolId ? data.poolId : null,
+    cancellationPending: data.cancellationPending === true,
     redeemedAgorot: typeof data.redeemedAgorot === 'number' && Number.isFinite(data.redeemedAgorot) && data.redeemedAgorot >= 0 ? data.redeemedAgorot : null,
     savingsAgorot: typeof data.savingsAgorot === 'number' && Number.isFinite(data.savingsAgorot) && data.savingsAgorot >= 0 ? data.savingsAgorot : null,
     redeemToken: typeof data.redeemToken === 'string' && REDEEM_TOKEN_PATTERN.test(data.redeemToken) ? data.redeemToken : null,
@@ -166,6 +169,19 @@ export const MEMBER_VOUCHERS_LIMIT = 300
 
 function userVouchersQuery(uid: string, status: VoucherDocument['status']) {
   return query(collection(db, 'vouchers'), where('userId', '==', uid), where('status', '==', status), limit(MEMBER_VOUCHERS_LIMIT))
+}
+
+// Cancelled and refunded passes, for the wallet's Past tab (the same single-field indexes).
+export function subscribeToClosedVouchers(
+  uid: string,
+  onChange: (vouchers: (VoucherDocument & { id: string })[]) => void,
+  onError: (error: Error) => void
+): () => void {
+  const closed = query(collection(db, 'vouchers'), where('userId', '==', uid), where('status', 'in', ['cancelled', 'refunded']), limit(MEMBER_VOUCHERS_LIMIT))
+  return onSnapshot(closed, (snap) => onChange(toSortedVouchers(snap.docs)), (error) => {
+    recheckSessionIfDenied(error)
+    onError(error)
+  })
 }
 
 function toSortedVouchers(docs: { id: string; data: () => Record<string, unknown> }[]): (VoucherDocument & { id: string })[] {

@@ -14,7 +14,7 @@ export default function PerksSearchBar({ value, onChange }: { value: string; onC
     <div role="search" className="relative w-full">
       <Search
         aria-hidden="true"
-        className="pointer-events-none absolute start-5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-slate-400"
+        className="pointer-events-none absolute start-5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-slate-500"
         strokeWidth={2}
       />
       <input
@@ -33,7 +33,7 @@ export default function PerksSearchBar({ value, onChange }: { value: string; onC
           type="button"
           onClick={() => onChange('')}
           aria-label={t('cats_clear_search')}
-          className="absolute end-0 top-1/2 -translate-y-1/2 flex h-12 w-12 items-center justify-center rounded-full text-slate-400 [-webkit-tap-highlight-color:transparent] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-brand [@media(hover:hover)]:hover:text-slate-600"
+          className="absolute end-0 top-1/2 -translate-y-1/2 flex h-12 w-12 items-center justify-center rounded-full text-slate-500 [-webkit-tap-highlight-color:transparent] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-brand [@media(hover:hover)]:hover:text-slate-600"
         >
           <X aria-hidden="true" className="h-4 w-4" strokeWidth={2} />
         </button>

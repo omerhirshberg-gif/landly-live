@@ -21,6 +21,7 @@ vi.mock('@/lib/firebase/useMemberProfile', () => ({
   useMemberProfile: () => ({ loaded: true, profile: state.profile, firstName: null, initials: '', photoURL: null }),
   invalidateMemberProfile: vi.fn(),
 }))
+vi.mock('@/lib/firebase/VouchersProvider', () => ({ useVouchers: () => ({ active: [] }) }))
 vi.mock('@/components/layout/Navbar', () => ({ default: () => 'NAVBAR' }))
 vi.mock('@/components/profile/AvatarUploader', () => ({ default: () => 'AVATAR_UPLOADER' }))
 

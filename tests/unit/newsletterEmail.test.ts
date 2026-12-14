@@ -9,7 +9,7 @@ vi.mock('resend', () => ({
 }))
 
 import {
-  buildNewsletterMessage,
+  adSubject, buildNewsletterMessage,
   personalizePlain,
   renderNewsletterEmail,
   safeHttpsUrl,
@@ -85,10 +85,17 @@ describe('message and sending', () => {
     const m = buildNewsletterMessage(content, { email: 'a@x.co', firstName: '', lang: 'en' }, 'https://golandly.com')
     expect(m.from).toBe('GoLandly <news@golandly.com>')
     expect(m.replyTo).toBe('contact@golandly.com')
-    expect(m.subject).toBe('Hi')
+    expect(m.subject).toBe('Advertisement: Hi')
     expect(m.headers['List-Unsubscribe-Post']).toBe('List-Unsubscribe=One-Click')
     expect(m.headers['List-Unsubscribe']).toMatch(/^<https:\/\/golandly\.com\/api\/newsletter\/unsubscribe\?token=.+>, <mailto:contact@golandly\.com/)
     expect(m.text).toContain('Unsubscribe:')
+  })
+  it('opens every subject with the advertisement word, once (Communications Law §30A)', () => {
+    expect(adSubject('מבצע חדש', 'en')).toBe('פרסומת: מבצע חדש')
+    expect(adSubject('New deals', 'he')).toBe('פרסומת: New deals')
+    expect(adSubject('Новые скидки', 'ru')).toBe('Реклама: Новые скидки')
+    expect(adSubject('פרסומת: מבצע', 'he')).toBe('פרסומת: מבצע')
+    expect(adSubject('Advertisement: deals', 'fr')).toBe('Advertisement: deals')
   })
   it('retries rate limits with growing waits, then gives up on other errors', async () => {
     const sleep = vi.fn().mockResolvedValue(undefined)

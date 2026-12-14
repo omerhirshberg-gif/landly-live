@@ -4,10 +4,11 @@ import EmailTypoHint from '@/components/forms/EmailTypoHint'
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { browserLocalPersistence, browserSessionPersistence, setPersistence } from 'firebase/auth'
+import { browserLocalPersistence, browserSessionPersistence, setPersistence, signOut } from 'firebase/auth'
 import { auth } from '@/lib/firebase/config'
 import { describeAuthError, logAuthError, type AuthErrorDescription, type AuthErrorProvider } from '@/lib/firebase/authErrors'
 import { resumeCustomerSession, signInCustomerWithCustomToken, signInCustomerWithEmail, type CustomerSignInResult } from '@/lib/auth/signInCustomer'
+import { requestProfileDiscard } from '@/lib/auth/requestConsentRecord'
 import { isAppleMobileWeb, providerOrder, type AuthProvider } from '@/lib/auth/appleDevice'
 import {
   completeOAuthRedirect,
@@ -38,6 +39,9 @@ import {
 } from '@/lib/auth/onboarding'
 import { ONB } from '@/lib/brand/onboardingMotion'
 import { signUpCustomer, type PendingVerification } from '@/lib/auth/signUpCustomer'
+import LegalReaderDialog from '@/components/legal/LegalReaderDialog'
+import { clearLegalReview, markLegalReviewed } from '@/lib/legal/legalReview'
+import type { LegalStep } from '@/lib/legal/scrollGate'
 import { signupOtpStatus } from '@/lib/account/contactChange'
 import { OTP_RESEND_SECONDS } from '@/lib/auth/otp'
 import { safeRedirectPath } from '@/lib/auth/safeRedirect'
@@ -168,6 +172,10 @@ export default function AuthScreen({ initialMode }: { initialMode: Mode }) {
     })
   const signUpErrorText = (field: SignUpField) => (signUpErrors[field] ? t(signUpErrors[field]) : undefined)
   const [agreedToTerms, setAgreedToTerms] = useState(false)
+  // The legal reader, scrolled through and accepted on this screen. What it was opened for decides what
+  // happens next: 'form' creates the account if the form is complete, 'view' only closes. Null: closed.
+  const [legalAccepted, setLegalAccepted] = useState(false)
+  const [reader, setReader] = useState<{ intent: 'form' | 'view' | 'google' | 'apple'; step: LegalStep } | null>(null)
   // Optional and unticked by default (Israeli Spam Law / GDPR consent).
   const [marketingOptIn, setMarketingOptIn] = useState(false)
   const [passwordFocused, setPasswordFocused] = useState(false)
@@ -356,6 +364,7 @@ export default function AuthScreen({ initialMode }: { initialMode: Mode }) {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    clearLegalReview()
     setError(null)
     setBusinessAccount(false)
     setSubmitting(true)
@@ -390,10 +399,19 @@ export default function AuthScreen({ initialMode }: { initialMode: Mode }) {
   // verifies the account; the password still in this form signs the member
   // back in (handleOtpVerified), and the wizard runs on that first verified
   // sign-in.
-  const handleSignUp = async (e: React.FormEvent) => {
+  const openReader = (intent: 'form' | 'view' | 'google' | 'apple', step: LegalStep = 'terms') =>
+    setReader({ intent: intent === 'form' && legalAccepted ? 'view' : intent, step })
+
+  // A Terms or Privacy link on the sign-up form opens the reader.
+  const openLegalLink = (path: string) => openReader('form', legalAccepted && path === '/privacy' ? 'privacy' : 'terms')
+
+  const formErrors = (agreed: boolean) => signUpFieldErrors({ firstName, lastName, email, password, confirm, agreedToTerms: agreed })
+
+  const handleSignUp = (e: React.FormEvent) => {
     e.preventDefault()
     setError(null)
-    const errors = signUpFieldErrors({ firstName, lastName, email, password, confirm, agreedToTerms })
+    // Until the reader has been accepted, the checkbox isn't the member's job: only the typed fields are checked.
+    const errors = formErrors(legalAccepted ? agreedToTerms : true)
     setSignUpErrors(errors)
     const first = firstInvalidSignUpField(errors)
     if (first) {
@@ -402,9 +420,15 @@ export default function AuthScreen({ initialMode }: { initialMode: Mode }) {
       else signUpRefs.current[first]?.focus()
       return
     }
+    if (!legalAccepted) return openReader('form')
+    void createAccount()
+  }
+
+  const createAccount = async () => {
+    markLegalReviewed()
     setSubmitting(true)
     try {
-      const result = await signUpCustomer({ firstName, lastName, agreedToTerms, marketingOptIn }, email.trim(), password, lang)
+      const result = await signUpCustomer({ firstName, lastName, agreedToTerms: true, marketingOptIn, legalReviewed: true }, email.trim(), password, lang)
       setPending({ variant: 'signup', email: result.email, idToken: result.idToken, send: result.send })
     } catch (err) {
       showAuthError(err)
@@ -416,6 +440,8 @@ export default function AuthScreen({ initialMode }: { initialMode: Mode }) {
   // Google or Apple from either tab: a new (or never finished) account
   // continues in the wizard; everyone else goes home.
   const handleOAuth = async (provider: OAuthWebProvider) => {
+    if (mode === 'signUp') markLegalReviewed()
+    else clearLegalReview()
     setError(null)
     setBusinessAccount(false)
     if (isEmbeddedBrowser(navigator.userAgent)) {
@@ -435,6 +461,33 @@ export default function AuthScreen({ initialMode }: { initialMode: Mode }) {
       // Leaving for the provider: keep the buttons disabled until the page unloads.
       if (!redirecting) setOAuthBusy(null)
     }
+  }
+
+  // On the sign-up tab the reader comes first; a member signing in is never asked. An in-app browser gets its
+  // "open in your browser" notice (handleOAuth) without reading anything.
+  const startProvider = (provider: OAuthWebProvider) => {
+    if (mode === 'signUp' && !legalAccepted && !isEmbeddedBrowser(navigator.userAgent)) return openReader(provider)
+    void handleOAuth(provider)
+  }
+
+  const handleLegalAccept = () => {
+    const intent = reader?.intent
+    setLegalAccepted(true)
+    setAgreedToTerms(true)
+    clearSignUpError('terms')
+    setReader(null)
+    if (intent === 'google' || intent === 'apple') void handleOAuth(intent)
+    else if (intent === 'form' && !firstInvalidSignUpField(formErrors(true))) void createAccount()
+  }
+
+  // A new Google or Apple account that closes the reader before onboarding doesn't stay signed in.
+  const declineTerms = async () => {
+    const user = auth.currentUser
+    if (user) await requestProfileDiscard(() => user.getIdToken())
+    await signOut(auth)
+    setWizard(null)
+    setLeaving(false)
+    switchMode('signIn')
   }
 
   const passkeyPersistence = () => (rememberRef.current ? browserLocalPersistence : browserSessionPersistence)
@@ -460,6 +513,7 @@ export default function AuthScreen({ initialMode }: { initialMode: Mode }) {
   }
 
   const handlePasskey = async () => {
+    clearLegalReview()
     setError(null)
     setBusinessAccount(false)
     // The email field's pending autofill request gives way to the button's.
@@ -574,7 +628,7 @@ export default function AuthScreen({ initialMode }: { initialMode: Mode }) {
   const divider = (
     <div className="flex items-center gap-3 mt-[18px] mb-3.5">
       <div className="h-px flex-1 bg-slate-200" />
-      <span className="text-xs font-semibold text-slate-400 uppercase">{t('login_orDivider')}</span>
+      <span className="text-xs font-semibold text-slate-500 uppercase">{t('login_orDivider')}</span>
       <div className="h-px flex-1 bg-slate-200" />
     </div>
   )
@@ -600,7 +654,7 @@ export default function AuthScreen({ initialMode }: { initialMode: Mode }) {
         label={t(provider === 'apple' ? (signUp ? 'signup_appleBtn' : 'login_appleBtn') : signUp ? 'signup_googleBtn' : 'login_googleBtn')}
         busy={oauthBusy === provider}
         disabled={busy}
-        onClick={() => handleOAuth(provider)}
+        onClick={() => startProvider(provider)}
       />
     )
 
@@ -634,7 +688,7 @@ export default function AuthScreen({ initialMode }: { initialMode: Mode }) {
               <p className="text-copy font-semibold text-slate-600">{t(finishingOAuth === 'apple' ? 'auth_appleFinishing' : 'auth_googleFinishing')}</p>
             </div>
           ) : wizard ? (
-            <OnboardingWizard uid={wizard.uid} name={onboardingName} draft={wizard.draft} onStepChange={setOnbStep} onComplete={handleWizardComplete} />
+            <OnboardingWizard uid={wizard.uid} name={onboardingName} draft={wizard.draft} onStepChange={setOnbStep} onComplete={handleWizardComplete} onDecline={declineTerms} />
           ) : (
             <>
               <SegmentedControl
@@ -668,6 +722,7 @@ export default function AuthScreen({ initialMode }: { initialMode: Mode }) {
                   <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-x-3">
                     <TextField
                       label={t('onb_firstNameLabel')}
+                      showLabel
                       icon="user"
                       value={firstName}
                       ref={(el) => {
@@ -687,6 +742,7 @@ export default function AuthScreen({ initialMode }: { initialMode: Mode }) {
                     />
                     <TextField
                       label={t('onb_lastNameLabel')}
+                      showLabel
                       value={lastName}
                       ref={(el) => {
                         signUpRefs.current.lastName = el
@@ -706,6 +762,7 @@ export default function AuthScreen({ initialMode }: { initialMode: Mode }) {
                   </div>
                   <TextField
                     label={t('signup_emailLabel')}
+                    showLabel
                     icon="mail"
                     type="email"
                     value={email}
@@ -787,9 +844,10 @@ export default function AuthScreen({ initialMode }: { initialMode: Mode }) {
 
                   <div ref={termsRef} className="mt-1 mb-5">
                     <Checkbox
-                      label={<span className="leading-5"><ConsentText template={t('signup_terms_agree')} t={t} /></span>}
+                      label={<span className="leading-5"><ConsentText template={t('signup_terms_agree')} t={t} onOpen={openLegalLink} /></span>}
                       checked={agreedToTerms}
                       onChange={(checked) => {
+                        if (checked && !legalAccepted) return openReader('form')
                         setAgreedToTerms(checked)
                         if (checked) clearSignUpError('terms')
                       }}
@@ -828,6 +886,7 @@ export default function AuthScreen({ initialMode }: { initialMode: Mode }) {
                   {/* "webauthn" last, so the browser offers saved passkeys in this field's suggestions. */}
                   <TextField
                     label={t('login_emailLabel')}
+                    showLabel
                     icon="mail"
                     type="email"
                     value={email}
@@ -838,6 +897,7 @@ export default function AuthScreen({ initialMode }: { initialMode: Mode }) {
                   />
                   <TextField
                     label={t('login_passwordLabel')}
+                    showLabel
                     icon="lock"
                     type="password"
                     value={password}
@@ -882,7 +942,7 @@ export default function AuthScreen({ initialMode }: { initialMode: Mode }) {
               )}
               {/* On both tabs: Google or Apple from either one can create an account. */}
               <p className="mt-3 text-center text-xs leading-5 text-slate-500">
-                <ConsentText template={t('auth_google_disclosure')} t={t} />
+                <ConsentText template={t('auth_google_disclosure')} t={t} onOpen={signUp ? openLegalLink : undefined} />
               </p>
             </>
           )}
@@ -900,7 +960,20 @@ export default function AuthScreen({ initialMode }: { initialMode: Mode }) {
             </button>
           </div>
         )}
+        {!pending && !onboarding && !finishingOAuth && (
+          <div className={`${styles.chrome} flex justify-center mt-3`}>
+            <a href="/accessibility" className="inline-flex min-h-11 items-center px-3 text-xs text-slate-500 underline underline-offset-4 hover:text-brand">{t('a11y_title')}</a>
+          </div>
+        )}
       </main>
+      {reader && (
+        <LegalReaderDialog
+          initialStep={reader.step}
+          acceptLabel={t(reader.intent === 'google' || reader.intent === 'apple' ? 'legal_reader_accept_oauth' : 'legal_reader_accept')}
+          onAccept={handleLegalAccept}
+          onClose={() => setReader(null)}
+        />
+      )}
       {pending && (
         <OtpDialog
           signup={{ getIdToken: () => Promise.resolve(pending.idToken), initialSend: pending.send }}

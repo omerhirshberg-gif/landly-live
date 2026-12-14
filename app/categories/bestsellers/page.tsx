@@ -13,9 +13,9 @@ export default function BestsellerOffersPage() {
   return (
     <>
       <Navbar />
-      <div className="below-header member-canvas">
+      <main className="below-header member-canvas">
         <OfferListView icon={Award} title={t('row_bestsellers')} depKey="bestsellers" fetchOffers={() => getBestsellerOffers().then(landlyOffers)} />
-      </div>
+      </main>
     </>
   )
 }

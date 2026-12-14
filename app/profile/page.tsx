@@ -32,9 +32,9 @@ export default function ProfilePage() {
     return (
       <>
         <Navbar />
-        <div className="below-header member-canvas flex flex-col">
+        <main className="below-header member-canvas flex flex-col">
           <BrandLoader size="lg" fill />
-        </div>
+        </main>
       </>
     )
   }
@@ -42,7 +42,7 @@ export default function ProfilePage() {
   return (
     <>
       <Navbar />
-      <div className="below-header member-canvas">
+      <main className="below-header member-canvas">
         <MemberPageShell>
           {/* A form reads better narrow on phones and tablets (the card is two panes from 600px). From 1024px two cards fill the member column, on the same rails as the navbar. No auto margins, so it keeps the column's start edge */}
           <div className="max-w-3xl fold:max-w-5xl lg:max-w-none">
@@ -61,7 +61,7 @@ export default function ProfilePage() {
             </div>
           </div>
         </MemberPageShell>
-      </div>
+      </main>
     </>
   )
 }

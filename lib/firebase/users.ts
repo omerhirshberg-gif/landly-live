@@ -36,6 +36,10 @@ export interface UserDocument {
   pendingPhone: string
   /** True once `phone` came through the WhatsApp code (server-written); onboarding numbers stay false. */
   phoneVerified: boolean
+  /** The legal reader was scrolled through at sign-up (users/{uid}.termsScrolledAt, server-written). */
+  termsScrolled?: boolean
+  /** An accepted-Terms record is on the profile (users/{uid}.agreedToTerms). */
+  termsAccepted?: boolean
 }
 
 // A shape check only, so this module stays free of libphonenumber.
@@ -54,9 +58,8 @@ export async function ensureUserDocument(
   user: User,
   {
     preferredLanguage = 'en',
-    agreedToTerms = false,
     names = null,
-  }: { preferredLanguage?: string; agreedToTerms?: boolean; names?: { firstName: string; lastName: string } | null } = {}
+  }: { preferredLanguage?: string; names?: { firstName: string; lastName: string } | null } = {}
 ) {
   const ref = doc(db, 'users', user.uid)
   const snap = await getDoc(ref)
@@ -81,9 +84,8 @@ export async function ensureUserDocument(
     // server-side profile write failed, so its choice is lost, never invented.
     marketingOptIn: false,
     createdAt: serverTimestamp(),
-    // Only when this sign-in path showed the Terms/Privacy disclosure (Google, Apple),
-    // which also has the member confirm they are 16 or older.
-    ...(agreedToTerms ? { agreedToTerms: true, isAgeConfirmed: true, termsAgreedAt: serverTimestamp() } : {}),
+    // No consent fields: the profile is only a stub until the member accepts the Terms and Privacy Policy in the legal
+    // reader, and the server records that (lib/legal/consent.server.ts).
   })
 }
 
@@ -134,6 +136,8 @@ function toUserDocument(data: DocumentData): UserDocument {
     pendingEmail: typeof data.pendingEmail === 'string' ? data.pendingEmail : '',
     pendingPhone: typeof data.pendingPhone === 'string' ? data.pendingPhone : '',
     phoneVerified: data.phoneVerified === true,
+    termsScrolled: !!data.termsScrolledAt,
+    termsAccepted: data.agreedToTerms === true,
   }
 }
 

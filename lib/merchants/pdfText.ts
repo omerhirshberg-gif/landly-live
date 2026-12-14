@@ -14,7 +14,8 @@ const MIRROR: Record<string, string> = { '(': ')', ')': '(', '[': ']', ']': '[',
 /** Runs in visual (left to right) order for a paragraph whose base direction is `rtl`. */
 export function visualRuns(line: string, rtl: boolean): Run[] {
   const chars = [...line]
-  const strong: (RunKind | null)[] = chars.map((c) => (isHebrew(c) ? 'he' : isStrongLatin(c) ? 'la' : null))
+  // A percent sign belongs to the number before it, so "10%" stays in that order inside Hebrew.
+  const strong: (RunKind | null)[] = chars.map((c, i) => (isHebrew(c) ? 'he' : isStrongLatin(c) || (c === '%' && /\d/.test(chars[i - 1] ?? '')) ? 'la' : null))
   const base: RunKind = rtl ? 'he' : 'la'
   const kinds: RunKind[] = chars.map((_, i) => {
     if (strong[i]) return strong[i]!
@@ -33,4 +34,19 @@ export function visualRuns(line: string, rtl: boolean): Run[] {
   return ordered.map((run) => run.kind === 'he'
     ? { kind: 'he' as const, text: [...run.text].reverse().map((c) => MIRROR[c] ?? c).join('') }
     : run)
+}
+
+/**
+ * A run cut by the font that has each character. The Hebrew font carries Hebrew letters and marks and the shekel sign
+ * but no punctuation or digits; the Latin font has those and no Hebrew.
+ */
+export function fontSegments(text: string): Run[] {
+  const out: Run[] = []
+  for (const c of text) {
+    const kind: RunKind = isHebrew(c) || c === '₪' ? 'he' : 'la'
+    const last = out[out.length - 1]
+    if (last && last.kind === kind) last.text += c
+    else out.push({ text: c, kind })
+  }
+  return out
 }

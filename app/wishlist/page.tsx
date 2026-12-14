@@ -45,9 +45,9 @@ export default function WishlistPage() {
     return (
       <>
         <Navbar />
-        <div className="below-header member-canvas flex flex-col">
+        <main className="below-header member-canvas flex flex-col">
           <BrandLoader size="lg" fill />
-        </div>
+        </main>
       </>
     )
   }
@@ -55,7 +55,7 @@ export default function WishlistPage() {
   return (
     <>
       <Navbar />
-      <div className="below-header member-canvas">
+      <main className="below-header member-canvas">
         <MemberPageShell fluid>
           {/* The wide fluid column of Home and Perks (up to 2200px, the same gutters), so the title and the
               cards share their start edge. Narrower than it below 1024px, at its start edge. */}
@@ -84,7 +84,7 @@ export default function WishlistPage() {
           </div>
           </MemberColumn>
         </MemberPageShell>
-      </div>
+      </main>
     </>
   )
 }

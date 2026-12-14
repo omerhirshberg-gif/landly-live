@@ -105,7 +105,7 @@ export default function LocationSheet() {
               const on = draft.area?.region === r.id && !draft.area.city
               return (
                 <button key={r.id} type="button" role="radio" aria-checked={on} onClick={() => pickArea({ kind: 'area', region: r.id, city: null })} className={`flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-start text-[15px] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand [@media(hover:hover)]:hover:bg-slate-50 disabled:opacity-60 ${on ? 'bg-brandTint font-bold text-brand' : 'font-medium text-ink'}`}>
-                  <MapPin aria-hidden="true" className="h-[18px] w-[18px] shrink-0 text-slate-400" strokeWidth={1.75} />
+                  <MapPin aria-hidden="true" className="h-[18px] w-[18px] shrink-0 text-slate-500" strokeWidth={1.75} />
                   <span className="min-w-0 flex-1">{r.names[lang]}</span>
                   {on && <Check aria-hidden="true" className="h-5 w-5 shrink-0" strokeWidth={2.4} />}
                 </button>
@@ -113,9 +113,9 @@ export default function LocationSheet() {
             })}
           </div>
           <label className="mt-3 flex min-h-11 items-center gap-2 rounded-xl bg-slate-100 px-3">
-            <Search aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-400" strokeWidth={2} />
+            <Search aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-500" strokeWidth={2} />
             {/* 16px text so iOS Safari doesn't zoom into it. */}
-            <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('loc_city_search')} aria-label={t('loc_city_search')} className="min-w-0 flex-1 bg-transparent text-base text-ink outline-none placeholder:text-slate-400" />
+            <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('loc_city_search')} aria-label={t('loc_city_search')} className="min-w-0 flex-1 bg-transparent text-base text-ink outline-none placeholder:text-slate-500" />
           </label>
           {draft.area?.city && !q && (
             <p className="mt-2 flex items-center gap-1.5 text-sm font-bold text-brand"><Check aria-hidden="true" className="h-4 w-4" strokeWidth={2.4} />{cityLabel(draft.area.city, lang)}</p>
