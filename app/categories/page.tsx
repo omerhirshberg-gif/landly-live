@@ -8,7 +8,7 @@ import { OFFER_RESULTS_GRID } from '@/components/discover/offerFeedGrid'
 import OfferTileRail from '@/components/discover/OfferTileRail'
 import { isFlagship, isRaayonitOffer, landlyOffers } from '@/lib/offers/discoverTab'
 import { selectChainsPreview } from '@/lib/home/chainsPreview'
-import { useRaayonitDisplay } from '@/lib/flags/raayonitDisplayStore'
+import { useRaayonitConfirmed } from '@/lib/flags/raayonitDisplayStore'
 import LiveChainsSection from '@/components/perks/LiveChainsSection'
 import RaayonitPromoStrip from '@/components/raayonit/RaayonitPromoStrip'
 import CategoryEmptyState from '@/components/discover/CategoryEmptyState'
@@ -57,7 +57,7 @@ function PerksBrowser() {
   // This page is GoLandly's own perks only; Raayonit's "תו על" has its own tab (/raayonit).
   const offers = useMemo(() => (allOffers ? landlyOffers(allOffers) : allOffers), [allOffers])
   // While GoLandly has no direct perks the page points at the Raayonit Card tab: the live chains section, which opens the tab (the name follows the display flag).
-  const showRaayonit = useRaayonitDisplay()
+  const showRaayonit = useRaayonitConfirmed()
   const raayonitOffers = useMemo(() => (allOffers ?? []).filter(isRaayonitOffer), [allOffers])
   const chainCount = useMemo(() => raayonitOffers.filter((o) => !isFlagship(o)).length, [raayonitOffers])
   const flagship = useMemo(() => raayonitOffers.find(isFlagship) ?? null, [raayonitOffers])

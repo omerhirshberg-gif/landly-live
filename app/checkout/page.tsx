@@ -2,6 +2,7 @@
 
 import { superTavHeadline } from '@/lib/offers/superTav'
 import { Fragment, Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { CalendarCheck, CircleAlert, History, LoaderCircle, Lock, PiggyBank, Play, RotateCw } from 'lucide-react'
 import BrandLoader from '@/components/ui/BrandLoader'
@@ -90,6 +91,8 @@ function CheckoutContent() {
   const [order, setOrder] = useState<OrderSummary | null>(null)
   const [offer, setOffer] = useState<OfferDocument | null>(null)
   const [error, setError] = useState<string | null>(null)
+  // The server switched these vouchers off after this page (or the one before it) was opened.
+  const [unavailable, setUnavailable] = useState(false)
   const [proceeding, setProceeding] = useState(false)
   const [payError, setPayError] = useState<string | null>(null)
   const [showResume, setShowResume] = useState(false)
@@ -133,6 +136,7 @@ function CheckoutContent() {
         const { ok, data } = await initiate(await user.getIdToken(), offerId, pinned.current, false, false, variantPoolId)
         if (cancelled) return
         if (!ok) {
+          if (data.code === 'raayonit_unavailable') setUnavailable(true)
           setError(localizedApiError(data, t, 'checkout_error_generic'))
           return
         }
@@ -166,7 +170,8 @@ function CheckoutContent() {
     try {
       const { ok, data } = await initiate(await user.getIdToken(), offerId, pinned.current, true, false, variantPoolId)
       if (!ok) {
-        setPayError(data.code === 'daily_limit' ? t('api_err_daily_limit') : data.error ?? t('checkout_error_generic'))
+        if (data.code === 'raayonit_unavailable') setUnavailable(true)
+        else setPayError(data.code === 'daily_limit' ? t('api_err_daily_limit') : data.error ?? t('checkout_error_generic'))
         return
       }
       // A live order arrives with its Handshake; a sandbox order has none and shows its own widget.
@@ -186,6 +191,8 @@ function CheckoutContent() {
     try {
       const { ok, data } = await initiate(await user.getIdToken(), offerId, pinned.current, true, false, variantPoolId)
       if (ok) adopt(data)
+      // Said above the card step, which stays mounted: a charge may already be in flight.
+      else if (data.code === 'raayonit_unavailable') setUnavailable(true)
     } finally {
       refreshing.current = false
     }
@@ -205,7 +212,8 @@ function CheckoutContent() {
     try {
       const { ok, data } = await initiate(await user.getIdToken(), offerId, pinned.current, false, true, variantPoolId)
       if (!ok) {
-        setPayError(data.code === 'daily_limit' ? t('api_err_daily_limit') : data.error ?? t('checkout_error_generic'))
+        if (data.code === 'raayonit_unavailable') setUnavailable(true)
+        else setPayError(data.code === 'daily_limit' ? t('api_err_daily_limit') : data.error ?? t('checkout_error_generic'))
         return
       }
       if (!adopt(data)) return
@@ -283,17 +291,29 @@ function CheckoutContent() {
               <div className="text-xs font-bold tracking-widest text-brand uppercase mb-1">{t('checkout_label')}</div>
               <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight text-ink">{t('checkout_title')}</h1>
             </div>
-            {order && <CheckoutSteps current={step} />}
+            {order && !(unavailable && step === 'summary') && <CheckoutSteps current={step} />}
           </div>
 
-          {error && !order && (
+          {unavailable && (
+            <div role="alert" className={`rounded-3xl border border-slate-200/80 bg-white/80 text-center shadow-[0_8px_30px_rgb(0,0,0,0.04)] backdrop-blur-md lg:mx-auto lg:max-w-xl ${order && step === 'payment' ? 'mb-5 p-4' : 'p-6 sm:p-8'}`}>
+              <span aria-hidden="true" className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-blue-50 to-indigo-50 text-brand ring-1 ring-brandLight">
+                <CircleAlert className="h-5 w-5" strokeWidth={1.75} />
+              </span>
+              <p className="text-sm font-semibold text-slate-700">{t('api_err_raayonit_unavailable')}</p>
+              {!(order && step === 'payment') && (
+                <Link href="/categories" className="ds-btn ds-btn-secondary ds-btn-md ds-btn-wrap mt-5">{t('wishlist_popover_browse')}</Link>
+              )}
+            </div>
+          )}
+
+          {error && !order && !unavailable && (
             <div role="alert" className="bg-white border border-slate-100 rounded-3xl p-6 sm:p-8 shadow-card text-center lg:mx-auto lg:max-w-xl">
               <CircleAlert aria-hidden="true" className="mx-auto mb-3 h-7 w-7 text-red-500" strokeWidth={1.75} />
               <p className="text-sm text-slate-600">{error}</p>
             </div>
           )}
 
-          {order && step === 'summary' && order.sandbox && showResume && (
+          {order && !unavailable && step === 'summary' && order.sandbox && showResume && (
             <section aria-labelledby="checkout-resume-heading" className="bg-amber-50 border border-amber-200 rounded-2xl p-5 mb-4">
               <h2 id="checkout-resume-heading" className="flex items-center gap-2 text-sm font-bold text-amber-900">
                 <History aria-hidden="true" className="h-4 w-4 flex-shrink-0" strokeWidth={1.75} />
@@ -324,7 +344,7 @@ function CheckoutContent() {
             </section>
           )}
 
-          {order && step === 'summary' && (
+          {order && !unavailable && step === 'summary' && (
             <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_400px] lg:items-start lg:gap-8">
               <div className="min-w-0">
               <article className="relative overflow-hidden rounded-3xl bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04),0_16px_40px_-20px_rgba(0,56,184,0.35)] ring-1 ring-slate-200/70">

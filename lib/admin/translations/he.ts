@@ -1041,6 +1041,7 @@ export const he: Record<AdminKey, string> = {
   'usage.fixed.vercelOverage': 'חריגה',
   'usage.fixed.vercelSynced': 'סונכרן לאחרונה',
   'usage.fixed.vercelOff': 'המד החי לא מוגדר',
+  'usage.fixed.vercelUnavailable': 'מד שימוש חי אינו זמין',
   'usage.fixed.vercelUnreachable': 'לא ניתן היה להתחבר ל-Vercel. מוצגים דמי המנוי.',
   'usage.fixed.tranzilaNone': 'עוד לא הוגדר — התשתית מוכנה',
   'usage.fixed.tranzilaOn': 'מחובר: {n} תשלומים, היקף {volume}',

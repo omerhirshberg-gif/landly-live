@@ -21,7 +21,8 @@ const NOW = new Date('2026-12-16T12:00:00Z')
 const period = { BillingPeriodStart: '2026-12-05T08:00:00Z', BillingPeriodEnd: '2027-01-05T08:00:00Z', BillingCurrency: 'USD' }
 const row = (EffectiveCost: number, extra: Record<string, unknown> = {}) => JSON.stringify({ ...period, ChargeCategory: 'Usage', EffectiveCost, BilledCost: 0, ...extra })
 const jsonl = (...rows: string[]) => rows.join('\n') + '\n'
-const answering = (body: string, status = 200) => vi.fn(async () => new Response(body, { status })) as unknown as typeof fetch
+const answering = (body: string, status = 200) =>
+  vi.fn(async (url: string) => (String(url).includes('/v2/teams') ? Response.json({ teams: [] }) : new Response(body, { status }))) as unknown as typeof fetch
 const stored = (fetchedAt: string, cycleEnd = '2027-01-05T08:00:00Z') => ({ fetchedAt, cycleStart: '2026-12-05T08:00:00Z', cycleEnd, includedUsedUsd: 1.5, includedLimitUsd: 20, overageUsd: 0 })
 
 beforeEach(() => {
@@ -61,16 +62,66 @@ describe('parseCharges', () => {
 })
 
 describe('refreshVercelSnapshot', () => {
-  it.each([['landly-app', 'slug=landly-app'], ['team_abc123', 'teamId=team_abc123']])('addresses %s as %s and stores the snapshot', async (team, expected) => {
-    vi.stubEnv('VERCEL_TEAM_ID', team)
-    const fetcher = answering(jsonl(row(2.64)))
+  const TEAMS = 'https://api.vercel.com/v2/teams?limit=100'
+  const routed = (teams: () => Response, charges = () => new Response(jsonl(row(2.64)))) =>
+    vi.fn(async (url: string) => (url === TEAMS ? teams() : charges())) as unknown as typeof fetch
+  const listing = (...list: { id: string; slug: string }[]) => () => Response.json({ teams: list })
+  const urls = (fetcher: typeof fetch) => vi.mocked(fetcher).mock.calls.map((c) => String(c[0]))
+  const chargesQuery = (fetcher: typeof fetch) => new URL(urls(fetcher).at(-1)!).searchParams
+
+  it('uses a team_ id as is, without a lookup, and stores the snapshot', async () => {
+    vi.stubEnv('VERCEL_TEAM_ID', 'team_abc123')
+    const fetcher = routed(listing())
     await refreshVercelSnapshot(NOW, fetcher)
-    const [url, init] = vi.mocked(fetcher).mock.calls[0]!
-    expect(String(url)).toContain('https://api.vercel.com/v1/billing/charges?')
-    expect(String(url)).toContain(expected)
-    expect(String(url)).not.toContain('test-token')
-    expect((init as RequestInit).headers).toEqual({ Authorization: 'Bearer test-token' })
+    expect(urls(fetcher)).toHaveLength(1)
+    expect(urls(fetcher)[0]).toContain('https://api.vercel.com/v1/billing/charges?')
+    expect(chargesQuery(fetcher).get('teamId')).toBe('team_abc123')
     expect(db.writes[0]).toMatchObject({ includedUsedUsd: 2.64, projectId: 'landly-be752' })
+  })
+  it('resolves the landly-app slug to its team id', async () => {
+    const fetcher = routed(listing({ id: 'team_other', slug: 'other' }, { id: 'team_abc123', slug: 'landly-app' }))
+    await refreshVercelSnapshot(NOW, fetcher)
+    expect(chargesQuery(fetcher).get('teamId')).toBe('team_abc123')
+    expect(chargesQuery(fetcher).has('slug')).toBe(false)
+  })
+  it('matches an id that has no team_ prefix', async () => {
+    vi.stubEnv('VERCEL_TEAM_ID', 'legacyId')
+    const fetcher = routed(listing({ id: 'legacyId', slug: 'landly-app' }))
+    await refreshVercelSnapshot(NOW, fetcher)
+    expect(chargesQuery(fetcher).get('teamId')).toBe('legacyId')
+  })
+  it.each([
+    ['listing is forbidden', () => new Response('', { status: 403 })],
+    ['listing answers 404', () => new Response('', { status: 404 })],
+    ['no team matches', listing({ id: 'team_other', slug: 'other' })],
+    ['the listing is not JSON', () => new Response('<html>')],
+    ['the listing request throws', (): Response => { throw new Error('network') }],
+  ])('falls back to slug= when %s', async (_name, teams) => {
+    const fetcher = routed(teams)
+    await refreshVercelSnapshot(NOW, fetcher)
+    expect(chargesQuery(fetcher).get('slug')).toBe('landly-app')
+    expect(chargesQuery(fetcher).has('teamId')).toBe(false)
+  })
+  it('sends the token only in the header', async () => {
+    const fetcher = routed(listing())
+    await refreshVercelSnapshot(NOW, fetcher)
+    for (const [url, init] of vi.mocked(fetcher).mock.calls) {
+      expect(String(url)).not.toContain('test-token')
+      expect((init as RequestInit).headers).toEqual({ Authorization: 'Bearer test-token' })
+    }
+  })
+  it.each([
+    [404, 'not_found', /HTTP 404 \(not_found\)\. Check .*project-scoped token/],
+    [403, 'forbidden', /HTTP 403 \(forbidden\)\. Check .*project-scoped token/],
+    [401, 'unauthorized', /HTTP 401 \(unauthorized\)\. Check /],
+    [503, 'billing_data_unavailable', /HTTP 503 \(billing_data_unavailable\)$/],
+  ])('names a %i with its code, and stores nothing', async (status, code, message) => {
+    const fetcher = routed(listing(), () => Response.json({ error: { code, message: 'test-token private detail' } }, { status }))
+    const error = await refreshVercelSnapshot(NOW, fetcher).catch((e: Error) => e)
+    expect(error).toBeInstanceOf(Error)
+    expect((error as Error).message).toMatch(message)
+    expect((error as Error).message).not.toMatch(/test-token|private detail/)
+    expect(db.writes).toEqual([])
   })
 })
 
@@ -99,6 +150,10 @@ describe('loadVercelMeter', () => {
   it('is unreachable when Vercel fails and only a finished cycle is stored', async () => {
     db.stored = stored('2026-12-01T03:00:00Z', '2026-12-05T08:00:00Z')
     expect(await loadVercelMeter(NOW, answering('', 401))).toEqual({ state: 'unreachable' })
+  })
+  it('is unreachable, so the page shows the plan fee, when the export answers 404', async () => {
+    expect(await loadVercelMeter(NOW, answering(JSON.stringify({ error: { code: 'not_found' } }), 404))).toEqual({ state: 'unreachable' })
+    expect(db.writes).toEqual([{ lastAttemptAt: NOW.getTime() }])
   })
   it('does not retry on every page load after a failure', async () => {
     db.stored = { lastAttemptAt: NOW.getTime() - 60_000 }

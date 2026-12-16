@@ -9,7 +9,7 @@ import ActivePassCard from './ActivePassCard'
 import HomeCategoryRails from './HomeCategoryRails'
 import RaayonitPromoStrip from '@/components/raayonit/RaayonitPromoStrip'
 import SectionBoundary from '@/components/errors/SectionBoundary'
-import { useRaayonitDisplay } from '@/lib/flags/raayonitDisplayStore'
+import { useRaayonitConfirmed } from '@/lib/flags/raayonitDisplayStore'
 import { buildHomeCategorySlots, homeIsEmpty } from '@/lib/home/categoryRails'
 import { isFlagship, isRaayonitOffer, landlyOffers } from '@/lib/offers/discoverTab'
 import MemberPageShell, { MemberColumn, PAGE_TITLE } from '@/components/layout/MemberPageShell'
@@ -67,7 +67,7 @@ export default function LoggedInHome({ user }: { user: User }) {
   const flagship = useMemo(() => raayonitOffers.find(isFlagship) ?? null, [raayonitOffers])
   const chainCount = useMemo(() => raayonitOffers.filter((o) => !isFlagship(o)).length, [raayonitOffers])
   // The entry banner to the Raayonit Card tab: there while the tab is (Raayonit's name may be shown).
-  const showBanner = useRaayonitDisplay()
+  const showBanner = useRaayonitConfirmed()
   // While GoLandly has no direct perk the live Raayonit section (HomeCategoryRails) replaces this strip: it would repeat the same count. The strip returns with the first perk.
   const homeEmpty = useMemo(() => (located ? homeIsEmpty(buildHomeCategorySlots(located)) : false), [located])
   const liveShown = homeEmpty && showBanner && chainCount > 0

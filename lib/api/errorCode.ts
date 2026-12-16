@@ -4,7 +4,7 @@
 // so a Russian member at checkout or a Hebrew merchant in the dashboard reads
 // the failure in their language, whatever the server's wording.
 
-export const API_ERROR_CODES = ['invalid_request', 'sign_in_required', 'forbidden', 'not_found', 'conflict', 'rate_limited', 'daily_limit', 'unavailable'] as const
+export const API_ERROR_CODES = ['invalid_request', 'sign_in_required', 'forbidden', 'not_found', 'conflict', 'rate_limited', 'daily_limit', 'raayonit_unavailable', 'unavailable'] as const
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number]
 
 /** The code for an HTTP status: 400 invalid_request, 401 sign_in_required, 403 forbidden, 404 not_found, 409 conflict, 429 rate_limited, anything else unavailable. */

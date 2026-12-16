@@ -3,7 +3,7 @@
 import { useMemo } from 'react'
 import RaayonitPromoStrip from '@/components/raayonit/RaayonitPromoStrip'
 import SectionDivider from '@/components/ui/SectionDivider'
-import { useRaayonitDisplay } from '@/lib/flags/raayonitDisplayStore'
+import { useRaayonitConfirmed } from '@/lib/flags/raayonitDisplayStore'
 import { isolateLtr } from '@/lib/home/superShowcase'
 import { useLang } from '@/lib/i18n/useLang'
 import { isChain, isFlagship, isRaayonitOffer } from '@/lib/offers/discoverTab'
@@ -16,7 +16,7 @@ import { useOffers } from '@/lib/offers/useOffers'
 // no match, "Available on Raayonit Card · Browse all N businesses"; then one line saying direct deals are on their way.
 export default function CategoryEmptyState({ category, label }: { category: string; label: string }) {
   const { t, lang } = useLang()
-  const showRaayonit = useRaayonitDisplay()
+  const showRaayonit = useRaayonitConfirmed()
   const { offers } = useOffers()
   const raayonit = useMemo(() => (offers ?? []).filter(isRaayonitOffer), [offers])
   const target = useMemo(() => raayonitTargetFor(raayonit.filter(isChain), category, lang), [raayonit, category, lang])

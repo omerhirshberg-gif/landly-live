@@ -39,7 +39,7 @@ async function readLiveOffers(): Promise<OfferWire[]> {
     businessIds.length ? db.getAll(...businessIds.map((id) => db.collection('businesses').doc(id))) : [],
     businessIds.length ? db.getAll(...businessIds.map((id) => db.collection('users').doc(id))) : [],
     poolIds.length ? db.getAll(...poolIds.map((id) => db.collection(PRODUCTS_COLLECTION).doc(id))) : [],
-    isRaayonitDisplayEnabled(),
+    isRaayonitDisplayEnabled({ fresh: true }),
     isRaayonitComingSoonEnabled(),
   ])
   const paymentsLive = arePaymentsLive()

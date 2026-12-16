@@ -30,7 +30,7 @@ function VercelDetail({ line }: { line: FixedLine }) {
   if (meter.state !== 'live') {
     return (
       <>
-        <span className="block font-medium text-adm-text-2">{t('usage.fixed.vercelOff')}</span>
+        <span className="block font-medium text-adm-text-2">{t(meter.state === 'unreachable' ? 'usage.fixed.vercelUnavailable' : 'usage.fixed.vercelOff')}</span>
         {meter.state === 'unreachable' && <span className="block">{t('usage.fixed.vercelUnreachable')}</span>}
       </>
     )

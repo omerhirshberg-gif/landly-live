@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { StyleSheet, View } from 'react-native'
-import { useRaayonitDisplay } from '@shared/flags/raayonitDisplayStore'
+import { useRaayonitConfirmed } from '@shared/flags/raayonitDisplayStore'
 import { isolateLtr } from '@shared/home/superShowcase'
 import { isChain, isFlagship, isRaayonitOffer } from '@shared/offers/discoverTab'
 import { RAAYONIT_HUB } from '@shared/offers/offerRoutes'
@@ -17,7 +17,7 @@ import { colors } from '../theme'
 // or, where Raayonit has no match, "Available on Raayonit Card · Browse all N businesses"; then one line saying direct deals are on their way.
 export default function CategoryEmptyState({ category, label }: { category: string; label: string }) {
   const { t, lang } = useLang()
-  const showRaayonit = useRaayonitDisplay()
+  const showRaayonit = useRaayonitConfirmed()
   const { offers } = useOffers()
   const raayonit = useMemo(() => (offers ?? []).filter(isRaayonitOffer), [offers])
   const target = useMemo(() => raayonitTargetFor(raayonit.filter(isChain), category, lang), [raayonit, category, lang])
