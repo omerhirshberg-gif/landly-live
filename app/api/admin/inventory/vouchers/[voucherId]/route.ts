@@ -11,7 +11,7 @@ import { PaymentError } from '@/lib/payments/paymentValidation'
 // the supplier balance was checked; the voucher does NOT return to stock until `restock` records that the supplier confirmed the void.
 // The voucher is named by its ledger id (a code hash); no response or log ever carries the code.
 export async function POST(request: Request, { params }: { params: Promise<{ voucherId: string }> }) {
-  const denied = requireAdminAuth(request)
+  const denied = await requireAdminAuth(request)
   if (denied) return denied
   const { voucherId } = await params
   const body = await request.json().catch(() => null)

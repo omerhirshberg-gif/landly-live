@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { ChevronRight } from 'lucide-react'
 import { RailArrows } from '@/components/discover/OfferCardRail'
 import ChainTile from '@/components/raayonit/ChainTile'
+import { cardFooterWidth } from '@/lib/offers/cardFooter'
 import type { OfferDocument } from '@/lib/firebase/offers'
 import { isolateLtr } from '@/lib/home/superShowcase'
 import { useLang } from '@/lib/i18n/useLang'
@@ -46,7 +47,7 @@ export default function GuestChainRail({ chains }: { chains: OfferDocument[] }) 
       <div ref={railRef} onScroll={measure} className="-mx-4 mt-2 flex snap-x snap-mandatory gap-2.5 overflow-x-auto scroll-smooth px-4 pb-3 pt-1 [scrollbar-width:none] sm:-mx-8 sm:px-8 [&::-webkit-scrollbar]:hidden">
         {list.map((o) => (
           <div key={o.id} className="flex w-[clamp(180px,calc((100vw-72px)/2.15),232px)] shrink-0 snap-start sm:w-[232px]">
-            <div className="w-full"><ChainTile offer={o} /></div>
+            <div className="w-full"><ChainTile offer={o} footerWidth={cardFooterWidth(list, lang)} /></div>
           </div>
         ))}
       </div>

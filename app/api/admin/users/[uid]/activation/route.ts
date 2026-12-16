@@ -8,7 +8,7 @@ import { getAdminAuth, getAdminDb } from '@/lib/firebase/admin'
 
 // Re-sends the verification email to a member whose address isn't verified yet.
 export async function POST(request: Request, { params }: { params: Promise<{ uid: string }> }) {
-  const authError = requireAdminAuth(request)
+  const authError = await requireAdminAuth(request)
   if (authError) return authError
   const { uid } = await params
   const db = getAdminDb()

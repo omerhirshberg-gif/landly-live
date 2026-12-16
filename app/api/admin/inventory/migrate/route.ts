@@ -12,7 +12,7 @@ import { PaymentError } from '@/lib/payments/paymentValidation'
 export const maxDuration = 120
 
 export async function POST(request: Request) {
-  const denied = requireAdminAuth(request)
+  const denied = await requireAdminAuth(request)
   if (denied) return denied
   const body = await request.json().catch(() => null)
   if (typeof body?.poolId !== 'string') return NextResponse.json({ error: 'Missing poolId.' }, { status: 400 })

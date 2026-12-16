@@ -56,3 +56,12 @@ it('lets a rejected request be sent again', async () => {
   expect((await post()).status).toBe(200)
   expect(await get('cancellationRequests/w1')).toMatchObject({ status: 'pending' })
 })
+
+it('counts from a later written disclosure, so no 4-month declaration is needed', async () => {
+  await db.doc('vouchers/w1').update({ takenAt: Timestamp.fromMillis(now.toMillis() - 16 * 86_400_000) })
+  expect((await post()).status).toBe(409)
+  await db.doc('orders/w1').set({ userId: 'u1', status: 'paid', disclosureEmailSentAt: Timestamp.fromMillis(now.toMillis() - 13 * 86_400_000) })
+  expect((await post()).status).toBe(200)
+  expect(await get('cancellationRequests/w1')).toMatchObject({ extended: false })
+  await db.doc('orders/w1').delete()
+})

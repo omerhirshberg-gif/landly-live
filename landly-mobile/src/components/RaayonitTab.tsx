@@ -14,6 +14,7 @@ import { raayonitRows, RAAYONIT_MORE_ROW } from '@shared/offers/raayonitRows'
 import { isolateLtr } from '@shared/home/superShowcase'
 import AppText from './AppText'
 import ChainTile from './ChainTile'
+import { cardFooterWidth } from '@shared/offers/cardFooter'
 import LineIcon from './LineIcon'
 import LocationFilterBar, { areaName } from './LocationFilterBar'
 import RaayonitCategoryRail from './RaayonitCategoryRail'
@@ -97,6 +98,7 @@ export default memo(function RaayonitTab({ offers: allOffers, initialCategory, i
   const count = raayonitFilterCount(active) + (loc ? 1 : 0) + (scope || landly ? 1 : 0)
   // Each card's nearest-branch line, worked out once per list or place (the labels are cached, so a card keeps its props and is not re-rendered).
   const places = useMemo(() => (loc ? new Map(visible.map((o) => [o.id, nearestBranchLabel(o, loc, lang)] as const)) : null), [visible, loc, lang])
+  const footerWidth = cardFooterWidth(visible, lang)
   const scopeTile = scope ? CATEGORY_TILES.find((tile) => tile.category === landlyCategoryForIds(scope)) : undefined
   const landlyTile = landly ? CATEGORY_TILES.find((tile) => tile.category === landly) : undefined
   const scopeLabel = landly ? (landlyTile ? t(landlyTile.labelKey) : landly) : scope ? (scopeTile ? t(scopeTile.labelKey) : scope.map((id) => raayonitCategoryName(id, lang)).join(', ')) : null
@@ -152,7 +154,7 @@ export default memo(function RaayonitTab({ offers: allOffers, initialCategory, i
       ) : rows ? (
         rowList.map((row, i) => <RaayonitCategoryRail key={row.id} divider={i > 0} title={rowTitle(row.id)} offers={row.offers} hasMore={row.hasMore} onShowAll={() => { rememberModalTicket(row.id, ''); setRestored(null); setOpenId(row.id) }} />)
       ) : (
-        <View style={styles.grid}>{visible.map((o) => <View key={o.id} style={{ width: cellPct }}><ChainTile offer={o} place={places?.get(o.id) ?? null} /></View>)}</View>
+        <View style={styles.grid}>{visible.map((o) => <View key={o.id} style={{ width: cellPct }}><ChainTile offer={o} footerWidth={footerWidth} place={places?.get(o.id) ?? null} placeSlot={!!places} /></View>)}</View>
       )}
       {openRow && <RaayonitCategorySheet id={openRow.id} initialQuery={restored?.id === openRow.id ? restored.search : ''} initialSub={restored?.id === openRow.id ? restored.sub : 'all'} title={rowTitle(openRow.id)} offers={openRow.all} kashrut={kashrut} onKashrutChange={setKashrut} onClose={() => { setRestored(null); setOpenId(null) }} />}
     </View>

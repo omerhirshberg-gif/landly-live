@@ -45,7 +45,7 @@ export interface PrivacyPolicyText {
 }
 
 /** When the policy last changed; each language's pp_updated_date spells this date. */
-export const PRIVACY_POLICY_UPDATED_ISO = '2026-12-14'
+export const PRIVACY_POLICY_UPDATED_ISO = '2026-12-15'
 
 const PLACEHOLDERS: Record<string, PolicyInline> = {
   email: { email: true },

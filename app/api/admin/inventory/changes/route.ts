@@ -26,7 +26,7 @@ async function audit(db: Firestore, request: Request, entry: AuditEntry) {
 }
 
 export async function POST(request: Request) {
-  const denied = requireAdminAuth(request)
+  const denied = await requireAdminAuth(request)
   if (denied) return denied
   const body = await request.json().catch(() => null)
   const idList = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && /^[\w-]{1,200}$/.test(x)).slice(0, 500) : [])

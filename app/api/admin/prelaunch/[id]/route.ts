@@ -14,7 +14,7 @@ const NO_STORE = { 'Cache-Control': 'no-store' }
 const LEAD_ID_RE = /^[A-Za-z0-9_-]{6,64}$/
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  const authError = requireAdminAuth(request)
+  const authError = await requireAdminAuth(request)
   if (authError) return authError
   const { id } = await params
   if (!LEAD_ID_RE.test(id)) return NextResponse.json({ error: 'invalid_id' }, { status: 400, headers: NO_STORE })

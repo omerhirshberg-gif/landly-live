@@ -11,6 +11,18 @@ const lanAddresses = Object.values(os.networkInterfaces())
   .filter((address) => address && (address.family === 'IPv4' || address.family === 4) && !address.internal)
   .map((address) => address.address)
 
+// Who may show our pages in a frame: nobody, with two exceptions.
+//  - /checkout/card-frame is made to be framed: by our own pages and by the app's Expo web build, which runs on another
+//    origin (the same CORS_ALLOWED_ORIGINS as lib/auth/cors.ts; loopback only off Vercel). X-Frame-Options can't name an
+//    origin, so it gets frame-ancestors alone. The native app loads it top-level in a WebView, which no rule here affects.
+//    Tranzila's own iframes (card fields, 3-D Secure) are frames *inside* our pages, which frame-ancestors doesn't restrict.
+//  - /__/auth and /__/firebase are Firebase Auth's helper pages (the rewrites below), which Firebase frames itself.
+const cardFrameAncestors = [
+  "'self'",
+  ...(process.env.CORS_ALLOWED_ORIGINS ?? '').split(',').map((o) => o.trim().replace(/\/+$/, '')).filter((o) => /^https?:\/\/[^\s;,'"]+$/.test(o)),
+  ...(process.env.VERCEL === '1' ? [] : ['http://localhost:*', 'http://127.0.0.1:*']),
+].join(' ')
+
 // Firebase Auth's sign-in helper, served from our own origin so it's
 // first-party on browsers that partition third-party storage (see
 // lib/firebase/authDomain.ts). Always the project's firebaseapp.com host,
@@ -76,6 +88,17 @@ const nextConfig = {
           { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains; preload' },
           { key: 'X-Content-Type-Options', value: 'nosniff' },
         ],
+      },
+      {
+        source: '/((?!__/auth/|__/firebase/|checkout/card-frame$).*)',
+        headers: [
+          { key: 'X-Frame-Options', value: 'DENY' },
+          { key: 'Content-Security-Policy', value: "frame-ancestors 'none'" },
+        ],
+      },
+      {
+        source: '/checkout/card-frame',
+        headers: [{ key: 'Content-Security-Policy', value: `frame-ancestors ${cardFrameAncestors}` }],
       },
     ]
   },

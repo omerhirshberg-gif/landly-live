@@ -68,6 +68,17 @@ describe('approving a refund', () => {
     expect(await get('inventoryVouchers/v')).toMatchObject({ status: 'CANCELLED' })
   })
 
+  it('counts the 14 days from a later written disclosure', async () => {
+    await ledger()
+    await db.doc('inventoryVouchers/v').update({ soldAt: at(-16) })
+    await seed({ inventoryVoucherId: 'v' }, { boughtDaysAgo: 16 })
+    await db.doc('orders/w1').update({ disclosureEmailSentAt: at(-13) })
+    expect((await listPendingCancellations(db))[0]).toMatchObject({ window: 'standard' })
+    await approve()
+    expect(await get('cancellationRequests/w1')).toMatchObject({ window: 'standard' })
+    expect(await get('inventoryVouchers/v')).toMatchObject({ status: 'CANCELLED' })
+  })
+
   it.each([
     ['redeemed', { status: 'redeemed' }, {}],
     ['paid out to the merchant', { payoutBatchId: 'b1' }, {}],

@@ -11,7 +11,7 @@ import { isRaayonitDisplayEnabled, resetFeatureFlagCache } from '@/lib/flags/fea
 // POST { raayonitDisplay: boolean }: the display gate, stored in system_config/feature_flags of THIS project (each Firebase project
 // has its own; the env var RAAYONIT_DISPLAY_ENABLED, when set, still wins). Switch it on only after Raayonit approved in writing.
 export async function POST(request: Request) {
-  const denied = requireAdminAuth(request)
+  const denied = await requireAdminAuth(request)
   if (denied) return denied
   const body = await request.json().catch(() => null)
   if (typeof body?.raayonitDisplay !== 'boolean') return NextResponse.json({ error: 'raayonitDisplay must be true or false.' }, { status: 400 })

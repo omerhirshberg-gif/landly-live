@@ -17,7 +17,7 @@ const MESSAGE_ID = /^[A-Za-z0-9._=+-]{1,200}$/
 const CONTENT_TYPE = /^[a-z]+\/[a-z0-9.+-]+(; ?codecs=[a-z0-9.]+)?$/
 
 export async function GET(request: Request) {
-  const authError = requireAdminAuth(request)
+  const authError = await requireAdminAuth(request)
   if (authError) return authError
 
   const params = new URL(request.url).searchParams

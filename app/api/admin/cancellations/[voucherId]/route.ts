@@ -9,7 +9,7 @@ import { isVoucherId } from '@/lib/wallet/passVoucher'
 // POST { action: 'approve', reference, note } records a refund already made in Tranzila; { action: 'reject', note }
 // closes the request and unlocks the voucher.
 export async function POST(request: Request, { params }: { params: Promise<{ voucherId: string }> }) {
-  const denied = requireAdminAuth(request)
+  const denied = await requireAdminAuth(request)
   if (denied) return denied
   const { voucherId } = await params
   const body = await request.json().catch(() => null)

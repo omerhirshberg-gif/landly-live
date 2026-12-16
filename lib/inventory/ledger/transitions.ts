@@ -1,7 +1,7 @@
 import 'server-only'
 import { Timestamp, type DocumentData, type DocumentReference, type Firestore, type Transaction } from 'firebase-admin/firestore'
 import { addYearsEndOfIsraelDayMs } from '@/lib/payments/voucherTerms'
-import { cancellationPeriod } from '@/lib/vouchers/cancellation'
+import { cancellationPeriod, cancellationStartMs } from '@/lib/vouchers/cancellation'
 import {
   CANCELLATION_WINDOW_DAYS, EVENTS_COLLECTION, RESERVATION_MS, TERMINAL_STATUSES, VOUCHERS_COLLECTION, VOUCHER_VALIDITY_YEARS,
   type EventSource, type InventoryStatus, type SupplierId, type VoucherEventType,
@@ -38,6 +38,8 @@ export interface TransitionContext {
   /** The balance the supplier reported, checked by the CANCELLED guard (Admin cancel calls checkBalance first). */
   verifiedBalanceAgorot?: number
   meta?: Record<string, unknown>
+  /** CANCELLED only: when the written disclosure was sent; the periods start at the later of it and the sale. */
+  disclosureSentAt?: Timestamp | null
   /** CANCELLED only: when the member asked (default `now`), and whether the 4-month right (§14ג1) is being honoured. */
   cancellationRequestedAt?: Timestamp
   extendedRight?: boolean
@@ -155,8 +157,8 @@ export function planTransition(current: VoucherState, to: InventoryStatus, ctx: 
       // The supplier's own figure must agree: the admin route calls SupplierAdapter.checkBalance first.
       if (ctx.verifiedBalanceAgorot !== current.faceValueAgorot) throw new TransitionError('The supplier balance was not verified as untouched.', 'guard')
       const soldAt = current.soldAt?.toMillis()
-      const period = soldAt === undefined ? null : cancellationPeriod(soldAt, (ctx.cancellationRequestedAt ?? now).toMillis())
-      if (!period || (period === 'extended' && !ctx.extendedRight)) throw new TransitionError(`Cancellation is open for ${CANCELLATION_WINDOW_DAYS} days from the purchase.`, 'guard')
+      const period = soldAt === undefined ? null : cancellationPeriod(cancellationStartMs(soldAt, ctx.disclosureSentAt?.toMillis()), (ctx.cancellationRequestedAt ?? now).toMillis())
+      if (!period || (period === 'extended' && !ctx.extendedRight)) throw new TransitionError(`Cancellation is open for ${CANCELLATION_WINDOW_DAYS} days from the purchase or the written disclosure, whichever is later.`, 'guard')
       type = 'CANCELLED'
       break
     }

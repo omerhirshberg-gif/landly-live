@@ -14,7 +14,7 @@ function configOrError() {
 }
 
 export async function GET(request: Request) {
-  const authError = requireAdminAuth(request)
+  const authError = await requireAdminAuth(request)
   if (authError) return authError
   const { config, error } = configOrError()
   const snap = await getAdminDb().collection(PAYOUTS).get()
@@ -32,7 +32,7 @@ export async function GET(request: Request) {
 
 // {action: 'preview', valueDate} writes nothing; {action: 'create', valueDate} locks the vouchers and generates the file.
 export async function POST(request: Request) {
-  const authError = requireAdminAuth(request)
+  const authError = await requireAdminAuth(request)
   if (authError) return authError
   const body = await request.json().catch(() => null)
   try {

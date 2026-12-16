@@ -16,7 +16,7 @@ const iso = (value: unknown) => (value instanceof Timestamp ? value.toDate().toI
 const HISTORY_LIMIT = 200
 
 export async function GET(request: Request, { params }: { params: Promise<{ uid: string }> }) {
-  const authError = requireAdminAuth(request)
+  const authError = await requireAdminAuth(request)
   if (authError) return authError
   const { uid } = await params
   if (!/^[A-Za-z0-9_-]{6,128}$/.test(uid)) return NextResponse.json({ error: 'Invalid member.' }, { status: 400 })
@@ -56,7 +56,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ uid:
 }
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ uid: string }> }) {
-  const authError = requireAdminAuth(request)
+  const authError = await requireAdminAuth(request)
   if (authError) return authError
   const { uid } = await params
   const body = await request.json().catch(() => null)
@@ -76,7 +76,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ ui
 // well as in the dialog, and a member with paid, unredeemed vouchers needs the
 // admin's refund acknowledgment (409 otherwise).
 export async function DELETE(request: Request, { params }: { params: Promise<{ uid: string }> }) {
-  const authError = requireAdminAuth(request)
+  const authError = await requireAdminAuth(request)
   if (authError) return authError
   const { uid } = await params
   const body = await request.json().catch(() => null)

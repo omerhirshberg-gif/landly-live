@@ -5,7 +5,7 @@ import { getAdminDb } from '@/lib/firebase/admin'
 import { INVITE_COLLECTION } from '@/lib/merchants/invites'
 
 export async function POST(request: Request, { params }: { params: Promise<{ hash: string }> }) {
-  const authError = requireAdminAuth(request)
+  const authError = await requireAdminAuth(request)
   if (authError) return authError
   const { hash } = await params
   if (!/^[0-9a-f]{64}$/.test(hash)) return NextResponse.json({ error: 'Invalid invite.' }, { status: 400 })

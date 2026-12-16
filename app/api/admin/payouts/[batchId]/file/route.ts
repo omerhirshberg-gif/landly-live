@@ -13,7 +13,7 @@ import { isDocumentId } from '@/lib/payments/paymentValidation'
 // batch is created; it is enforced here again in case the deployment's code was
 // removed or a mock file's name was ever stored differently.
 export async function GET(request: Request, { params }: { params: Promise<{ batchId: string }> }) {
-  const authError = requireAdminAuth(request)
+  const authError = await requireAdminAuth(request)
   if (authError) return authError
   const { batchId } = await params
   if (!isDocumentId(batchId)) return NextResponse.json({ error: 'Invalid batch.' }, { status: 400 })

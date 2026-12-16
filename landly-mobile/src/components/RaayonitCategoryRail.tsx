@@ -2,6 +2,7 @@ import { memo } from 'react'
 import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native'
 import type { OfferDocument } from '@shared/firebase/offers'
 import ChainTile from './ChainTile'
+import { cardFooterWidth } from '@shared/offers/cardFooter'
 import SectionHeader from './SectionHeader'
 import { useLang } from '../i18n/LangProvider'
 import { useLayout } from '../lib/useLayout'
@@ -10,7 +11,8 @@ import { useLayout } from '../lib/useLayout'
 // framed venue cards in a sideways row that reaches the screen's edges (the row cancels the screen's padding and puts it back inside, so the
 // first card sits on the content's line). "Show all" opens the category's full list (RaayonitCategorySheet).
 export default memo(function RaayonitCategoryRail({ title, offers, hasMore, onShowAll, divider = false }: { title: string; offers: OfferDocument[]; hasMore: boolean; onShowAll: () => void; /** A hairline above the row, separating it from the previous category. */ divider?: boolean }) {
-  const { t } = useLang()
+  const { t, lang } = useLang()
+  const footerWidth = cardFooterWidth(offers, lang)
   const { width } = useWindowDimensions()
   const { paddingLeft, paddingRight } = useLayout()
   const cardWidth = Math.min(232, Math.max(150, (width - 36) / 2.15))
@@ -20,7 +22,7 @@ export default memo(function RaayonitCategoryRail({ title, offers, hasMore, onSh
       <SectionHeader title={title} action={hasMore ? t('filter_show_all') : undefined} onAction={hasMore ? onShowAll : undefined} />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} showsVerticalScrollIndicator={false} style={{ marginLeft: -paddingLeft, marginRight: -paddingRight }}
         contentContainerStyle={[styles.row, { paddingLeft, paddingRight }]}>
-        {offers.map((o) => <View key={o.id} style={{ width: cardWidth }}><ChainTile offer={o} /></View>)}
+        {offers.map((o) => <View key={o.id} style={{ width: cardWidth }}><ChainTile offer={o} footerWidth={footerWidth} /></View>)}
       </ScrollView>
     </View>
   )

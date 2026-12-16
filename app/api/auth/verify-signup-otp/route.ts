@@ -14,6 +14,10 @@ import { OTP_MAX_ATTEMPTS, otpMatches } from '@/lib/auth/phoneVerification'
 // email verified in Firebase Auth and users/{uid}, and answers a custom token
 // -- the way back in for a client that doesn't hold the password. Clients that
 // do hold it sign in with it instead, which keeps a real password session.
+//
+// The token is minted only after a code has matched, never for an account
+// that is merely verified already: an ID token alone would otherwise buy a new
+// session with a fresh auth_time, past every "sign in again" check.
 export function OPTIONS(request: Request) {
   return preflight(request)
 }
@@ -47,15 +51,11 @@ export async function POST(request: Request) {
     return reply({ error: 'Service unavailable.', reason: 'unavailable' }, 503)
   }
 
-  const mintToken = async () => adminAuth.createCustomToken(uid).catch((err) => {
-    logContactFailure('verify-signup-otp', 'token', uid, err)
-    return undefined
-  })
-
-  // A link clicked from an older email, or a second tab, got there first.
+  // A link clicked from an older email, or a second tab, got there first. No
+  // code was checked here, so no token: the client signs in the ordinary way.
   if (alreadyVerified) {
     await codeRef.delete().catch(() => undefined)
-    return reply({ ok: true, customToken: await mintToken() })
+    return reply({ ok: true })
   }
 
   let outcome: Outcome
@@ -101,5 +101,9 @@ export async function POST(request: Request) {
   await db.collection('users').doc(uid).set({ emailVerifiedAt: FieldValue.serverTimestamp() }, { merge: true })
     .catch((err) => logContactFailure('verify-signup-otp', 'profile', uid, err))
 
-  return reply({ ok: true, customToken: await mintToken() })
+  const customToken = await adminAuth.createCustomToken(uid).catch((err) => {
+    logContactFailure('verify-signup-otp', 'token', uid, err)
+    return undefined
+  })
+  return reply({ ok: true, customToken })
 }

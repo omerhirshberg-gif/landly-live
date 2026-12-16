@@ -19,7 +19,6 @@ export const SITE_DESCRIPTION =
   'Real discounts at real places, all across Israel. Member perks, rights and community for olim and locals, in one place.'
 
 // How to reach the team about accessibility (/accessibility and the app's screen): the name shown is the
-// a11y_contact_team string. The phone is the same line as WhatsApp support.
-export const ACCESSIBILITY_PHONE = SUPPORT_WHATSAPP_DISPLAY
-export const ACCESSIBILITY_PHONE_LINK = `tel:+${SUPPORT_WHATSAPP_NUMBER}`
+// a11y_contact_team string. The number is the WhatsApp support line: messages only, never a voice call.
+export const ACCESSIBILITY_WHATSAPP = SUPPORT_WHATSAPP_DISPLAY
 export const ACCESSIBILITY_EMAIL = SUPPORT_EMAIL

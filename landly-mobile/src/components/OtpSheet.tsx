@@ -59,8 +59,10 @@ const FOCUS_DELAY_MS = ENTER_MS + 20
 // With `signup` it confirms a brand-new account instead of a profile change:
 // the session is the sign-up's own ID token (the member is signed out until
 // the code is right), the code goes through /api/auth/verify-signup-otp, and
-// `onVerified` receives the custom token the server mints so a caller without
-// the password can still sign in.
+// `onVerified` receives the custom token the server mints for a matching code,
+// so a caller without the password can still sign in. An account that was
+// already verified answers { ok: true } with no token: still a success, and
+// `onVerified` gets undefined.
 export default function OtpSheet({
   user,
   signup,

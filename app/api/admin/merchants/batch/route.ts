@@ -11,7 +11,7 @@ import { MAX_BATCH_ROWS, parseInviteInput, type InviteInput } from '@/lib/mercha
 //   mode "create":   every valid row gets an invite (invalid rows are returned, not created);
 //                    the response carries each link once, as the database keeps only hashes.
 export async function POST(request: Request) {
-  const authError = requireAdminAuth(request)
+  const authError = await requireAdminAuth(request)
   if (authError) return authError
   const body = await request.json().catch(() => null)
   if (!body || !Array.isArray(body.rows) || body.rows.length === 0 || body.rows.length > MAX_BATCH_ROWS) {

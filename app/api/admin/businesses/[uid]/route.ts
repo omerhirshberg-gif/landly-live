@@ -43,7 +43,7 @@ function badRequest(message: string) {
 // or removed uploaded logo is deleted once the batch has landed. Vouchers
 // and orders keep the name and address they were bought under.
 export async function PATCH(request: Request, { params }: { params: Promise<{ uid: string }> }) {
-  const authError = requireAdminAuth(request)
+  const authError = await requireAdminAuth(request)
   if (authError) return authError
   const adminDb = getAdminDb()
 
@@ -135,7 +135,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ ui
 }
 
 export async function DELETE(request: Request, { params }: { params: Promise<{ uid: string }> }) {
-  const authError = requireAdminAuth(request)
+  const authError = await requireAdminAuth(request)
   if (authError) return authError
   const adminDb = getAdminDb()
 

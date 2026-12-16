@@ -11,7 +11,7 @@ import { saveFixedSubscriptions } from '@/lib/usage/fixedSubscriptions.server'
 // removed. Same session and same-origin checks as every /api/admin/* route;
 // the change is audited. Tranzila's rates are code constants, not editable here.
 export async function PUT(request: Request) {
-  const authError = requireAdminAuth(request)
+  const authError = await requireAdminAuth(request)
   if (authError) return authError
 
   const body = await request.json().catch(() => null)

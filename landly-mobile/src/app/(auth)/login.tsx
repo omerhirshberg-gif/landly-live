@@ -121,6 +121,8 @@ export default function LoginScreen() {
   const [password, setPassword] = useState('')
   // Kept as a key so the message follows a language switch.
   const [error, setError] = useState<AuthErrorDescription | null>(null)
+  // The address was confirmed, but nothing here can sign in (no password held, no token): Sign In says so.
+  const [verifiedNotice, setVerifiedNotice] = useState(false)
   const showAuthError = (err: unknown, provider?: AuthErrorProvider) => {
     logAuthError(err)
     setError(describeAuthError(err, { provider }))
@@ -202,6 +204,7 @@ export default function LoginScreen() {
   const switchMode = (next: Mode) => {
     setMode(next)
     setError(null)
+    setVerifiedNotice(false)
     setBusinessAccount(false)
     setSignUpErrors({})
   }
@@ -471,13 +474,22 @@ export default function LoginScreen() {
 
   // The code was right, so the account is verified. The password still in the form signs in again
   // (a real password session, so changing the password or the email later works); an unverified
-  // sign-in retry may not hold it, and then the custom token the server minted does it. If that
-  // sign-in fails, the member lands on Sign In with a notice.
+  // sign-in retry may not hold it, and then the custom token the server minted for a matching code
+  // does it. An account that was already verified (a second tab) gets no token: with no password
+  // either, the member lands on Sign In, told the address is confirmed. A sign-in that fails lands
+  // there with an error.
   const handleOtpVerified = async (customToken?: string) => {
     const verified = pending
     if (!verified) return
     setPending(null)
     setError(null)
+    if (!password && !customToken) {
+      setEmail(verified.email)
+      setConfirm('')
+      switchMode('signIn')
+      setVerifiedNotice(true)
+      return
+    }
     setSubmitting(true)
     setChecking(true)
     try {
@@ -574,6 +586,7 @@ export default function LoginScreen() {
                     />
 
                     {error && <Notice message={withIsolatedCode(t(error.key), error.code)} />}
+                    {verifiedNotice && !error && <Notice tone="info" message={t('signupOtp_verifiedSignIn')} />}
                     {businessAccount && (
                       <View style={styles.businessNotice}>
                         <Notice message={t('login_businessAccountError')} />
@@ -840,7 +853,7 @@ export default function LoginScreen() {
               </Animated.View>
             )}
             {!pending && !wizardShown && !restoring && (
-              <Pressable accessibilityRole="link" onPress={() => openWebSheet('/accessibility')} style={styles.a11yLink}>
+              <Pressable accessibilityRole="link" onPress={() => openWebSheet(`/accessibility?lang=${lang}`)} style={styles.a11yLink}>
                 <AppText style={styles.a11yLinkText}>{t('a11y_title')}</AppText>
               </Pressable>
             )}

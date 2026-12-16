@@ -7,12 +7,14 @@ import { useInAdminPortal } from '@/lib/admin/adminPortalFlag'
 
 const SCRIPT_SRC = 'https://cdn.enable.co.il/licenses/enable-L563244uhpzx2wnq-0926-83757/init.js'
 
-// Pages the third-party script must never be on: sign-in and account screens (passwords), /checkout and the order
+// Pages the third-party script must never be on: sign-in, the profile and security screens (password, email and phone
+// changes), the support form and account deletion (personal messages, an irreversible action), /checkout and the order
 // confirmation (card-data security, PCI DSS 6.4.3), voucher pages (the code is the money) and the merchant pages,
 // including /business/onboard (ID number, bank details, signature, and an invite token in the address).
 export function excludesAccessibilityWidget(pathname: string): boolean {
   return ['/admin', '/business/dashboard', '/business/login', '/business/onboard', '/login', '/signup',
-    '/forgot-password', '/reset-password', '/verify-email', '/unsubscribe', '/checkout', '/order-success', '/member/vouchers'].some(
+    '/forgot-password', '/reset-password', '/verify-email', '/unsubscribe', '/checkout', '/order-success', '/member/vouchers',
+    '/profile', '/settings/privacy-security', '/settings/delete-account', '/support'].some(
     (path) => pathname === path || pathname.startsWith(`${path}/`)
   )
 }

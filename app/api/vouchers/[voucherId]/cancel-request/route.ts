@@ -39,7 +39,7 @@ async function open(request: Request, { params }: Params) {
   const db = getAdminDb()
   const voucher = (await db.collection('vouchers').doc(voucherId).get()).data()
   if (!voucher || voucher.userId !== uid) return { reply, fail: reply({ error: 'Voucher not found.' }, 404) }
-  return { reply, uid, voucherId, voucher, db, requestRef: db.collection('cancellationRequests').doc(voucherId) }
+  return { reply, uid, voucherId, voucher, db, orderRef: db.collection('orders').doc(voucherId), requestRef: db.collection('cancellationRequests').doc(voucherId) }
 }
 
 export async function GET(request: Request, context: Params) {
@@ -52,16 +52,19 @@ export async function POST(request: Request, context: Params) {
   const body = await request.json().catch(() => null)
   const found = await open(request, context)
   if (found.fail) return found.fail
-  const { reply, uid, voucherId, voucher, requestRef } = found
+  const { reply, uid, voucherId, voucher, orderRef, requestRef } = found
 
   if (body?.confirm !== true) return reply({ error: 'Confirm the cancellation.' }, 400)
   const reason = typeof body.reason === 'string' ? body.reason.trim() : ''
   if (reason.length > CANCEL_REASON_MAX) return reply({ error: 'The reason is too long.' }, 400)
 
   const date = (value: unknown) => (value instanceof Timestamp ? value.toDate() : null)
+  // The order holds the disclosure time; the voucher's copy covers an order that is gone.
+  const order = (await orderRef.get()).data()
   const window = cancellationWindow({
     status: parseVoucherStatus(voucher.status),
     takenAt: date(voucher.takenAt),
+    disclosureSentAt: date(order?.disclosureEmailSentAt) ?? date(voucher.disclosureSentAt),
     expiresAt: date(voucher.expiresAt),
     amountAgorot: typeof voucher.amountAgorot === 'number' ? voucher.amountAgorot : null,
     redeemedAgorot: typeof voucher.redeemedAgorot === 'number' ? voucher.redeemedAgorot : null,

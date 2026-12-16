@@ -13,7 +13,7 @@ export const maxDuration = 300
 
 // GET: the batch's persisted rejected rows (`?format=csv` downloads the report again, any time).
 export async function GET(request: Request, { params }: Params) {
-  const denied = requireAdminAuth(request)
+  const denied = await requireAdminAuth(request)
   if (denied) return denied
   const { batchId } = await params
   const snap = await getAdminDb().collection(BATCHES_COLLECTION).doc(batchId).get()
@@ -27,7 +27,7 @@ export async function GET(request: Request, { params }: Params) {
 
 // POST { action: 'approve' | 'reject', mismatchReason?, reason? }
 export async function POST(request: Request, { params }: Params) {
-  const denied = requireAdminAuth(request)
+  const denied = await requireAdminAuth(request)
   if (denied) return denied
   const { batchId } = await params
   const body = await request.json().catch(() => null)

@@ -1,4 +1,4 @@
-import { ACCESSIBILITY_EMAIL, ACCESSIBILITY_PHONE } from '@/lib/config'
+import { ACCESSIBILITY_EMAIL, ACCESSIBILITY_WHATSAPP, SUPPORT_WHATSAPP_LINK } from '@/lib/config'
 import type { TranslationKey } from '@/lib/i18n/translations'
 
 // The accessibility statement's structure (IS 5568), rendered by the website (components/legal/AccessibilityStatement.tsx)
@@ -14,8 +14,11 @@ export const ACCESSIBILITY_SECTIONS: { id: string; heading: TranslationKey; para
 ]
 
 /** The team's contact card under the contact section (no individual is named). `value` is a translation key, or a literal left-to-right value. */
-export const ACCESSIBILITY_CONTACT: { label: TranslationKey; valueKey?: TranslationKey; value?: string; kind: 'name' | 'phone' | 'email' }[] = [
+export const ACCESSIBILITY_CONTACT: { label: TranslationKey; valueKey?: TranslationKey; value?: string; kind: 'name' | 'whatsapp' | 'email' }[] = [
   { label: 'a11y_contact_name', valueKey: 'a11y_contact_team', kind: 'name' },
-  { label: 'a11y_contact_phone', value: ACCESSIBILITY_PHONE, kind: 'phone' },
+  { label: 'a11y_contact_phone', value: ACCESSIBILITY_WHATSAPP, kind: 'whatsapp' },
   { label: 'a11y_contact_email', value: ACCESSIBILITY_EMAIL, kind: 'email' },
 ]
+
+/** The WhatsApp chat with the team, the inquiry pre-filled (a11y_whatsapp_message). */
+export const accessibilityWhatsAppLink = (message: string) => `${SUPPORT_WHATSAPP_LINK}?text=${encodeURIComponent(message)}`

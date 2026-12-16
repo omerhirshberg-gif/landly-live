@@ -15,7 +15,7 @@ import { isMonthKey, monthKeyOf } from '@/lib/usage/usageTypes'
 // report says so in `sources`. A document that names another project is
 // refused rather than shown as this environment's.
 export async function GET(request: Request) {
-  const authError = requireAdminAuth(request)
+  const authError = await requireAdminAuth(request)
   if (authError) return authError
 
   const requested = new URL(request.url).searchParams.get('month')

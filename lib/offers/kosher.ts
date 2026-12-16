@@ -114,7 +114,7 @@ export const kashrutOffered = <K extends string>(scopes: ReadonlySet<K | 'all'>,
 /** A sentence as text and numbers, so each platform isolates the numbers left-to-right (web `<bdi dir="ltr">`, native an LTR isolate). */
 export type KashrutPart = { text: string } | { num: number }
 export interface KashrutText { key: KashrutTextKey | 'count'; parts: KashrutPart[] }
-export type KashrutTextKey = 'branch_kosher' | 'branch_kosher_mehadrin' | 'card_kosher_some_mehadrin' | 'kosher_in_all' | 'kosher_in_of' | 'kosher_of_total' | 'kosher_count_many' | 'kosher_count_one' | 'card_kosher_partial' | 'card_kosher_mixed' | 'card_mehadrin_partial'
+export type KashrutTextKey = 'branch_kosher' | 'branch_kosher_mehadrin' | 'card_kosher_mehadrin' | 'card_kosher_some_mehadrin' | 'kosher_in_all' | 'kosher_in_of' | 'kosher_of_total' | 'kosher_count_many' | 'kosher_count_one' | 'card_kosher_partial' | 'card_kosher_mixed' | 'card_mehadrin_partial'
 
 /** `"Kosher in {kosher} of {total}"` with its numbers as parts. */
 export function fillKashrut(template: string, vars: Record<string, number>): KashrutPart[] {
@@ -177,11 +177,11 @@ export function kashrutRowText(row: KashrutRow): string {
 export function kashrutCardLine(s: KashrutSummary, t: (key: KashrutTextKey) => string): KashrutText {
   const text = (key: KashrutTextKey, vars: Record<string, number> = {}): KashrutText => ({ key, parts: fillKashrut(t(key), vars) })
   switch (s.tier) {
-    case 'mehadrin': return text('branch_kosher_mehadrin')
+    case 'mehadrin': return text('card_kosher_mehadrin')
     case 'kosher': return text('branch_kosher')
     // A card says only the levels, never a branch count ("Kosher · Mehadrin", not "Kosher Mehadrin in 13 of 42"): the count would be cut
     // off on a narrow card, and the offer page spells out the breakdown (kashrutHeaderRow).
     case 'kosher_mixed': return text('card_kosher_some_mehadrin')
-    case 'partial': return s.mehadrin === 0 ? text('branch_kosher') : s.mehadrin === s.kosher ? text('branch_kosher_mehadrin') : text('card_kosher_some_mehadrin')
+    case 'partial': return s.mehadrin === 0 ? text('branch_kosher') : s.mehadrin === s.kosher ? text('card_kosher_mehadrin') : text('card_kosher_some_mehadrin')
   }
 }

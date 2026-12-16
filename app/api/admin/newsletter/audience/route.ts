@@ -11,7 +11,7 @@ import { jsonError, NO_STORE, parseAudienceFilter } from '@/lib/newsletter/admin
 // includeList also names them (the admin's subscriber list), and `env` says which
 // Firebase project the list comes from so an empty DEV list can be explained.
 export async function GET(request: Request) {
-  const authError = requireAdminAuth(request)
+  const authError = await requireAdminAuth(request)
   if (authError) return authError
   const params = new URL(request.url).searchParams
   const filter = parseAudienceFilter({ kind: params.get('kind'), segment: params.get('segment'), lang: params.get('lang') })

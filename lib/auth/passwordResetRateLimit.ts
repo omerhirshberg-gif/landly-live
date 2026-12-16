@@ -20,9 +20,9 @@ export async function isPasswordResetRateLimited(request: Request): Promise<bool
   const entry = requestCounts.get(ip)
   if (!entry || now > entry.resetAt) {
     requestCounts.set(ip, { count: 1, resetAt: now + WINDOW_MS })
-    return isDurablyLimited({ scope: 'password-reset', key: ip, max: MAX_REQUESTS, windowMs: WINDOW_MS })
+    return isDurablyLimited({ scope: 'password-reset', key: ip, max: MAX_REQUESTS, windowMs: WINDOW_MS, failClosed: true })
   }
   entry.count += 1
   if (entry.count > MAX_REQUESTS) return true
-  return isDurablyLimited({ scope: 'password-reset', key: ip, max: MAX_REQUESTS, windowMs: WINDOW_MS })
+  return isDurablyLimited({ scope: 'password-reset', key: ip, max: MAX_REQUESTS, windowMs: WINDOW_MS, failClosed: true })
 }

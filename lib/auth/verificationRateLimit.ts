@@ -25,7 +25,7 @@ export async function isVerificationIpRateLimited(request: Request): Promise<boo
     entry.count += 1
     if (entry.count > MAX_PER_IP) return true
   }
-  return isDurablyLimited({ scope: 'verification-ip', key: ip, max: MAX_PER_IP, windowMs: WINDOW_MS })
+  return isDurablyLimited({ scope: 'verification-ip', key: ip, max: MAX_PER_IP, windowMs: WINDOW_MS, failClosed: true })
 }
 
 /** Records a send for `uid` and returns true if it should be refused instead. */
@@ -38,5 +38,5 @@ export async function isVerificationUidRateLimited(uid: string): Promise<boolean
     entry.count += 1
     entry.lastSentAt = now
   }
-  return isDurablyLimited({ scope: 'verification-uid', key: uid, max: MAX_PER_UID, windowMs: WINDOW_MS })
+  return isDurablyLimited({ scope: 'verification-uid', key: uid, max: MAX_PER_UID, windowMs: WINDOW_MS, failClosed: true })
 }

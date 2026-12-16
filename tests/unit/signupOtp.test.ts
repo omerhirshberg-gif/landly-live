@@ -260,8 +260,34 @@ describe('/api/auth/verify-signup-otp', () => {
   it('answers ok for an account a link or another tab already verified', async () => {
     mocks.getUser.mockResolvedValue({ uid: UID, email: EMAIL, emailVerified: true, providerData: [{ providerId: 'password' }] })
     const res = await verify('123456')
-    expect(await res.json()).toEqual({ ok: true, customToken: 'custom-token' })
+    expect(await res.json()).toEqual({ ok: true })
     expect(mocks.updateUser).not.toHaveBeenCalled()
+  })
+
+  // Regression: this branch once minted a token, so any valid ID token bought a fresh, permanent session.
+  it('never mints a token without a matching code', async () => {
+    const code = await started()
+    mocks.createCustomToken.mockClear()
+    expect((await verify(wrong(code))).status).toBe(400)
+
+    mocks.getUser.mockResolvedValue({ uid: UID, email: EMAIL, emailVerified: true, providerData: [{ providerId: 'password' }] })
+    for (const attempt of ['000000', wrong(code), code]) {
+      const body = await (await verify(attempt)).json()
+      expect(body, attempt).toEqual({ ok: true })
+    }
+    mocks.store = new MemoryFirestore()
+    expect(await (await verify('999999')).json()).toEqual({ ok: true })
+    expect(mocks.createCustomToken).not.toHaveBeenCalled()
+  })
+
+  it('tells a client with neither password nor token that the address is verified, on web and native', () => {
+    for (const path of ['components/auth/entrance/AuthScreen.tsx', 'landly-mobile/src/app/(auth)/login.tsx']) {
+      const src = readFileSync(path, 'utf8')
+      const handler = src.slice(src.indexOf('const handleOtpVerified'), src.indexOf('Back from the code'))
+      expect(handler, path).toContain('if (!password && !customToken)')
+      expect(handler, path).toContain('setVerifiedNotice(true)')
+    }
+    for (const lang of LANGS) expect(translations[lang].signupOtp_verifiedSignIn, lang).toBeTruthy()
   })
 })
 

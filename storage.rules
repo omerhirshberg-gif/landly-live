@@ -15,17 +15,19 @@ service firebase.storage {
   match /b/{bucket}/o {
 
     // Readable by anyone holding the download URL (it's an <img> src on the
-    // site and in the app). Only the member themselves may write it: signed
-    // in, email verified, a customer (not a business account — same test as
-    // isCustomer() in firestore.rules), an image, under 2MB. No deletes.
+    // site and in the app), but never listable: the object names are member
+    // uids. Only the member themselves may write it: signed in, email
+    // verified, a customer (not a business account — same test as isCustomer()
+    // in firestore.rules), a JPEG, PNG or WebP (no SVG), under 2MB. No deletes.
     match /avatars/{userId} {
-      allow read: if true;
+      allow get: if true;
+      allow list: if false;
       allow create, update: if request.auth != null
         && request.auth.uid == userId
         && request.auth.token.email_verified == true
         && !firestore.exists(/databases/(default)/documents/businesses/$(request.auth.uid))
         && request.resource.size < 2 * 1024 * 1024
-        && request.resource.contentType.matches('image/.*');
+        && request.resource.contentType in ['image/jpeg', 'image/png', 'image/webp'];
     }
 
     // Public (they're <img> srcs on perk cards); written only by the Admin SDK.

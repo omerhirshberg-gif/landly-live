@@ -9,6 +9,8 @@ import type { OtpChannel } from '@/lib/auth/otp'
  *
  * reauthRequired -- the email change needs the current password again
  * phoneInUse     -- the number is already on another member's account
+ * dailyLimit     -- no more codes today (for this member, this number or at all)
+ * countryNotSupported -- codes aren't sent to the number's country
  * delivery       -- the code couldn't be sent (WhatsApp/SMS provider refused)
  * invalid        -- an unknown kind of pending change to cancel
  * unauthorized   -- the session expired or was revoked
@@ -17,6 +19,8 @@ import type { OtpChannel } from '@/lib/auth/otp'
  */
 export type ContactChangeReason =
   | 'rateLimited'
+  | 'dailyLimit'
+  | 'countryNotSupported'
   | 'unauthorized'
   | 'reauthRequired'
   | 'notPasswordAccount'
@@ -45,7 +49,7 @@ export const CONTACT_CHANGE_TIMEOUT_MS = 15_000
 export const CONTACT_CHANGE_FAILED: ContactChangeFailure = { ok: false, reason: 'failed' }
 
 const KNOWN_REASONS = new Set<string>([
-  'rateLimited', 'unauthorized', 'reauthRequired', 'notPasswordAccount', 'invalidEmail', 'sameEmail', 'emailInUse',
+  'rateLimited', 'dailyLimit', 'countryNotSupported', 'unauthorized', 'reauthRequired', 'notPasswordAccount', 'invalidEmail', 'sameEmail', 'emailInUse',
   'invalidPhone', 'samePhone', 'phoneInUse', 'delivery', 'noPending', 'invalidCode', 'expired', 'tooManyAttempts', 'invalid',
 ])
 
@@ -183,6 +187,8 @@ export function contactChangeErrorKey(reason: ContactChangeReason, kind: 'email'
   if (kind === 'email' && reason === 'tooManyAttempts') return 'contact_err_tooManyAttempts_email'
   switch (reason) {
     case 'rateLimited': return 'contact_err_rateLimited'
+    case 'dailyLimit': return 'contact_err_dailyLimit'
+    case 'countryNotSupported': return 'contact_err_countryNotSupported'
     case 'unauthorized': return 'contact_err_session'
     case 'reauthRequired': return 'contact_err_reauth'
     case 'invalidEmail': return 'contact_err_invalidEmail'

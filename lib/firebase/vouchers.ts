@@ -49,6 +49,8 @@ export interface VoucherDocument {
   redeemToken: string | null
   status: VoucherStatus
   takenAt: Date | null
+  /** When the order confirmation (the written disclosure) was sent; the cancellation period runs from it. */
+  disclosureSentAt?: Date | null
   redeemedAt: Date | null
   // Set by the payment webhook from the order's validityDays; null only for
   // vouchers issued before validity periods existed.
@@ -122,6 +124,7 @@ function toDoc(data: Record<string, unknown>): VoucherDocument {
     redeemToken: typeof data.redeemToken === 'string' && REDEEM_TOKEN_PATTERN.test(data.redeemToken) ? data.redeemToken : null,
     status: parseVoucherStatus(data.status),
     takenAt: data.takenAt instanceof Timestamp ? data.takenAt.toDate() : null,
+    disclosureSentAt: data.disclosureSentAt instanceof Timestamp ? data.disclosureSentAt.toDate() : null,
     redeemedAt: data.redeemedAt instanceof Timestamp ? data.redeemedAt.toDate() : null,
     expiresAt: data.expiresAt instanceof Timestamp ? data.expiresAt.toDate() : null,
     redemptionTerms: normalizeRedemptionTerms(data.redemptionTerms),

@@ -54,7 +54,7 @@ function badRequest(message: string) {
 }
 
 export async function GET(request: Request) {
-  const authError = requireAdminAuth(request)
+  const authError = await requireAdminAuth(request)
   if (authError) return authError
 
   const businessUid = new URL(request.url).searchParams.get('businessUid')
@@ -102,7 +102,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const authError = requireAdminAuth(request)
+  const authError = await requireAdminAuth(request)
   if (authError) return authError
   const adminDb = getAdminDb()
 

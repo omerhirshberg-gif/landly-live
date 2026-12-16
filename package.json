@@ -16,7 +16,7 @@
     "start": "next start",
     "mobile": "npm --prefix landly-mobile start",
     "test": "vitest run --exclude 'tests/emulator/**'",
-    "test:emulator": "firebase emulators:exec --config firebase.test.json --project demo-landly-payments --only firestore \"vitest run tests/emulator --no-file-parallelism\"",
+    "test:emulator": "firebase emulators:exec --config firebase.test.json --project demo-landly-payments --only firestore,storage \"vitest run tests/emulator --no-file-parallelism\"",
     "typecheck": "tsc --noEmit --incremental false",
     "sync:dev": "npx --yes esbuild@0.28.2 scripts/mirror-raayonit-from-prod.mts --bundle --platform=node --format=esm --packages=external --alias:@=. --alias:server-only=./scripts/lib/emptyModule.mjs --outfile=node_modules/.cache/mirror-raayonit.mjs --log-level=error && node node_modules/.cache/mirror-raayonit.mjs",
     "check:apple": "node scripts/check-apple-oauth.mjs",

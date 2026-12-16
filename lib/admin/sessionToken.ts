@@ -1,5 +1,6 @@
 import 'server-only'
 import { createHmac, timingSafeEqual } from 'node:crypto'
+import { getAdminDb } from '@/lib/firebase/admin'
 
 // Signed, expiring credential issued by /api/admin/verify-password after a
 // correct ADMIN_PASSWORD check (see checkAdminPassword.ts, unchanged), so
@@ -12,10 +13,10 @@ import { createHmac, timingSafeEqual } from 'node:crypto'
 // The browser holds it in an httpOnly cookie (ADMIN_SESSION_COOKIE), which
 // page scripts can't read and every same-origin admin call carries: "Stay
 // logged in" makes it last REMEMBER_TTL_MS, otherwise SESSION_TTL_MS. The
-// cookie's Max-Age and the token's own exp always match. Sessions have no
-// server-side store, so the shorter 7-day "remember" window and rotating
-// ADMIN_SESSION_SECRET (which ends every session at once) are the only ways
-// a stolen cookie stops working.
+// cookie's Max-Age and the token's own exp always match. A token also carries
+// when it was issued (iat). Logging out stamps adminSessionState/current with
+// the time (revokeAdminSessions), and every token issued up to then is refused
+// at once, stolen copies included; rotating ADMIN_SESSION_SECRET does the same.
 export const SESSION_TTL_MS = 12 * 60 * 60 * 1000
 export const REMEMBER_TTL_MS = 7 * 24 * 60 * 60 * 1000
 export const ADMIN_SESSION_COOKIE = 'landly_admin_session'
@@ -35,7 +36,7 @@ export function issueAdminSessionToken(remember = false, now = Date.now()): stri
   const secret = getSecret()
   if (!secret) throw new Error('ADMIN_SESSION_SECRET is not configured.')
 
-  const payload = { exp: now + (remember ? REMEMBER_TTL_MS : SESSION_TTL_MS) }
+  const payload = { iat: now, exp: now + (remember ? REMEMBER_TTL_MS : SESSION_TTL_MS) }
   const payloadB64 = Buffer.from(JSON.stringify(payload)).toString('base64url')
   return `${payloadB64}.${sign(payloadB64, secret)}`
 }
@@ -60,8 +61,8 @@ export function adminSessionFromCookies(cookieHeader: string | null): string | n
   return null
 }
 
-/** When a valid token expires (ms), or null when it isn't valid. */
-export function adminSessionExpiry(token: string | null | undefined): number | null {
+/** Signature and expiry only: no revocation check. Authorize with verifyAdminSessionToken. */
+function readToken(token: string | null | undefined): { iat: number; exp: number } | null {
   const secret = getSecret()
   if (!secret || !token) return null
 
@@ -76,12 +77,44 @@ export function adminSessionExpiry(token: string | null | undefined): number | n
 
   try {
     const payload = JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf8'))
-    return typeof payload.exp === 'number' && payload.exp > Date.now() ? payload.exp : null
+    if (typeof payload.exp !== 'number' || payload.exp <= Date.now()) return null
+    // A token from before iat existed counts as issued at 0: the first logout ends it.
+    return { iat: typeof payload.iat === 'number' ? payload.iat : 0, exp: payload.exp }
   } catch {
     return null
   }
 }
 
-export function verifyAdminSessionToken(token: string | null | undefined): boolean {
-  return adminSessionExpiry(token) !== null
+/** When a well-signed, unexpired token expires (ms), or null. Says nothing about revocation. */
+export function adminSessionExpiry(token: string | null | undefined): number | null {
+  return readToken(token)?.exp ?? null
+}
+
+// Server-only (the catch-all deny in firestore.rules), one per project.
+const stateRef = () => getAdminDb().collection('adminSessionState').doc('current')
+
+/** The revocation state couldn't be read, so no session can be trusted right now. */
+export class AdminSessionCheckError extends Error {}
+
+/**
+ * Whether the token is a live admin session: signed, unexpired and issued after
+ * the last logout. Throws AdminSessionCheckError when Firestore can't say.
+ * A forged or expired token is refused without a read.
+ */
+export async function verifyAdminSessionToken(token: string | null | undefined): Promise<boolean> {
+  const session = readToken(token)
+  if (!session) return false
+  let revokedBefore: unknown
+  try {
+    revokedBefore = (await stateRef().get()).get('revokedBefore')
+  } catch (err) {
+    console.error('admin session revocation check unavailable', (err as { code?: unknown })?.code ?? 'unknown')
+    throw new AdminSessionCheckError()
+  }
+  return typeof revokedBefore !== 'number' || session.iat > revokedBefore
+}
+
+/** Ends every admin session issued up to `now`. */
+export async function revokeAdminSessions(now = Date.now()): Promise<void> {
+  await stateRef().set({ revokedBefore: now })
 }

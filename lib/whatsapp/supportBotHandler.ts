@@ -100,11 +100,18 @@ export async function handleInboundEvent(event: InboundEvent, now = Date.now()):
   if (now - event.at > CUSTOMER_SERVICE_WINDOW_MS) return
 
   const conversationRef = db.collection('whatsappConversations').doc(event.waId)
+  const phone = `+${event.waId}`
   const [conversation, members] = await Promise.all([
     conversationRef.get(),
-    db.collection('users').where('phone', '==', `+${event.waId}`).limit(1).get(),
+    db.collection('users').where('phone', '==', phone).limit(10).get(),
   ])
-  const member = members.empty ? undefined : members.docs[0]
+  // A member can type any number into their own profile, so a match on `phone`
+  // only says the number is on file (isMember: which menu copy to show). Whose
+  // chat this is -- name, email, uid, profile writes -- takes a number that
+  // member proved with a code: phoneVerified, and the same number in the
+  // server-only verifiedPhone (`phone` can be rewritten after verifying).
+  // Anyone else is a guest.
+  const member = members.docs.find((doc) => doc.get('phoneVerified') === true && doc.get('verifiedPhone') === phone)
   const firstName = nonEmpty(member?.get('firstName'))
   const memberName = nonEmpty(member?.get('displayName')) ?? firstName
   const storedStatus = conversation.get('status')
@@ -116,7 +123,7 @@ export async function handleInboundEvent(event: InboundEvent, now = Date.now()):
     lang: botLanguage(picked, profileLang),
     origin: applicationOrigin(),
     memberFirstName: firstName,
-    isMember: !!member,
+    isMember: !members.empty,
     // Every chat picks its own language once, whatever the member's profile says.
     needsLanguage: !isBotLanguage(picked),
     status: isConversationStatus(storedStatus) ? storedStatus : undefined,
@@ -161,6 +168,9 @@ export async function handleInboundEvent(event: InboundEvent, now = Date.now()):
     ...(clear && conversation.get('teamNudgeAt') !== undefined ? { teamNudgeAt: clear } : {}),
     ...(member ? { uid: member.id } : {}),
     ...(memberName ? { memberName } : {}),
+    // A chat bound to a member before this rule, or whose member gave the number up, is unbound.
+    ...(!member && clear && conversation.get('uid') !== undefined ? { uid: clear } : {}),
+    ...(!memberName && clear && conversation.get('memberName') !== undefined ? { memberName: clear } : {}),
     ...(event.name ? { profileName: event.name } : {}),
     ...(event.phoneNumberId ? { phoneNumberId: event.phoneNumberId } : {}),
     ...(event.kind === 'text' ? { lastText: event.text.slice(0, 1000) } : {}),

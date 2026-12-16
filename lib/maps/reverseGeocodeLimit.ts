@@ -13,6 +13,6 @@ export function createIpRateLimiter(max: number, scope = 'geo-reverse'): (reques
   return async (request) => {
     const key = clientIp(request)
     if (counter.hit(key) > max) return true
-    return isDurablyLimited({ scope, key, max, windowMs: WINDOW_MS })
+    return isDurablyLimited({ scope, key, max, windowMs: WINDOW_MS, failClosed: true })
   }
 }

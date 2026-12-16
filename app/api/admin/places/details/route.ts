@@ -6,7 +6,7 @@ import { isPlacesSessionToken } from '@/lib/maps/placesSession'
 // The picked suggestion as a GeoAddress (address, short address and city in
 // all five languages, coordinates); it ends the autocomplete session.
 export async function POST(request: Request) {
-  const authError = requireAdminAuth(request)
+  const authError = await requireAdminAuth(request)
   if (authError) return authError
   if (!isMapsConfigured()) return NextResponse.json({ error: 'Address search is not configured.' }, { status: 503 })
 

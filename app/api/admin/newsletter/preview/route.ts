@@ -8,7 +8,7 @@ import { newsletterLang } from '@/lib/newsletter/unsubscribeCopy'
 // by the sender's own renderer, from whatever has been typed so far (nothing
 // is required, nothing is stored or sent).
 export async function POST(request: Request) {
-  const authError = requireAdminAuth(request)
+  const authError = await requireAdminAuth(request)
   if (authError) return authError
   const raw = await readJson(request)
   if (!raw) return jsonError('invalid_body', 400)
