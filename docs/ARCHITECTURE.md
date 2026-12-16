@@ -95,7 +95,7 @@ The rule file ends with a default deny (`match /{document=**}`). Access is deny-
 
 | Group | Collections | Access model |
 |---|---|---|
-| Member data | `users`, `users/{uid}/pushTokens`, `users/{uid}/sessions`, `vouchers`, `orders` | owner reads and limited writes, keyed by auth UID; email, phone and pending changes are server-only fields |
+| Member data | `users`, `users/{uid}/pushTokens` (server-written), `users/{uid}/sessions`, `vouchers`, `orders` | owner reads and limited writes, keyed by auth UID; email, phone and pending changes are server-only fields |
 | Order internals | `orders/{orderId}/internal` | server-only |
 | Public catalogue | `offers`, `businesses` | read per rules; writes through Admin routes |
 | Auth state | `passkeys`, `webauthnChallenges`, `phoneVerifications`, `signupEmailVerifications`, `emailChangeRequests`, `adminLoginThrottle`, `rateLimits` | server-only |

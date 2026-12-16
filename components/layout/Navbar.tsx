@@ -14,6 +14,7 @@ import { useScrollSpy } from '@/lib/useScrollSpy'
 import { useBodyScrollLock } from '@/lib/useBodyScrollLock'
 import { auth } from '@/lib/firebase/config'
 import { endWebSession } from '@/lib/account/webSession'
+import { unregisterWebPushBeforeSignOut } from '@/lib/push/webPush'
 import { updateUserLanguage } from '@/lib/firebase/users'
 import type { Lang } from '@/lib/i18n/translations'
 import { LANGUAGES } from '@/lib/i18n/languages'
@@ -78,6 +79,7 @@ export default function Navbar() {
   const handleSignOut = async () => {
     closeMobileMenu()
     // This browser leaves the member's device list (Privacy & Security › Sessions).
+    await unregisterWebPushBeforeSignOut(auth.currentUser)
     if (auth.currentUser) await endWebSession(auth.currentUser.uid)
     await signOut(auth)
     router.push('/')

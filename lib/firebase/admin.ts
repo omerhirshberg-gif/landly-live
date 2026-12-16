@@ -2,6 +2,7 @@ import 'server-only'
 import { cert, getApps, initializeApp, type App } from 'firebase-admin/app'
 import { getAuth, type Auth } from 'firebase-admin/auth'
 import { getFirestore, type Firestore } from 'firebase-admin/firestore'
+import { getMessaging, type Messaging } from 'firebase-admin/messaging'
 import { getStorage } from 'firebase-admin/storage'
 import { assertAdminCredentials, currentFirebaseDeployTarget } from './envGuard'
 
@@ -46,6 +47,11 @@ export function getAdminAuth(): Auth {
 
 export function getAdminDb(): Firestore {
   return getFirestore(getAdminApp())
+}
+
+/** FCM for Android and web push, on the same env-guarded app, so each deployment sends through its own Firebase project. */
+export function getAdminMessaging(): Messaging {
+  return getMessaging(getAdminApp())
 }
 
 /** The Firebase project the Admin service account belongs to (DEV or PROD; see envGuard.ts). */

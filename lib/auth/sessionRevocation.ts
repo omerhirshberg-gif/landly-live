@@ -1,6 +1,7 @@
 import 'server-only'
 import { Timestamp } from 'firebase-admin/firestore'
 import { getAdminAuth, getAdminDb } from '@/lib/firebase/admin'
+import { removeAllPushTokensSafely } from '@/lib/push/pushTokens.server'
 
 // Ends every session a member has: "Sign out of all devices" and a verified
 // email change. Revoking the refresh tokens is enough for the API routes
@@ -15,6 +16,7 @@ export async function revokeMemberSessions(uid: string): Promise<void> {
   await getAdminAuth().revokeRefreshTokens(uid)
   await syncSessionCutoff(uid, Math.floor(Date.now() / 1000) * 1000)
   await clearSessionList(uid)
+  await removeAllPushTokensSafely(getAdminDb(), uid)
 }
 
 /**

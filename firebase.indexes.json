@@ -97,6 +97,12 @@
   ],
   "fieldOverrides": [
     {
+      "collectionGroup": "pushDeliveries",
+      "fieldPath": "expiresAt",
+      "ttl": true,
+      "indexes": []
+    },
+    {
       "collectionGroup": "webauthnChallenges",
       "fieldPath": "expiresAt",
       "ttl": true,

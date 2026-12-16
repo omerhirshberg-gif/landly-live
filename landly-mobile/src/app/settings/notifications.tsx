@@ -3,14 +3,14 @@ import { SafeAreaView } from 'react-native-safe-area-context'
 import { useAuth } from '@shared/firebase/useAuth'
 import { useMemberProfile } from '@shared/firebase/useMemberProfile'
 import MarketingToggle from '../../components/MarketingToggle'
+import PushToggle from '../../components/PushToggle'
 import ScreenHeader from '../../components/ScreenHeader'
 import { SettingsGroup } from '../../components/SettingsRow'
 import { useLang } from '../../i18n/LangProvider'
 import { colors } from '../../theme'
 
-// Notifications (web: app/settings/notifications/page.tsx). Marketing emails
-// only for now: the app has no push in v1, so the website's push switch joins
-// this card together with native push delivery.
+// Notifications (web: app/settings/notifications/page.tsx): push on this
+// phone, then marketing emails. The two choices are independent.
 export default function NotificationsScreen() {
   const { t } = useLang()
   const { user } = useAuth()
@@ -22,7 +22,8 @@ export default function NotificationsScreen() {
       <ScrollView showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false} contentContainerStyle={styles.content} contentInsetAdjustmentBehavior="automatic">
         {user && (
           <SettingsGroup>
-            <MarketingToggle key={user.uid} user={user} optIn={profile ? profile.marketingOptIn : null} />
+            <PushToggle key={`push-${user.uid}`} user={user} />
+            <MarketingToggle key={`marketing-${user.uid}`} user={user} optIn={profile ? profile.marketingOptIn : null} />
           </SettingsGroup>
         )}
       </ScrollView>

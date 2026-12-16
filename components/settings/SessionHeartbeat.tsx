@@ -5,6 +5,8 @@ import { usePathname } from 'next/navigation'
 import { useAuth } from '@/lib/firebase/useAuth'
 import { useInAdminPortal } from '@/lib/admin/adminPortalFlag'
 import { beatWebSession } from '@/lib/account/webSession'
+import { refreshWebPush } from '@/lib/push/webPush'
+import { useLang } from '@/lib/i18n/useLang'
 
 // Keeps this browser's row in Privacy & Security › Sessions fresh while a
 // verified member is signed in: on load and whenever the tab comes back into
@@ -12,6 +14,7 @@ import { beatWebSession } from '@/lib/account/webSession'
 // aren't members, so their portals never write one. Renders nothing.
 export default function SessionHeartbeat() {
   const { user } = useAuth()
+  const { lang } = useLang()
   const pathname = usePathname() ?? ''
   // The admin portal's real URL is a secret prefix; its shell raises a flag instead (lib/admin/adminPortalFlag.ts).
   const inAdmin = useInAdminPortal()
@@ -27,6 +30,13 @@ export default function SessionHeartbeat() {
     document.addEventListener('visibilitychange', onVisible)
     return () => document.removeEventListener('visibilitychange', onVisible)
   }, [uid])
+
+  // A browser with push on keeps its token (and the language it is written in) fresh the same way.
+  const member = uid ? user : null
+  useEffect(() => {
+    if (!member) return
+    void refreshWebPush(member, lang)
+  }, [member, lang])
 
   return null
 }

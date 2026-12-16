@@ -1,18 +1,22 @@
 import { describe, expect, it } from 'vitest'
-import { pushSwitchState, type PushPermission, type PushSwitchState } from '@/lib/push/pushPreference'
+import { pushRowState, type PushPermission, type PushRowState, type PushSupport } from '@/lib/push/pushPreference'
 
-describe('pushSwitchState', () => {
-  const cases: [boolean, PushPermission, PushSwitchState][] = [
-    [false, 'unsupported', { on: false, tap: 'none', notice: 'unsupported' }],
-    [true, 'unsupported', { on: false, tap: 'none', notice: 'unsupported' }],
-    [false, 'denied', { on: false, tap: 'none', notice: 'blocked' }],
-    [true, 'denied', { on: false, tap: 'none', notice: 'blocked' }],
-    [false, 'default', { on: false, tap: 'request', notice: null }],
-    [true, 'default', { on: false, tap: 'request', notice: null }],
-    [false, 'granted', { on: false, tap: 'enable', notice: null }],
-    [true, 'granted', { on: true, tap: 'disable', notice: null }],
+describe('pushRowState', () => {
+  const cases: [boolean | null, PushSupport, PushPermission, boolean, PushRowState][] = [
+    [null, 'supported', 'granted', true, 'hidden'],
+    [false, 'supported', 'granted', true, 'hidden'],
+    [false, 'ios-install', 'unsupported', false, 'hidden'],
+    [true, 'unsupported', 'granted', true, 'hidden'],
+    [true, 'supported', 'unsupported', false, 'hidden'],
+    [true, 'ios-install', 'unsupported', false, 'install'],
+    [true, 'supported', 'denied', false, 'blocked'],
+    [true, 'supported', 'denied', true, 'blocked'],
+    [true, 'supported', 'default', false, 'off'],
+    [true, 'supported', 'default', true, 'off'],
+    [true, 'supported', 'granted', false, 'off'],
+    [true, 'supported', 'granted', true, 'on'],
   ]
-  it.each(cases)('optIn %s, permission %s', (optIn, permission, expected) => {
-    expect(pushSwitchState(optIn, permission)).toEqual(expected)
+  it.each(cases)('enabled %s, %s, permission %s, registered %s -> %s', (enabled, support, permission, registered, expected) => {
+    expect(pushRowState({ enabled, support, permission, registered })).toBe(expected)
   })
 })

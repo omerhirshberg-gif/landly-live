@@ -10,7 +10,7 @@ import { isDurablyLimited } from '@/lib/auth/durableRateLimit.server'
 // Email/phone changes from the profile share one budget across their routes.
 // The passkey Settings routes (add, list, remove) share one too.
 const WINDOW_MS = 60 * 1000
-const limits = { payment: 10, business: 60, sessions: 5, contact: 10, passkeys: 20, wallet: 10, balance: 10 } as const
+const limits = { payment: 10, business: 60, sessions: 5, contact: 10, passkeys: 20, wallet: 10, balance: 10, push: 30 } as const
 // Scopes that start a payment or send a code are refused when Firestore can't hold the count.
 const FAIL_CLOSED = new Set<keyof typeof limits>(['payment', 'contact'])
 const counters = Object.fromEntries(Object.keys(limits).map((scope) => [scope, createWindowCounter(WINDOW_MS)])) as Record<keyof typeof limits, ReturnType<typeof createWindowCounter>>

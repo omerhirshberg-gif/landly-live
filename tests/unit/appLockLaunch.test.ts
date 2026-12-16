@@ -89,7 +89,7 @@ describe('launch wiring', () => {
     const expiry = launch.indexOf('if (launchSession && entryExpired(lastEntry, Date.now())) {')
     expect(expiry).toBeGreaterThan(-1)
     // The sign-out comes before `enabledFor` is set for this uid, so `known` stays false until it lands.
-    expect(launch.slice(expiry)).toMatch(/^[^]*?setPrefillEmail\(auth\.currentUser\?\.email \?\? null\)\s*signOut\(auth\)\.catch\(proceed\)\s*return/)
+    expect(launch.slice(expiry)).toMatch(/^[^]*?setPrefillEmail\(auth\.currentUser\?\.email \?\? null\)\s*unregisterPushBeforeSignOut\(auth\.currentUser\)\s*\.then\(\(\) => signOut\(auth\)\)\s*\.catch\(proceed\)\s*return/)
     expect(launch.slice(expiry)).toMatch(/^[^]*?return\s*}\s*proceed\(\)/)
     expect(lock).toContain("const known = !loading && (!uid || !APP_LOCK_SUPPORTED || enabledFor?.uid === uid)")
   })

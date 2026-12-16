@@ -1,3 +1,4 @@
+import { forgetPush } from '../../lib/push/pushDevice'
 import { useEffect, useState } from 'react'
 import { Linking, Platform, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
@@ -202,6 +203,7 @@ function Sessions({ user }: { user: User }) {
     // An already-revoked session has nothing left to end here either.
     if (outcome === 'done' || outcome === 'unauthorized') {
       forgetSessionWrite()
+      await forgetPush(user.uid)
       await clearForSignOutEverywhere()
       await signOut(auth).catch(() => {})
       return

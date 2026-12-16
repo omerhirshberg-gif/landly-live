@@ -15,6 +15,11 @@ import { legalReviewed, markLegalReviewed } from '@shared/legal/legalReview'
 import { requestWelcomeEmail } from '@shared/auth/requestWelcomeEmail'
 import { useAuth } from '@shared/firebase/useAuth'
 import type { Lang, TranslationKey } from '@shared/i18n/translations'
+import { fetchPushEnabled } from '@shared/push/pushClient'
+import { pushRowState, type PushRowState } from '@shared/push/pushPreference'
+import { readNotificationPermission } from '../../lib/push/notificationPermission'
+import { enablePush, isPushRegistered } from '../../lib/push/pushDevice'
+import NotificationsStep from './NotificationsStep'
 import AppText from '../../components/AppText'
 import Button from '../../components/Button'
 import CountryOfOriginList from '../../components/CountryOfOriginList'
@@ -50,6 +55,7 @@ const TITLES: Partial<Record<OnboardingStep, { title: TranslationKey; subtitle: 
   persona: { title: 'onb_persona_title', subtitle: 'onb_persona_subtitle' },
   origin: { title: 'onb_origin_title', subtitle: 'onb_origin_subtitle' },
   phone: { title: 'onb_phone_title', subtitle: 'onb_phone_subtitle' },
+  notifications: { title: 'onb_notif_title', subtitle: 'onb_notif_subtitle' },
 }
 
 // Below this window height the subtitles go, as they do whenever the keyboard is up.
@@ -61,10 +67,10 @@ const STAGE_PAD_Y = 12
 
 // Post-sign-in onboarding (native counterpart of components/auth/onboarding/
 // OnboardingWizard.tsx): welcome, language, persona, country of origin,
-// WhatsApp number and a celebration, one card at a time (the shared notifications card is skipped here: no push in v1). It only runs for a
+// WhatsApp number, notifications (only while push is on for this deployment) and a celebration, one card at a time. It only runs for a
 // signed-in, verified member who hasn't finished it — the sign-in gate stays
 // closed (`onboarding`) until "Let's explore" — so the answers are saved with
-// a single update when the phone card is left. Step order:
+// a single update when the last card before the celebration is left. Step order:
 // lib/auth/onboarding.ts; motion: lib/brand/onboardingMotion.ts. The card on
 // screen and the answers so far are kept on the device (`draft` is what was
 // there when the wizard opened), so an app restart resumes the same card.
@@ -115,7 +121,19 @@ export default function OnboardingWizard({
   )
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
   const [error, setError] = useState<string | null>(null)
-  const [busy, setBusy] = useState<'later' | 'explore' | null>(null)
+  const [busy, setBusy] = useState<'enable' | 'later' | 'explore' | null>(null)
+  // The notifications card exists only where push does; asked for up front, so the phone card knows what follows it.
+  const [push, setPush] = useState<PushRowState>('hidden')
+  const [pushFailed, setPushFailed] = useState(false)
+  useEffect(() => {
+    let current = true
+    void Promise.all([fetchPushEnabled(API_BASE_URL), readNotificationPermission(), isPushRegistered(uid)]).then(([enabled, permission, registered]) => {
+      if (current) setPush(pushRowState({ enabled, support: 'supported', permission, registered }))
+    })
+    return () => {
+      current = false
+    }
+  }, [uid])
   const [phoneBusy, setPhoneBusy] = useState(false)
   // The 6-digit code sheet for the number being verified (Continue on the phone card).
   const [otp, setOtp] = useState<{ target: OtpTarget; resendIn: number } | null>(null)
@@ -174,9 +192,8 @@ export default function OnboardingWizard({
 
   const advance = () => {
     const target = nextStep(step)
-    // Push notifications are not part of the app's first release: the card after the phone number is skipped, so no
-    // permission prompt is shown and the profile is saved with notifications off.
-    if (target === 'notifications') {
+    // Push is off for this deployment, or this runtime has none: there is no card to show.
+    if (target === 'notifications' && push === 'hidden') {
       setBusy('later')
       void finish(false)
       return
@@ -319,6 +336,27 @@ export default function OnboardingWizard({
     }
   }
 
+  const handleEnable = async () => {
+    const user = auth.currentUser
+    if (!user) return
+    setBusy('enable')
+    setPushFailed(false)
+    const result = push === 'on' ? 'on' : await enablePush(user, lang, t)
+    if (result === 'on') {
+      setPush('on')
+      await finish(true)
+      return
+    }
+    if (result === 'blocked') setPush('blocked')
+    setPushFailed(result === 'error')
+    setBusy(null)
+  }
+
+  const handleLater = () => {
+    setBusy('later')
+    void finish(false)
+  }
+
   const handleExplore = () => {
     setBusy('explore')
     onComplete()
@@ -417,6 +455,9 @@ export default function OnboardingWizard({
           </Pressable>
         </View>,
       ]
+    }
+    if (step === 'notifications') {
+      return [intro, <NotificationsStep key="body" state={push} busy={busy === 'enable' || busy === 'later' ? busy : null} failed={pushFailed} onEnable={() => void handleEnable()} onLater={handleLater} />]
     }
     return [intro]
   }

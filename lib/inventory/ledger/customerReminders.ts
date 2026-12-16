@@ -4,6 +4,7 @@ import { getAdminAuth } from '@/lib/firebase/admin'
 import { applicationOrigin, isValidLang } from '@/lib/auth/requestContext'
 import { emailConfigProblem, sendBrandedEmail } from '@/lib/email/brandedEmail'
 import { translations } from '@/lib/i18n/translations'
+import { notifyVoucherExpiring } from '@/lib/push/events.server'
 
 // Reminds a member 30 and 7 days before a Raayonit voucher of theirs expires. Marked on the wallet voucher
 // (expiryReminders.d30 / d7) once sent, so a re-run never mails twice. Always the neutral multi-chain wording: it never names
@@ -30,6 +31,8 @@ export async function sendExpiryReminders(db: Firestore, now: Timestamp = Timest
     const v = doc.data()
     const which = v.expiresAt instanceof Timestamp ? dueReminder(v.expiresAt.toMillis(), now.toMillis(), v.expiryReminders) : null
     if (!which || typeof v.userId !== 'string') { skipped++; continue }
+    // Before the email's own checks: a member with push on hears of it even when mail is down. Sent once per window.
+    await notifyVoucherExpiring(db, v.userId, doc.id, which)
     if (problem) { skipped++; continue }
     try {
       const [user, profile] = await Promise.all([getAdminAuth().getUser(v.userId), db.collection('users').doc(v.userId).get()])

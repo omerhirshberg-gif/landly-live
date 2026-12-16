@@ -8,6 +8,7 @@
     { "path": "/api/cron/raayonit-mirror-retry", "schedule": "*/10 * * * *" },
     { "path": "/api/cron/inventory-release", "schedule": "*/5 * * * *" },
     { "path": "/api/cron/inventory-daily", "schedule": "0 5 * * *" },
-    { "path": "/api/cron/vercel-usage", "schedule": "0 3 * * *" }
+    { "path": "/api/cron/vercel-usage", "schedule": "0 3 * * *" },
+    { "path": "/api/cron/push-receipts", "schedule": "*/30 * * * *" }
   ]
 }

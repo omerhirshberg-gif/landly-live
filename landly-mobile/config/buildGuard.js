@@ -112,4 +112,36 @@ function assertBuildEnvironment(input) {
   }
 }
 
-module.exports = { PROD_PROJECT, DEV_PROJECT, PROD_API_ORIGIN, PROFILE_PROJECT, UPDATE_PROFILES, guardProblems, assertBuildEnvironment, isEasUpdateCommand, resolveProfile }
+/**
+ * Android push: the app's FCM token is minted by the project in google-services.json, and the server sends with its own
+ * project's service account, so a file from the other environment would build fine and never receive anything. Checked
+ * on the EAS builder for Android, where the file variable GOOGLE_SERVICES_JSON is a path on disk (it is not available
+ * to the config evaluation on a developer's machine, or to iOS builds and updates, which don't use it).
+ */
+function googleServicesProblems({ profile, platform, onBuilder, path, packageName, readFile }) {
+  if (!profile || !onBuilder || platform !== 'android') return []
+  const expected = PROFILE_PROJECT[profile]
+  if (!expected) return []
+  if (!path) return [`profile "${profile}" needs the GOOGLE_SERVICES_JSON file variable (google-services.json of "${expected}") for Android push`]
+  let json
+  try {
+    json = JSON.parse(readFile(path))
+  } catch {
+    return [`profile "${profile}": GOOGLE_SERVICES_JSON is not a readable google-services.json`]
+  }
+  const problems = []
+  const projectId = json?.project_info?.project_id
+  if (projectId !== expected) problems.push(`profile "${profile}" must use the google-services.json of "${expected}", but GOOGLE_SERVICES_JSON is from "${projectId || '(unknown)'}"`)
+  const packages = (Array.isArray(json?.client) ? json.client : []).map((c) => c?.client_info?.android_client_info?.package_name)
+  if (packageName && !packages.includes(packageName)) problems.push(`profile "${profile}": GOOGLE_SERVICES_JSON has no Android app registered for ${packageName}`)
+  return problems
+}
+
+function assertGoogleServices(input) {
+  const problems = googleServicesProblems(input)
+  if (problems.length) {
+    throw new Error(`EAS build environment guard failed:\n - ${problems.join('\n - ')}\nSee docs/push-notifications.md.`)
+  }
+}
+
+module.exports = { googleServicesProblems, assertGoogleServices, PROD_PROJECT, DEV_PROJECT, PROD_API_ORIGIN, PROFILE_PROJECT, UPDATE_PROFILES, guardProblems, assertBuildEnvironment, isEasUpdateCommand, resolveProfile }

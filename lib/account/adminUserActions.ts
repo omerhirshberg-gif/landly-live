@@ -1,3 +1,4 @@
+import { removeAllPushTokensSafely } from '@/lib/push/pushTokens.server'
 import 'server-only'
 import { Timestamp, type Firestore } from 'firebase-admin/firestore'
 import type { Auth } from 'firebase-admin/auth'
@@ -55,5 +56,6 @@ export async function changeUserStatus(
       targetType: 'user', targetId: uid, before: { status: before }, after: { status: next }, note,
     })
   })
+  if (disabled) await removeAllPushTokensSafely(db, uid)
   return { before, after: next }
 }

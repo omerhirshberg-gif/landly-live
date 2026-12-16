@@ -17,7 +17,7 @@
 // `expo start` and a full reload of the app, not just Fast Refresh.
 const fs = require('fs')
 const path = require('path')
-const { assertBuildEnvironment, resolveProfile } = require('./config/buildGuard')
+const { assertBuildEnvironment, assertGoogleServices, resolveProfile } = require('./config/buildGuard')
 
 // .env.local is read after .env and wins, as in Next.js -- that's where the
 // landly-dev (staging) project lives for local development, so Expo and
@@ -79,6 +79,18 @@ assertBuildEnvironment({
   messagingSenderId: firebaseValue('MESSAGING_SENDER_ID'),
 })
 
+// Android push needs the environment's google-services.json, which is never in the repo: EAS provides it as the file
+// variable GOOGLE_SERVICES_JSON (a path). Local Android builds may set the same variable.
+const googleServicesFile = process.env.GOOGLE_SERVICES_JSON || undefined
+assertGoogleServices({
+  profile: buildProfile,
+  platform: process.env.EAS_BUILD_PLATFORM,
+  onBuilder: process.env.EAS_BUILD === 'true',
+  path: googleServicesFile,
+  packageName: 'com.amitbd.landlyapp',
+  readFile: (file) => fs.readFileSync(file, 'utf8'),
+})
+
 // EAS Update (silent OTA, applied on the next cold start). Only when the config knows its EAS project (an EAS build or
 // update); Expo Go and local runs have none, so updates stay disabled there. Web ignores these keys.
 // A named EAS profile (build or update) may also fall back to the project id in app.json.
@@ -91,6 +103,7 @@ function updatesFor(config) {
 
 module.exports = ({ config }) => ({
   ...config,
+  ...(googleServicesFile ? { android: { ...config.android, googleServicesFile } } : {}),
   updates: updatesFor(config),
   ...(process.env.EAS_OWNER ? { owner: process.env.EAS_OWNER } : {}),
   scheme: [config.scheme, ...googleSchemes],
