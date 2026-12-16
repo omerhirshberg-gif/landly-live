@@ -14,7 +14,7 @@ import { uploadBanner, uploadLogo } from '@/lib/storage/banners'
 // routes delete it again when it's replaced or its offer or business goes.
 // The same in both projects: the bucket comes from the environment.
 export async function POST(request: Request) {
-  const authError = requireAdminAuth(request)
+  const authError = await requireAdminAuth(request)
   if (authError) return authError
 
   const form = await request.formData().catch(() => null)

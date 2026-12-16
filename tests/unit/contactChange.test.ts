@@ -70,6 +70,13 @@ function post(body: unknown) {
   })
 }
 
+/** Moves the send guard's one-minute cooldown (lib/auth/otpSendGuard.server.ts) into the past. */
+const expireSendCooldown = () => {
+  for (const [id, data] of Object.entries(mocks.store.list('rateLimits'))) {
+    if (id.startsWith('otp-cooldown_')) mocks.store.seed(`rateLimits/${id}`, { ...data, lastSentAt: Timestamp.fromMillis(Date.now() - 61_000) })
+  }
+}
+
 let info: ReturnType<typeof vi.spyOn>
 const lastLoggedCode = () => {
   const line = String(info.mock.calls.at(-1)?.[0] ?? '')
@@ -80,7 +87,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   mocks.store = new MemoryFirestore()
   mocks.store.seed(`users/${UID}`, { email: 'old@landly.test', phone: '+972501234567' })
-  mocks.token.mockResolvedValue({ uid: UID, auth_time: nowSeconds(), firebase: { sign_in_provider: 'password' } })
+  mocks.token.mockResolvedValue({ uid: UID, auth_time: nowSeconds(), email_verified: true, firebase: { sign_in_provider: 'password' } })
   mocks.getUser.mockResolvedValue({ email: 'old@landly.test', providerData: [{ providerId: 'password' }], tokensValidAfterTime: REVOKED_AT })
   mocks.revokeRefreshTokens.mockResolvedValue(undefined)
   mocks.createCustomToken.mockResolvedValue('fresh-custom-token')
@@ -257,6 +264,7 @@ describe('/api/account/change-phone', () => {
     await changePhone(post({ phone: '+12025550123' }))
     expect(mocks.store.read(`phoneVerifications/${UID}`)).toBeDefined()
     mocks.store.seed(`phoneVerifications/${UID}`, { ...mocks.store.read(`phoneVerifications/${UID}`), lastSentAt: Timestamp.fromMillis(Date.now() - 61_000) })
+    expireSendCooldown()
     vi.spyOn(devProvider, 'send').mockRejectedValueOnce(new OtpDeliveryError('whatsapp', '132001', 'no translation'))
     const res = await changePhone(post({ phone: '+12025550123' }))
     const body = await res.json()
@@ -264,6 +272,93 @@ describe('/api/account/change-phone', () => {
     expect(resendEndsChange(body.reason)).toBe(true)
     expect(mocks.store.read(`users/${UID}`)?.pendingPhone).toBeUndefined()
     expect(mocks.store.read(`phoneVerifications/${UID}`)).toBeUndefined()
+  })
+})
+
+describe('/api/account/change-phone send guard', () => {
+  const day = () => new Date().toISOString().slice(0, 10)
+  const request = (phone = '+12025550123') => changePhone(post({ phone }))
+
+  it('lets one of many parallel requests through: the cooldown is written before the provider is called', async () => {
+    let release!: () => void
+    const held = new Promise<void>((resolve) => { release = resolve })
+    const send = vi.spyOn(devProvider, 'send').mockImplementation(async () => { await held; return { code: '123456' } })
+    const first = request()
+    await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(1))
+    // The first send hasn't returned yet; the others are already refused.
+    const rest = await Promise.all([request(), request(), request()])
+    expect(rest.map((r) => r.status)).toEqual([429, 429, 429])
+    release()
+    expect((await first).status).toBe(200)
+    expect(send).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the cooldown when the provider fails', async () => {
+    const send = vi.spyOn(devProvider, 'send').mockRejectedValueOnce(new OtpDeliveryError('whatsapp', 'network', 'down'))
+    expect((await request()).status).toBe(502)
+    expect((await (await request()).json()).reason).toBe('rateLimited')
+    expect(send).toHaveBeenCalledTimes(1)
+  })
+
+  it('allows a member three codes a day', async () => {
+    const send = vi.spyOn(devProvider, 'send')
+    for (let i = 0; i < 3; i++) {
+      expect((await request()).status).toBe(200)
+      expireSendCooldown()
+      mocks.store.seed(`phoneVerifications/${UID}`, {})
+    }
+    const fourth = await request()
+    expect(fourth.status).toBe(429)
+    expect(await fourth.json()).toMatchObject({ reason: 'dailyLimit' })
+    expect(send).toHaveBeenCalledTimes(3)
+  })
+
+  it('allows one number five codes a day, whoever asks', async () => {
+    const send = vi.spyOn(devProvider, 'send')
+    for (let i = 1; i <= 6; i++) {
+      mocks.token.mockResolvedValue({ uid: `member-${i}`, email_verified: true })
+      mocks.store.seed(`users/member-${i}`, {})
+      expect((await request()).status, `member ${i}`).toBe(i <= 5 ? 200 : 429)
+    }
+    expect(send).toHaveBeenCalledTimes(5)
+  })
+
+  it('stops everyone at 300 sends a day', async () => {
+    const send = vi.spyOn(devProvider, 'send')
+    mocks.store.seed(`rateLimits/otp-global_${day()}`, { count: 299 })
+    expect((await request()).status).toBe(200)
+    mocks.token.mockResolvedValue({ uid: 'member-2', email_verified: true })
+    mocks.store.seed('users/member-2', {})
+    expect(await (await request('+33612345678')).json()).toMatchObject({ reason: 'dailyLimit' })
+    expect(send).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not send when the reservation cannot be written', async () => {
+    const send = vi.spyOn(devProvider, 'send')
+    vi.spyOn(mocks.store.db, 'runTransaction').mockRejectedValueOnce(new Error('UNAVAILABLE'))
+    expect((await request()).status).toBe(503)
+    expect(send).not.toHaveBeenCalled()
+  })
+
+  it('does not send outside the country allowlist', async () => {
+    const send = vi.spyOn(devProvider, 'send')
+    vi.stubEnv('OTP_COUNTRY_ALLOWLIST', 'IL')
+    const res = await request('+33612345678')
+    expect(res.status).toBe(422)
+    expect((await res.json()).reason).toBe('countryNotSupported')
+    expect(send).not.toHaveBeenCalled()
+    expect((await request('+972521234567')).status).toBe(200)
+  })
+
+  it('does not send for an account whose email is unverified', async () => {
+    const send = vi.spyOn(devProvider, 'send')
+    mocks.token.mockResolvedValue({ uid: UID, email_verified: false })
+    mocks.getUser.mockResolvedValue({ emailVerified: false })
+    expect((await request()).status).toBe(403)
+    expect(send).not.toHaveBeenCalled()
+    // A stale claim right after verifying is fine: the live record decides.
+    mocks.getUser.mockResolvedValue({ emailVerified: true })
+    expect((await request()).status).toBe(200)
   })
 })
 
@@ -283,6 +378,7 @@ describe('/api/account/verify-phone-otp', () => {
     const user = mocks.store.read(`users/${UID}`)!
     expect(user.phone).toBe('+447911123456')
     expect(user.phoneVerified).toBe(true)
+    expect(user.verifiedPhone).toBe('+447911123456')
     expect(user).not.toHaveProperty('pendingPhone')
     expect(user).not.toHaveProperty('pendingPhoneRequestedAt')
     expect(mocks.store.read(`phoneVerifications/${UID}`)).toBeUndefined()

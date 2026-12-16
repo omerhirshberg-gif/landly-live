@@ -11,7 +11,7 @@ import { usageEnvOf } from '@/lib/usage/usageTypes'
 //   POST   {email}          keep this address out of every campaign
 //   DELETE ?hash=<40 hex>   lift an admin suppression; a recipient's own opt-out is never lifted
 export async function GET(request: Request) {
-  const authError = requireAdminAuth(request)
+  const authError = await requireAdminAuth(request)
   if (authError) return authError
   try {
     return NextResponse.json({ suppressions: await listSuppressions(), env: usageEnvOf(getAdminProjectId()) }, { headers: NO_STORE })
@@ -22,7 +22,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const authError = requireAdminAuth(request)
+  const authError = await requireAdminAuth(request)
   if (authError) return authError
   const body = await readJson(request)
   if (!body) return jsonError('invalid_body', 400)
@@ -38,7 +38,7 @@ export async function POST(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  const authError = requireAdminAuth(request)
+  const authError = await requireAdminAuth(request)
   if (authError) return authError
   const hash = new URL(request.url).searchParams.get('hash')
   if (!isSuppressionHash(hash)) return jsonError('invalid_hash', 400)

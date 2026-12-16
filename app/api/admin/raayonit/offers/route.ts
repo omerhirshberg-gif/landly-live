@@ -43,7 +43,7 @@ function withChains(rows: ChangedRow[]): ChangedRow[] {
 }
 
 export async function GET(request: Request) {
-  const authError = requireAdminAuth(request)
+  const authError = await requireAdminAuth(request)
   if (authError) return authError
   const db = getAdminDb()
   const view = new URL(request.url).searchParams.get('view')
@@ -90,7 +90,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const authError = requireAdminAuth(request)
+  const authError = await requireAdminAuth(request)
   if (authError) return authError
   const body = await request.json().catch(() => null)
   const db = getAdminDb()

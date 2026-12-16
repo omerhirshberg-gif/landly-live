@@ -3,7 +3,7 @@ import { clientIp } from '@/lib/auth/clientIp'
 import { NextResponse } from 'next/server'
 import { isAdminPassword } from './checkAdminPassword'
 import { releaseAdminLoginAttempt, reserveAdminLoginAttempt } from '@/lib/auth/adminLoginThrottle'
-import { adminSessionFromCookies, verifyAdminSessionToken } from './sessionToken'
+import { AdminSessionCheckError, adminSessionFromCookies, verifyAdminSessionToken } from './sessionToken'
 
 // Two independent throttles:
 //
@@ -69,22 +69,27 @@ function isSameOrigin(request: Request): boolean {
 // session token from the httpOnly cookie (lib/admin/sessionToken.ts), or
 // as a Bearer header. Returns the response to send back verbatim, or null
 // if the request is authorized and the route should proceed.
-function hasBearerSession(request: Request): boolean {
+async function hasBearerSession(request: Request): Promise<boolean> {
   const authHeader = request.headers.get('authorization') ?? ''
   const bearer = authHeader.startsWith('Bearer ') ? authHeader.slice('Bearer '.length) : null
   return !!bearer && verifyAdminSessionToken(bearer)
 }
 
-function hasCookieSession(request: Request): boolean {
+function hasCookieSession(request: Request): Promise<boolean> {
   return verifyAdminSessionToken(adminSessionFromCookies(request.headers.get('cookie')))
 }
 
-export function requireAdminAuth(request: Request): NextResponse | null {
+export async function requireAdminAuth(request: Request): Promise<NextResponse | null> {
   const ip = clientIp(request)
   if (isOverRequestLimit(ip)) return tooManyRequests()
 
-  if (hasBearerSession(request)) return null
-  if (!hasCookieSession(request)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  try {
+    if (await hasBearerSession(request)) return null
+    if (!(await hasCookieSession(request))) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  } catch (err) {
+    if (!(err instanceof AdminSessionCheckError)) throw err
+    return NextResponse.json({ error: 'Service unavailable. Try again later.' }, { status: 503 })
+  }
   if (!SAFE_METHODS.has(request.method.toUpperCase()) && !isSameOrigin(request)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   return null
 }
@@ -101,7 +106,9 @@ export async function checkAdminPasswordWithRateLimit(request: Request, password
   const ip = clientIp(request)
   if (isOverRequestLimit(ip)) return tooManyRequests()
 
-  if (hasBearerSession(request) || hasCookieSession(request)) {
+  // A revoked token earns no exemption, and neither does one that can't be checked.
+  const signedIn = await hasBearerSession(request).then((ok) => ok || hasCookieSession(request)).catch(() => false)
+  if (signedIn) {
     return isAdminPassword(password) ? null : NextResponse.json({ ok: false }, { status: 401 })
   }
 

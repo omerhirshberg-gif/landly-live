@@ -7,7 +7,8 @@ import { OTP_MAX_ATTEMPTS, otpMatches } from '@/lib/auth/phoneVerification'
 
 // The 6-digit code from the phone verification dialog ({ code }). Checked in
 // one transaction against phoneVerifications/{uid}: a match moves
-// users/{uid}.pendingPhone into `phone`, marks it phoneVerified and clears
+// users/{uid}.pendingPhone into `phone`, marks it phoneVerified, records it in
+// the server-only verifiedPhone (what the support bot trusts) and clears
 // the pending fields (the amber notice disappears on every device through
 // its live listener) -- unless another member took the number meanwhile,
 // which drops the change (phoneInUse); a miss
@@ -72,7 +73,7 @@ export async function POST(request: Request) {
         tx.update(userRef, CLEAR_PENDING_PHONE)
         return { kind: 'phoneInUse' }
       }
-      tx.update(userRef, { phone: data.phone, phoneVerified: true, ...CLEAR_PENDING_PHONE })
+      tx.update(userRef, { phone: data.phone, phoneVerified: true, verifiedPhone: data.phone, ...CLEAR_PENDING_PHONE })
       return { kind: 'verified', phone: data.phone }
     })
   } catch (err) {

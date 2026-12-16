@@ -6,7 +6,7 @@ import { isPlacesSessionToken } from '@/lib/maps/placesSession'
 // The picked suggestion as a participating branch (components/admin/BranchPlacesPicker.tsx): its name and short
 // address in all five languages as Google writes them, and its exact position; it ends the autocomplete session.
 export async function POST(request: Request) {
-  const authError = requireAdminAuth(request)
+  const authError = await requireAdminAuth(request)
   if (authError) return authError
   if (!isMapsConfigured()) return NextResponse.json({ error: 'Place search is not configured.' }, { status: 503 })
 

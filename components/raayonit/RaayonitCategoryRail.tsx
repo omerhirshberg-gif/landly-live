@@ -7,6 +7,7 @@ import { useRailPaging } from '@/lib/useRailPaging'
 import { useLang } from '@/lib/i18n/useLang'
 import type { OfferDocument } from '@/lib/firebase/offers'
 import ChainTile from './ChainTile'
+import { cardFooterWidth } from '@/lib/offers/cardFooter'
 
 // One category's row on the Raayonit hub (native: landly-mobile/src/components/RaayonitCategoryRail.tsx): the heading with a "Show all" button
 // on its own member column, then up to ten framed venue cards in a sideways snap row that reaches the screen's edges (.member-bleed).
@@ -21,7 +22,8 @@ export default function RaayonitCategoryRail({ id, title, glyph, offers, hasMore
   /** A hairline above the row, separating it from the previous category. */
   divider?: boolean
 }) {
-  const { t } = useLang()
+  const { t, lang } = useLang()
+  const footerWidth = cardFooterWidth(offers, lang)
   const railRef = useRef<HTMLDivElement>(null)
   const { edges, measure, page, overflowing } = useRailPaging(railRef, offers.length)
   return (
@@ -45,7 +47,7 @@ export default function RaayonitCategoryRail({ id, title, glyph, offers, hasMore
           className="member-bleed member-bleed-fill edge-fade flex gap-2.5 overflow-x-auto touch-pan-x touch-pan-y touch-pinch-zoom overscroll-x-contain snap-x snap-mandatory scroll-smooth pb-3 pt-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {offers.map((o) => (
             <div key={o.id} className="flex w-[clamp(150px,calc((100vw-36px)/2.15),232px)] shrink-0 snap-start sm:w-[232px]">
-              <div className="w-full"><ChainTile offer={o} /></div>
+              <div className="w-full"><ChainTile offer={o} footerWidth={footerWidth} /></div>
             </div>
           ))}
         </div>

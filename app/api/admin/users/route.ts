@@ -46,7 +46,7 @@ interface UsersPayload {
 let cache: { at: number; payload: UsersPayload } | null = null
 
 export async function GET(request: Request) {
-  const authError = requireAdminAuth(request)
+  const authError = await requireAdminAuth(request)
   if (authError) return authError
 
   const fresh = new URL(request.url).searchParams.get('fresh') === '1'

@@ -64,8 +64,12 @@ export class TransactionStore {
     // Like the Admin SDK: every ref in one call, snapshots in the order asked.
     getAll: async (...refs: { path: string }[]) => refs.map((ref) => this.snap(ref.path)),
     batch: () => {
-      const deletes: { delete: () => Promise<void> }[] = []
-      return { delete: (ref: { delete: () => Promise<void> }) => { deletes.push(ref) }, commit: async () => { for (const ref of deletes) await ref.delete() } }
+      const writes: (() => Promise<void>)[] = []
+      return {
+        delete: (ref: { delete: () => Promise<void> }) => { writes.push(() => ref.delete()) },
+        update: (ref: { update: (value: DocumentData) => Promise<void> }, value: DocumentData) => { writes.push(() => ref.update(value)) },
+        commit: async () => { for (const write of writes) await write() },
+      }
     },
     runTransaction: async (work: (tx: any) => Promise<unknown>) => {
       for (let retry = 0; retry < 10; retry++) {

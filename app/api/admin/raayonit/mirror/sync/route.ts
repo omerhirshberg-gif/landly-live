@@ -10,7 +10,7 @@ export const maxDuration = 300
 // POST { action: 'reconcile' }  "Sync full catalog with peer now": compares every Raayonit card and change with the other environment and brings both in line.
 // POST { action: 'retry' }      resends what could not be delivered earlier.
 export async function POST(request: Request) {
-  const authError = requireAdminAuth(request)
+  const authError = await requireAdminAuth(request)
   if (authError) return authError
   const body = await request.json().catch(() => null)
   const db = getAdminDb()

@@ -20,7 +20,7 @@ function createKeyLimiter(scope: string, max: number): (key: string) => Promise<
       if (entry.count > max) return true
     }
     // The same budget in Firestore, so another instance or a cold start can't reset it.
-    return isDurablyLimited({ scope, key, max, windowMs: WINDOW_MS })
+    return isDurablyLimited({ scope, key, max, windowMs: WINDOW_MS, failClosed: true })
   }
 }
 

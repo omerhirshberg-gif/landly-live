@@ -8,7 +8,7 @@ import { isCommissionRate, isPaymentTerms, parseFrozenTerms } from '@/lib/mercha
 // second step). Orders and vouchers freeze the terms when they are made, so a change
 // here only affects sales from now on. The merchant's signed agreement is untouched.
 export async function PATCH(request: Request, { params }: { params: Promise<{ uid: string }> }) {
-  const authError = requireAdminAuth(request)
+  const authError = await requireAdminAuth(request)
   if (authError) return authError
   const { uid } = await params
   const body = await request.json().catch(() => null)

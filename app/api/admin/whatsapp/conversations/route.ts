@@ -7,7 +7,7 @@ import { listConversations } from '@/lib/whatsapp/adminInbox'
 // page filters and searches them itself. With ?summary=1, only how many need
 // a reply, for the badges on every admin page (lib/admin/needsReply.ts).
 export async function GET(request: Request) {
-  const authError = requireAdminAuth(request)
+  const authError = await requireAdminAuth(request)
   if (authError) return authError
   const conversations = await listConversations()
   if (new URL(request.url).searchParams.get('summary') === '1') {

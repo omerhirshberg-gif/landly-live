@@ -1,6 +1,6 @@
 import 'server-only'
 import { createHash } from 'node:crypto'
-import { getAdminDb } from '@/lib/firebase/admin'
+import { getAdminAuth, getAdminDb } from '@/lib/firebase/admin'
 import { canonicalCustomerType } from '@/lib/customerTypes'
 import { LEADS_COLLECTION } from '@/lib/prelaunch/leads.server'
 import { newsletterLang, NEWSLETTER_LANGS, type NewsletterLang } from './unsubscribeCopy'
@@ -8,7 +8,8 @@ import { normalizeEmail } from './unsubscribeToken'
 import { isValidEmail } from '@/lib/validation/email'
 
 // Who a newsletter may go to. Registered members need marketingOptIn === true
-// (the sign-up checkbox); pre-launch leads are only used when the admin picks
+// (the sign-up checkbox) and an email address Firebase Auth has verified as theirs,
+// so nobody can sign up with someone else's address and have mail sent there; pre-launch leads are only used when the admin picks
 // them (or "everyone") on purpose. Nobody who unsubscribed is ever included.
 // People are deduplicated by lowercase email, and a member wins over a lead:
 // the member's opt-in is live and their language is current.
@@ -80,12 +81,15 @@ export function subscriberRows(recipients: readonly NewsletterRecipient[]): Subs
   return recipients.map((r) => ({ name: `${r.firstName} ${r.lastName}`.trim(), email: r.email, source: r.source, segment: r.segment, lang: r.lang }))
 }
 
-/** Members eligible for marketing email under `filter`. Pure, for the tests. */
+/**
+ * Members eligible for marketing email under `filter`. Pure, for the tests. `emailVerified` is not a profile field:
+ * resolveAudience() sets it from Firebase Auth (verified, and the same address as the profile's), and anything but `true` is excluded.
+ */
 /** `adminBlocked` holds emailHash()es the team suppressed by hand; a member's own opt-out is the marketingOptIn flag. */
 export function eligibleUsers(docs: Doc[], filter: AudienceFilter, adminBlocked: ReadonlySet<string> = new Set()): NewsletterRecipient[] {
   const out: NewsletterRecipient[] = []
   for (const d of docs) {
-    if (d.marketingOptIn !== true || d.unsubscribed === true || !isDeliverableEmail(d.email)) continue
+    if (d.marketingOptIn !== true || d.emailVerified !== true || d.unsubscribed === true || !isDeliverableEmail(d.email)) continue
     if (adminBlocked.has(emailHash(d.email))) continue
     const lang = newsletterLang(d.preferredLanguage)
     if (!matches(filter, str(d.customerType), lang)) continue
@@ -126,6 +130,21 @@ async function suppressedHashes(): Promise<{ all: Set<string>; admin: Set<string
   return { all: new Set(snap.docs.map((doc) => doc.id)), admin: new Set(snap.docs.filter((doc) => doc.get('reason') === 'admin').map((doc) => doc.id)) }
 }
 
+/** Profile docs with `emailVerified` taken from Firebase Auth: true only when Auth lists that same address as verified. Throws if Auth can't be read, so a send never goes out unchecked. */
+async function withVerifiedEmail(snap: FirebaseFirestore.QueryDocumentSnapshot[]): Promise<Doc[]> {
+  const auth = getAdminAuth()
+  const verified = new Set<string>()
+  for (let i = 0; i < snap.length; i += 100) {
+    const batch = snap.slice(i, i + 100)
+    const { users } = await auth.getUsers(batch.map((d) => ({ uid: d.id })))
+    for (const u of users) if (u.emailVerified && u.email) verified.add(`${u.uid}:${normalizeEmail(u.email)}`)
+  }
+  return snap.map((d) => {
+    const data = d.data()
+    return { ...data, emailVerified: typeof data.email === 'string' && verified.has(`${d.id}:${normalizeEmail(data.email)}`) }
+  })
+}
+
 export async function resolveAudience(filter: AudienceFilter): Promise<NewsletterRecipient[]> {
   const db = getAdminDb()
   const [userDocs, leadDocs, suppressed] = await Promise.all([
@@ -136,7 +155,7 @@ export async function resolveAudience(filter: AudienceFilter): Promise<Newslette
           .where('marketingOptIn', '==', true)
           .select('email', 'firstName', 'lastName', 'preferredLanguage', 'customerType', 'unsubscribed', 'marketingOptIn', 'invalid')
           .get()
-          .then((snap) => snap.docs.map((d) => d.data())),
+          .then((snap) => withVerifiedEmail(snap.docs)),
     filter.kind === 'users'
       ? []
       : db

@@ -7,7 +7,7 @@ import { REPLY_MAX, replyAsTeam, WA_ID } from '@/lib/whatsapp/adminInbox'
 // window has closed; 502 when Meta refuses it (the failed message is still
 // returned, and shows in the transcript as failed).
 export async function POST(request: Request) {
-  const authError = requireAdminAuth(request)
+  const authError = await requireAdminAuth(request)
   if (authError) return authError
 
   const body = (await request.json().catch(() => null)) as { waId?: unknown; message?: unknown } | null

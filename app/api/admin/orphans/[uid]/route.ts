@@ -3,7 +3,7 @@ import { requireAdminAuth } from '@/lib/admin/adminAuth'
 import { getAdminAuth, getAdminDb } from '@/lib/firebase/admin'
 
 export async function DELETE(request: Request, { params }: { params: Promise<{ uid: string }> }) {
-  const authError = requireAdminAuth(request)
+  const authError = await requireAdminAuth(request)
   if (authError) return authError
 
   const { uid } = await params

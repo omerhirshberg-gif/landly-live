@@ -71,6 +71,14 @@ describe('transition table', () => {
     expect(() => planTransition(ok, 'CANCELLED', { now: inside, verifiedBalanceAgorot: 5000 })).toThrow(/verified/)
     expect(() => planTransition(state('DELIVERED', { soldAt: sold, balanceAgorot: 9000 }), 'CANCELLED', { now: inside, verifiedBalanceAgorot: 10000 })).toThrow(/untouched/)
   })
+  it('counts the 14 days from a later written disclosure', () => {
+    const ok = state('DELIVERED', { soldAt: T0 })
+    const day = 86_400_000
+    const now = Timestamp.fromMillis(T0.toMillis() + 16 * day)
+    const disclosureSentAt = Timestamp.fromMillis(T0.toMillis() + 3 * day)
+    expect(() => planTransition(ok, 'CANCELLED', { now, verifiedBalanceAgorot: 10000 })).toThrow(/14 days/)
+    expect(planTransition(ok, 'CANCELLED', { now, disclosureSentAt, verifiedBalanceAgorot: 10000 }).to).toBe('CANCELLED')
+  })
   it('never returns a cancelled voucher to stock without the supplier confirming the void', () => {
     expect(() => planTransition(state('CANCELLED'), 'IN_STOCK', {})).toThrow(/supplier/)
     expect(planTransition(state('CANCELLED'), 'IN_STOCK', { supplierVoidConfirmed: true }).event.type).toBe('RESTOCKED')

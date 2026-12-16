@@ -9,7 +9,7 @@ import { getAdminAuth, getAdminDb } from '@/lib/firebase/admin'
 // looks. This also catches a customer signup that created its Auth user but
 // failed to write its Firestore doc, not just business-deletion orphans.
 export async function GET(request: Request) {
-  const authError = requireAdminAuth(request)
+  const authError = await requireAdminAuth(request)
   if (authError) return authError
 
   const adminAuth = getAdminAuth()

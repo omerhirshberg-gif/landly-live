@@ -140,6 +140,17 @@ export function redemptionLabelKey(offer: Pick<Subject, 'redemptionMethod' | 're
   return offer.redemptionMethod === 'advance_booking' ? HOTEL_UNKNOWN_CHANNEL_KEY : REDEMPTION_BADGE_KEYS[redemptionBadge(offer)]
 }
 
+// A business card gives its redemption label one line beside "Details", so a hotel's channel reads shorter there than on its offer page.
+const CARD_LABEL_KEYS: Partial<Record<TranslationKey, TranslationKey>> = {
+  redeem_channel_hotel_raayonit: 'raayonit_card_hotel_raayonit',
+  redeem_channel_hotel_direct: 'raayonit_card_hotel_direct',
+  redeem_channel_hotel_mixed: 'raayonit_card_hotel_mixed',
+}
+export function redemptionCardLabelKey(offer: Parameters<typeof redemptionLabelKey>[0]): TranslationKey {
+  const key = redemptionLabelKey(offer)
+  return CARD_LABEL_KEYS[key] ?? key
+}
+
 /** Which regions have at least one venue, for hiding empty pills. `all` is always there. */
 export function availableRegionFilters(offers: readonly Subject[]): RaayonitRegionFilter[] {
   return RAAYONIT_REGION_FILTERS.filter((f) => f === 'all' || offers.some((o) => matchesRegionFilter(o, f)))

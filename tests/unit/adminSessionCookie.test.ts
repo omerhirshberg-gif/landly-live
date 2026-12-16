@@ -87,10 +87,45 @@ describe('admin session check and logout', () => {
   })
 
   it('clears the cookie on logout with the attributes it was set with', async () => {
-    const cookie = cookieOf(logout())
+    const cookie = cookieOf(await logout(new Request(`${ORIGIN}/api/admin/session`, { method: 'DELETE' })))
     expect(cookie).toContain(`${ADMIN_SESSION_COOKIE}=;`)
     expect(cookie).toContain('Max-Age=0')
     expect(cookie).toMatch(/Path=\//)
+  })
+})
+
+describe('server-side revocation', () => {
+  const check = (headers: Record<string, string>) => session(new Request(`${ORIGIN}/api/admin/session`, { headers }))
+  const out = (headers: Record<string, string>) => logout(new Request(`${ORIGIN}/api/admin/session`, { method: 'DELETE', headers }))
+
+  it('logout ends the session and any copy of it, as a cookie or a Bearer token', async () => {
+    const stolen = issueAdminSessionToken(true, Date.now() - 5000)
+    const mine = issueAdminSessionToken(false, Date.now() - 1000)
+    expect((await check(withCookie(stolen))).status).toBe(200)
+    expect((await out(withCookie(mine, { origin: ORIGIN }))).status).toBe(200)
+    for (const token of [stolen, mine]) {
+      expect((await check(withCookie(token))).status).toBe(401)
+      expect((await check({ Authorization: `Bearer ${token}` })).status).toBe(401)
+    }
+  })
+
+  it('a login after the logout works', async () => {
+    await out(withCookie(issueAdminSessionToken(false, Date.now() - 1000), { origin: ORIGIN }))
+    expect((await check(withCookie(issueAdminSessionToken(false, Date.now() + 1000)))).status).toBe(200)
+  })
+
+  it('a logout without a live session, or from another origin, revokes nothing', async () => {
+    const token = issueAdminSessionToken(false, Date.now() - 1000)
+    await out({})
+    await out(withCookie('forged.token', { origin: ORIGIN }))
+    await out(withCookie(token, { origin: 'https://evil.example' }))
+    expect((await check(withCookie(token))).status).toBe(200)
+  })
+
+  it('answers 503, never 200, when the revocation state cannot be read', async () => {
+    const token = issueAdminSessionToken()
+    mocks.store = { db: { collection: () => { throw new Error('UNAVAILABLE') } } } as unknown as MemoryFirestore
+    expect((await check(withCookie(token))).status).toBe(503)
   })
 })
 

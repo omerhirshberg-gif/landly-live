@@ -118,8 +118,12 @@ export async function sendOrderConfirmation(db: Firestore, orderId: string): Pro
     }
     await sendOrderConfirmationEmail({ to: user.email, lang, origin, order: details })
     // When the written disclosure (Consumer Protection Law §14ג(ב)) was handed to the mail provider. The email has
-    // gone, so a failed stamp is its own log line, never a failed send.
-    await db.collection('orders').doc(orderId).update({ disclosureEmailSentAt: FieldValue.serverTimestamp() })
+    // gone, so a failed stamp is its own log line, never a failed send. The voucher carries a copy, because the
+    // cancellation screens read the voucher, not the order (lib/vouchers/cancellation.ts).
+    const stamps = db.batch()
+    stamps.update(db.collection('orders').doc(orderId), { disclosureEmailSentAt: FieldValue.serverTimestamp() })
+    if (voucherSnap.exists) stamps.update(voucherSnap.ref, { disclosureSentAt: FieldValue.serverTimestamp() })
+    await stamps.commit()
       .catch((err: unknown) => console.error('Order disclosure timestamp not saved', { orderId, reason: err instanceof Error ? err.message : 'Unknown error' }))
   } catch (err) {
     console.error('Order confirmation email failed', {

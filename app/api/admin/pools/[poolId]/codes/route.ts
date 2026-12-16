@@ -15,7 +15,7 @@ const MAX_CODES_PER_REQUEST = 2000
 // amount is not the stock's face value is refused, so a 150 voucher can never be sold as a 100.
 // The codes are encrypted before they are stored, and only counts go to the audit log.
 export async function POST(request: Request, { params }: { params: Promise<{ poolId: string }> }) {
-  const authError = requireAdminAuth(request)
+  const authError = await requireAdminAuth(request)
   if (authError) return authError
   const { poolId } = await params
   if (!isDocumentId(poolId)) return NextResponse.json({ error: 'Invalid stock.' }, { status: 400 })

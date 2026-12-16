@@ -11,7 +11,7 @@ import { topUpQuota } from '@/lib/usage/quota.server'
 // another admin) nothing is added and the answer is 409 with the current
 // quota. Same session and same-origin checks as every /api/admin/* route.
 export async function POST(request: Request) {
-  const authError = requireAdminAuth(request)
+  const authError = await requireAdminAuth(request)
   if (authError) return authError
 
   const body = await request.json().catch(() => null)

@@ -76,7 +76,7 @@ describe('admin newsletter suppressions', () => {
 
 describe('audiences honour admin suppressions and flagged leads', () => {
   it('keeps an admin-suppressed member out, without touching a member who re-subscribed after opting out', () => {
-    const docs = [{ email: 'typo@icloiud.com', marketingOptIn: true }, { email: 'ok@x.co', marketingOptIn: true }]
+    const docs = [{ email: 'typo@icloiud.com', marketingOptIn: true, emailVerified: true }, { email: 'ok@x.co', marketingOptIn: true, emailVerified: true }]
     expect(eligibleUsers(docs, ALL, new Set([emailHash('typo@icloiud.com')])).map((r) => r.email)).toEqual(['ok@x.co'])
     expect(eligibleUsers(docs, ALL).map((r) => r.email)).toEqual(['typo@icloiud.com', 'ok@x.co'])
   })

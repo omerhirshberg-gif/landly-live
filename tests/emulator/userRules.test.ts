@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, it } from 'vitest'
 import { Firestore } from 'firebase-admin/firestore'
 import { initializeApp, deleteApp } from 'firebase/app'
-import { connectFirestoreEmulator, deleteField, doc, getDoc, getFirestore, serverTimestamp, setDoc, terminate, updateDoc } from 'firebase/firestore'
+import { connectFirestoreEmulator, deleteDoc, deleteField, doc, getDoc, getFirestore, serverTimestamp, setDoc, terminate, updateDoc } from 'firebase/firestore'
 
 if (process.env.FIRESTORE_EMULATOR_HOST !== '127.0.0.1:8787') {
   throw new Error('Run npm run test:emulator; only the isolated loopback emulator is permitted.')
@@ -10,16 +10,16 @@ const projectId = 'demo-landly-payments'
 const admin = new Firestore({ projectId })
 const apps: ReturnType<typeof initializeApp>[] = []
 const clients: ReturnType<typeof getFirestore>[] = []
-function client(uid: string) {
+function client(uid: string, email?: string) {
   const app = initializeApp({ projectId, apiKey: 'emulator-only' }, `user-rules-${apps.length}`)
   apps.push(app)
   const db = getFirestore(app)
   clients.push(db)
-  connectFirestoreEmulator(db, '127.0.0.1', 8787, { mockUserToken: { sub: uid, email_verified: true } })
+  connectFirestoreEmulator(db, '127.0.0.1', 8787, { mockUserToken: { sub: uid, email_verified: true, ...(email ? { email } : {}) } })
   return db
 }
 const owner = client('contact-owner')
-const fresh = client('contact-fresh')
+const fresh = client('contact-fresh', 'a@landly.test')
 const OWNER = 'users/contact-owner'
 
 beforeAll(async () => {
@@ -50,6 +50,13 @@ it('the account email, pending fields and welcome-email flag are server-only', a
     { pendingPhoneRequestedAt: null },
     { phoneVerified: false },
     { phoneVerified: deleteField() },
+    { verifiedPhone: '+972509999999' },
+    { isAdmin: true },
+    { role: 'admin' },
+    { balance: 1000 },
+    { credits: 1000 },
+    { kycTier: 3 },
+    { sessionsValidAfter: null },
     { welcomeEmailSent: false },
     { welcomeEmailSent: deleteField() },
     { welcomeEmailSentAt: null },
@@ -90,7 +97,7 @@ it('passkeys, WebAuthn challenges and the WebAuthn user handle are server-only',
 })
 
 it('the Terms acceptance is written once at creation and frozen; only the server sets its version', async () => {
-  const member = client('contact-consent')
+  const member = client('contact-consent', 'c@landly.test')
   const ref = doc(member, 'users/contact-consent')
   const base = { email: 'c@landly.test', agreedToTerms: true, isAgeConfirmed: true }
   await expect(setDoc(ref, { ...base, termsAgreedAt: new Date('2020-01-01') })).rejects.toMatchObject({ code: 'permission-denied' })
@@ -107,4 +114,38 @@ it('the Terms acceptance is written once at creation and frozen; only the server
     await expect(setDoc(doc(member, path), { userId: 'contact-consent' })).rejects.toMatchObject({ code: 'permission-denied' })
   }
   await admin.doc('users/contact-consent').delete()
+})
+
+it('a member cannot delete their profile, so server-owned fields cannot be shed by recreating it', async () => {
+  await expect(deleteDoc(doc(owner, OWNER))).rejects.toMatchObject({ code: 'permission-denied' })
+  expect((await admin.doc(OWNER).get()).get('welcomeEmailSent')).toBe(true)
+})
+
+it('a member cannot create a profile under someone else’s uid', async () => {
+  const other = client('contact-intruder', 'i@landly.test')
+  await expect(setDoc(doc(other, 'users/contact-victim'), { email: 'i@landly.test' })).rejects.toMatchObject({ code: 'permission-denied' })
+})
+
+it('a new profile cannot carry privileged or server-owned keys', async () => {
+  const member = client('contact-privileged', 'p@landly.test')
+  const ref = doc(member, 'users/contact-privileged')
+  const patches = [
+    { isAdmin: true }, { role: 'admin' }, { balance: 1000 }, { credits: 1000 }, { kycTier: 3 },
+    { sessionsValidAfter: serverTimestamp() }, { welcomeEmailSent: true }, { phoneVerified: true }, { verifiedPhone: '+972501234567' },
+  ]
+  for (const patch of patches) {
+    await expect(setDoc(ref, { email: 'p@landly.test', ...patch }), JSON.stringify(Object.keys(patch))).rejects.toMatchObject({ code: 'permission-denied' })
+  }
+  expect((await admin.doc('users/contact-privileged').get()).exists).toBe(false)
+})
+
+it('a new profile’s email must be the caller’s own, so marketing mail cannot be aimed at someone else', async () => {
+  const member = client('contact-optin', 'mine@landly.test')
+  const ref = doc(member, 'users/contact-optin')
+  await expect(setDoc(ref, { email: 'victim@landly.test', marketingOptIn: true })).rejects.toMatchObject({ code: 'permission-denied' })
+  const noEmail = client('contact-noemail')
+  await expect(setDoc(doc(noEmail, 'users/contact-noemail'), { email: 'victim@landly.test', marketingOptIn: true })).rejects.toMatchObject({ code: 'permission-denied' })
+  await expect(setDoc(doc(noEmail, 'users/contact-noemail'), { email: '' })).resolves.toBeUndefined()
+  await expect(setDoc(ref, { email: 'mine@landly.test', marketingOptIn: true })).resolves.toBeUndefined()
+  await Promise.all(['users/contact-optin', 'users/contact-noemail'].map((p) => admin.doc(p).delete()))
 })

@@ -40,11 +40,24 @@ service cloud.firestore {
     // the session cutoff below: a stolen session could otherwise clear it.
     function serverOnlyUserKeys() {
       return ['pendingEmail', 'pendingEmailRequestedAt', 'pendingPhone', 'pendingPhoneRequestedAt', 'phoneVerified',
+        // The number that was proved with a code; the WhatsApp support bot trusts it, never `phone`.
+        'verifiedPhone',
         'welcomeEmailSent', 'welcomeEmailSentAt', 'marketingOptInAt', 'marketingOptInSource',
         'webauthnUserId', 'sessionsValidAfter', 'emailVerifiedAt',
         // Admin-managed account state (lib/admin/userActions.ts): a member who could write
         // these could lift their own suspension or ban.
         'status', 'statusChangedAt', 'statusReason', 'kycTier', 'passId'];
+    }
+
+    // Nothing on a member's profile grants a role or holds money. These names stay unwritable
+    // so that no future code can be handed a value the member chose.
+    function privilegedKeys() {
+      return ['isAdmin', 'role', 'balance', 'credits'];
+    }
+
+    // A new profile's `email` is the caller's own, or empty: the newsletter mails this field.
+    function ownEmailOrNone(data) {
+      return !('email' in data) || data.email == '' || data.email == request.auth.token.get('email', '');
     }
 
     // The Terms acceptance, frozen once written. The server writes it (sign-up, or the legal reader in onboarding,
@@ -73,15 +86,17 @@ service cloud.firestore {
 
     match /users/{userId} {
       allow create: if isCustomer() && request.auth.uid == userId
-        && !request.resource.data.keys().hasAny(serverOnlyUserKeys().concat(['termsVersion', 'termsScrolledAt']))
+        && !request.resource.data.keys().hasAny(serverOnlyUserKeys().concat(privilegedKeys()).concat(['termsVersion', 'termsScrolledAt']))
+        && ownEmailOrNone(request.resource.data)
         && (!('termsAgreedAt' in request.resource.data) || request.resource.data.termsAgreedAt == request.time);
       allow read: if isCustomer() && request.auth.uid == userId
         && (resource == null || (isVerified() && sessionFreshFor(resource.data)));
       allow update: if isCustomer() && request.auth.uid == userId && isVerified()
         && sessionFreshFor(resource.data)
-        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(serverOnlyUserKeys().concat(['email']).concat(consentKeys()));
-      allow delete: if isCustomer() && request.auth.uid == userId && isVerified()
-        && sessionFreshFor(resource.data);
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(serverOnlyUserKeys().concat(privilegedKeys()).concat(['email']).concat(consentKeys()));
+      // Never from a client: deleting and recreating the profile would shed every server-owned
+      // field above, the session cutoff included. Account deletion runs on the server.
+      allow delete: if false;
     }
 
     // Push notification tokens, one document per device (lib/push/pushTokens.ts).

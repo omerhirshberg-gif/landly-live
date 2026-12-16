@@ -75,12 +75,44 @@ describe('business card (ChainTile)', () => {
       expect(src, path).not.toMatch(/raayonit_branch_count|brands_one_branch|raayonit_nationwide/)
     }
   })
-  it('holds no blank lines and pins the footer, so short cards are not stretched by empty slots', () => {
-    for (const path of paths) {
-      const src = read(path)
-      expect(src, path).not.toMatch(/min-h-10|min-h-8|minHeight: 40 \* fontScale|minHeight: 32 \* fontScale|reserve \/>/)
-      expect(src, path).toMatch(/marginTop: 'auto'|mt-auto/)
+  it('holds a fixed slot for every line and pins the footer, so cards of one width are equally tall', () => {
+    const native = read(paths[0])
+    for (const slot of ['height: 40 * fontScale', 'height: 16 * fontScale', '<KashrutLine offer={offer} reserve />', "marginTop: 'auto'"]) expect(native).toContain(slot)
+    const web = read(paths[1])
+    for (const slot of ['block h-10 overflow-hidden', 'mt-1 block h-4', '<KashrutLine offer={offer} reserve />', 'mt-auto']) expect(web).toContain(slot)
+  })
+  it('keeps the category and the redemption label to one line, and drops the word "Details" before it cuts either', () => {
+    expect(read(paths[0])).toContain("flexWrap: 'wrap', justifyContent: 'flex-end', overflow: 'hidden'")
+    expect(read(paths[1])).toContain('flex h-4 min-w-0 flex-1 flex-wrap justify-end overflow-hidden')
+    for (const path of paths) expect(read(path), path).not.toMatch(/numberOfLines=\{2\} style=\{styles\.(count|redeem)\}|line-clamp-2[^"]*text-slate/)
+  })
+  it('gives every card of a list the same label width, so "Details" shows on all of them or on none', async () => {
+    const { CARD_LABEL_WIDTHS, cardFooterWidth } = await import('@/lib/offers/cardFooter')
+    const { redemptionCardLabelKey } = await import('@/lib/offers/raayonitRegions')
+    const offers = [{ redemptionMethod: 'phone_booking' }, { redemptionMethod: 'advance_booking', bookingChannel: 'mixed' }, { redemptionMethod: 'advance_booking', bookingChannel: 'direct' }, { redemptionMethod: 'advance_booking', bookingChannel: 'raayonit' }, { redemptionMethod: 'online_code' }, {}] as never[]
+    for (const lang of ['he', 'en', 'ru', 'fr', 'es'] as const) {
+      for (const offer of offers) expect(CARD_LABEL_WIDTHS[lang][redemptionCardLabelKey(offer)], `${lang} ${redemptionCardLabelKey(offer)}`).toBeGreaterThan(0)
+      expect(cardFooterWidth(offers, lang)).toBe(Math.max(...offers.map((o) => CARD_LABEL_WIDTHS[lang][redemptionCardLabelKey(o)]!)))
     }
+    expect(cardFooterWidth([], 'en')).toBe(0)
+    for (const path of ['components/raayonit/RaayonitCategoryRail.tsx', 'components/raayonit/RaayonitCategoryDialog.tsx', 'components/raayonit/RaayonitTab.tsx', 'components/landing/GuestChainRail.tsx', 'components/home/HomeSearchResults.tsx',
+      'landly-mobile/src/components/RaayonitCategoryRail.tsx', 'landly-mobile/src/components/RaayonitCategorySheet.tsx', 'landly-mobile/src/components/RaayonitTab.tsx']) expect(read(path), path).toContain('cardFooterWidth(')
+  })
+  it('names Mehadrin briefly on a Russian card, without calling a mixed chain wholly Mehadrin', async () => {
+    const { translations } = await import('@/lib/i18n/translations')
+    const { kashrutCardLine, kashrutSummary } = await import('@/lib/offers/kosher')
+    const line = (o: object) => kashrutCardLine(kashrutSummary(o as never)!, (k) => translations.ru[k]).parts.map((p) => ('text' in p ? p.text : String(p.num))).join('')
+    expect(line({ kosherBranchCount: 2, mehadrinBranchCount: 2 })).toBe('Мехадрин')
+    expect(line({ kosherBranchCount: 3, mehadrinBranchCount: 1 })).toBe('Есть мехадрин')
+    expect(translations.ru.branch_kosher_mehadrin).toBe('Кошерно (мехадрин)')
+  })
+  it('gives the long category names a concise card form', async () => {
+    const { raayonitCategoryCardName, raayonitCategoryShortName } = await import('@/lib/offers/raayonitCategories')
+    expect(raayonitCategoryShortName('soldier-traveler' as never, 'ru')).toBe('Военным и туристам')
+    expect(raayonitCategoryCardName('soldier-traveler' as never, 'en')).toBe('Soldiers & Travelers')
+    expect(raayonitCategoryCardName('all-tastes' as never, 'he')).toBe('מכל הטעמים')
+    expect(raayonitCategoryCardName('attractions' as never, 'en')).toBe('Attractions & More')
+    expect(raayonitCategoryCardName('hotels' as never, 'fr')).toBe('Hôtels')
   })
   it('names the category without the chain half that repeats the title', async () => {
     const { raayonitCategoryCardName } = await import('@/lib/offers/raayonitCategories')

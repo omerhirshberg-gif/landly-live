@@ -15,7 +15,7 @@ import { mirrorCards, mirrorInfo } from '@/lib/inventory/raayonitMirrorBridge'
 //         reject keeps the draft hidden (never deletes it) and the daily sync leaves that brand alone. A draft that is not on the site yet (not archived,
 //         replaced or already rejected) is decided the same way, so every new business in the review tab has the one Approve / Ignore pair.
 export async function GET(request: Request) {
-  const authError = requireAdminAuth(request)
+  const authError = await requireAdminAuth(request)
   if (authError) return authError
   const db = getAdminDb()
   const [logs, pending] = await Promise.all([
@@ -35,7 +35,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const authError = requireAdminAuth(request)
+  const authError = await requireAdminAuth(request)
   if (authError) return authError
   const body = await request.json().catch(() => null)
   const action = body?.action

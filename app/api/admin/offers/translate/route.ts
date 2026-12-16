@@ -21,7 +21,7 @@ export const maxDuration = 60
 const TIME_BUDGET_MS = 40_000
 
 export async function POST(request: Request) {
-  const authError = requireAdminAuth(request)
+  const authError = await requireAdminAuth(request)
   if (authError) return authError
   const translator = activeTranslator()
   if (!translator) return NextResponse.json({ error: 'Automatic translation is switched off (LANDLY_TRANSLATION_ENABLED).' }, { status: 503 })

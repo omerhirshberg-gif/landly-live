@@ -8,7 +8,7 @@ import { getSupplierAdapter } from '@/lib/inventory/suppliers'
 import { parseFulfillmentType, POOL_COLLECTION, type FulfillmentType } from '@/lib/inventory/types'
 import { PaymentError } from '@/lib/payments/paymentValidation'
 import { normalizeDisplayOrderNumber } from '@/lib/payments/orderNumber'
-import { cancellationPeriod, type CancellationWindow } from './cancellation'
+import { cancellationPeriod, cancellationStartMs, type CancellationWindow } from './cancellation'
 import { parseVoucherStatus } from './status'
 
 // The team's side of a cancellation, for both voucher types. The money itself goes back by hand in Tranzila; this records it.
@@ -28,6 +28,17 @@ export interface RefundInput {
 }
 
 const refuse = (message: string) => new PaymentError(message, 409)
+
+/** The disclosure time: the order's, else the voucher's copy of it. */
+function disclosureOf(order: FirebaseFirestore.DocumentData | undefined, voucher: FirebaseFirestore.DocumentData): Timestamp | null {
+  const value = order?.disclosureEmailSentAt ?? voucher.disclosureSentAt
+  return value instanceof Timestamp ? value : null
+}
+
+/** The period a request made at `requestedAt` falls in (lib/vouchers/cancellation.ts). */
+function periodOf(takenAt: Timestamp, disclosedAt: Timestamp | null, requestedAt: Timestamp): CancellationWindow {
+  return cancellationPeriod(cancellationStartMs(takenAt.toMillis(), disclosedAt?.toMillis()), requestedAt.toMillis())
+}
 
 // The supplier's own balance, asked before the transaction (never inside one). A voucher with no ledger copy has none.
 async function verifiedBalance(db: Firestore, inventoryVoucherId: unknown): Promise<number | undefined> {
@@ -69,9 +80,10 @@ export async function refundVoucher(db: Firestore, { voucherId, reference, note,
       const pending = request?.status === 'pending'
       const requestedAt: Timestamp = pending && request.requestedAt instanceof Timestamp ? request.requestedAt : now
       const takenAt = wallet.takenAt instanceof Timestamp ? wallet.takenAt : null
-      const window = takenAt ? cancellationPeriod(takenAt.toMillis(), requestedAt.toMillis()) : null
-      if (!window) throw refuse('The 4-month cancellation period has passed.')
       const order = (await tx.get(orderRef)).data()
+      const disclosedAt = disclosureOf(order, wallet)
+      const window = takenAt ? periodOf(takenAt, disclosedAt, requestedAt) : null
+      if (!window) throw refuse('The 4-month cancellation period has passed.')
 
       const inventoryId = typeof wallet.inventoryVoucherId === 'string' ? wallet.inventoryVoucherId : ''
       const ledgerRef = inventoryId ? db.collection(VOUCHERS_COLLECTION).doc(inventoryId) : null
@@ -83,7 +95,7 @@ export async function refundVoucher(db: Firestore, { voucherId, reference, note,
       if (ledger) {
         if (ledger.status === 'REDEEMED' || ledger.status === 'PARTIALLY_REDEEMED') throw refuse('This code was already redeemed.')
         if (ledger.status === 'SOLD' || ledger.status === 'DELIVERED') {
-          plan = planTransition(ledger, 'CANCELLED', { now, source: 'manual', actor, reason: note || reference, verifiedBalanceAgorot: verified, cancellationRequestedAt: requestedAt, extendedRight: true })
+          plan = planTransition(ledger, 'CANCELLED', { now, source: 'manual', actor, reason: note || reference, verifiedBalanceAgorot: verified, cancellationRequestedAt: requestedAt, disclosureSentAt: disclosedAt, extendedRight: true })
         }
       }
 
@@ -134,12 +146,13 @@ export async function listPendingCancellations(db: Firestore, limit = 200): Prom
   const rows = await Promise.all(requests.map(async (doc) => {
     const request = doc.data()
     const voucher = (await db.collection('vouchers').doc(doc.id).get()).data() ?? {}
+    const order = (await db.collection('orders').doc(doc.id).get()).data()
     const takenAt = voucher.takenAt instanceof Timestamp ? voucher.takenAt : null
     const requestedAt = request.requestedAt instanceof Timestamp ? request.requestedAt : null
     return {
       voucherId: doc.id,
       type: parseFulfillmentType(voucher.fulfillmentType),
-      window: takenAt && requestedAt ? cancellationPeriod(takenAt.toMillis(), requestedAt.toMillis()) : null,
+      window: takenAt && requestedAt ? periodOf(takenAt, disclosureOf(order, voucher), requestedAt) : null,
       orderNumber: normalizeDisplayOrderNumber(voucher.displayOrderNumber),
       memberEmail: String(request.memberEmail ?? ''),
       businessName: String(voucher.businessName ?? ''),

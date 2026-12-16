@@ -21,7 +21,7 @@ describe('avatar storage path', () => {
     expect(rules).toContain('match /avatars/{userId}')
     expect(rules).toContain('request.auth.uid == userId')
     expect(rules).toContain('request.resource.size < 2 * 1024 * 1024')
-    expect(rules).toContain("request.resource.contentType.matches('image/.*')")
+    expect(rules).toContain("request.resource.contentType in ['image/jpeg', 'image/png', 'image/webp']")
     expect(AVATAR_MAX_BYTES).toBe(2 * 1024 * 1024)
     expect(JSON.parse(readFileSync('firebase.json', 'utf8')).storage.rules).toBe('storage.rules')
   })

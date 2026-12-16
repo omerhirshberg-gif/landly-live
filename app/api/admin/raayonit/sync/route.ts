@@ -17,7 +17,7 @@ const MAX_MATRIX_ROWS = 5000
 //   source "bundled": the copy shipped with the app (scripts/raayonit-snapshot.mts).
 //   source "sheet":   the supplier's brands & branches sheet, sent as cells (re-validated here).
 export async function POST(request: Request) {
-  const authError = requireAdminAuth(request)
+  const authError = await requireAdminAuth(request)
   if (authError) return authError
   const body = await request.json().catch(() => null)
   // mode "diff": the daily sync's difference only. `apply: false` (the default) is the dry-run preview and writes nothing; `apply: true`

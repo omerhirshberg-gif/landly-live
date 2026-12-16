@@ -11,7 +11,7 @@ import { recordUsage } from '@/lib/usage/recordUsage'
 // one real email to the address the admin typed, so the campaign can be read
 // in an inbox before it goes out. Without RESEND_API_KEY nothing is sent.
 export async function POST(request: Request) {
-  const authError = requireAdminAuth(request)
+  const authError = await requireAdminAuth(request)
   if (authError) return authError
   const raw = await readJson(request)
   if (!raw) return jsonError('invalid_body', 400)

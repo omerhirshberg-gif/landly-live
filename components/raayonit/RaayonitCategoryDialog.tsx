@@ -15,6 +15,7 @@ import { hasKashrut, KASHRUT_FILTERS, matchesKashrut, type KashrutFilter } from 
 import { KASHRUT_FILTER_LABEL_KEYS } from './RaayonitFilterMenu'
 import RailArrows, { useRail } from '@/components/offers/RailArrows'
 import ChainTile from './ChainTile'
+import { cardFooterWidth } from '@/lib/offers/cardFooter'
 
 // A category's full list (native: landly-mobile/src/components/RaayonitCategorySheet.tsx), opened by the row's "Show all": a bottom sheet on phones,
 // a centred dialog from 768px, with the same scrim, rise and Escape / outside-tap close as the Filter panel. Under the search, a compact Kashrut
@@ -36,6 +37,7 @@ export default function RaayonitCategoryDialog({ title, offers, onClose, initial
   const kashrutShown = useMemo(() => hasKashrut(inCategory), [inCategory])
   const applied = kashrutShown ? kashrut : 'all'
   const shown = useMemo(() => inCategory.filter((o) => matchesKashrut(o, applied) && chainMatchesSearch(o, q, t, lang)), [inCategory, applied, q, t, lang])
+  const footerWidth = cardFooterWidth(shown, lang)
   const isSheet = useIsSheet()
   const panelRef = useRef<HTMLDivElement>(null)
   const titleId = useId()
@@ -91,7 +93,7 @@ export default function RaayonitCategoryDialog({ title, offers, onClose, initial
       )}
       {shown.length === 0 && <p role="status" className="py-8 text-center text-sm text-slate-600">{t('raayonit_no_results')}</p>}
       <ul className="grid min-h-0 flex-1 content-start grid-cols-2 gap-3 overflow-y-auto pb-[max(16px,env(safe-area-inset-bottom))] sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
-        {shown.map((o) => <li key={o.id}><ChainTile offer={o} onOpen={() => onLeave?.(query, category)} /></li>)}
+        {shown.map((o) => <li key={o.id}><ChainTile footerWidth={footerWidth} offer={o} onOpen={() => onLeave?.(query, category)} /></li>)}
       </ul>
     </div>
   )

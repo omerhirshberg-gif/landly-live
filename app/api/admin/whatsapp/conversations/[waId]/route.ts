@@ -4,7 +4,7 @@ import { getConversation, WA_ID } from '@/lib/whatsapp/adminInbox'
 
 // One WhatsApp conversation and its transcript, for the support inbox's chat pane.
 export async function GET(request: Request, { params }: { params: Promise<{ waId: string }> }) {
-  const authError = requireAdminAuth(request)
+  const authError = await requireAdminAuth(request)
   if (authError) return authError
 
   const { waId } = await params

@@ -40,7 +40,7 @@ const toAdminLead = (lead: StoredLead & { createdAtMs: number }): AdminLead => (
 })
 
 export async function GET(request: Request) {
-  const authError = requireAdminAuth(request)
+  const authError = await requireAdminAuth(request)
   if (authError) return authError
 
   try {

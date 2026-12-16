@@ -16,7 +16,7 @@ const toIso = (value: unknown) => (value instanceof Timestamp ? value.toDate().t
 // voucher stocks. Direct offers use the offer's own counters
 // (totalQuantity null = unlimited, claimedCount sold so far).
 export async function GET(request: Request) {
-  const authError = requireAdminAuth(request)
+  const authError = await requireAdminAuth(request)
   if (authError) return authError
   const db = getAdminDb()
   // Bounded, and only the fields shown (not whole offer documents).
@@ -50,7 +50,7 @@ export async function GET(request: Request) {
 
 // Creates a stock of Raayonit vouchers of one face value; offers are linked to it when they are created or edited.
 export async function POST(request: Request) {
-  const authError = requireAdminAuth(request)
+  const authError = await requireAdminAuth(request)
   if (authError) return authError
   const body = await request.json().catch(() => null)
   if (!body || typeof body.title !== 'string') return NextResponse.json({ error: 'Missing title.' }, { status: 400 })

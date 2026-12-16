@@ -5,7 +5,7 @@ import { listPendingCancellations } from '@/lib/vouchers/adminRefund.server'
 
 // GET: the members' cancellation requests waiting for the team.
 export async function GET(request: Request) {
-  const denied = requireAdminAuth(request)
+  const denied = await requireAdminAuth(request)
   if (denied) return denied
   try {
     return NextResponse.json({ requests: await listPendingCancellations(getAdminDb()) }, { headers: { 'Cache-Control': 'no-store' } })

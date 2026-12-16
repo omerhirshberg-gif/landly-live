@@ -3,6 +3,7 @@
 import { createContext, useCallback, useEffect, useMemo, useState, ReactNode } from 'react'
 import { translations, RTL_LANGS, Lang, TranslationKey } from './translations'
 import { keyFor } from './neutralAliases'
+import { urlLanguage } from './urlLanguage'
 import { useRaayonitDisplay } from '../flags/raayonitDisplayStore'
 
 interface LangContextValue {
@@ -29,6 +30,13 @@ export function LangProvider({ children }: { children: ReactNode }) {
   const raayonitDisplay = useRaayonitDisplay()
 
   useEffect(() => {
+    // A language named by the link wins for this visit, and is not saved.
+    const linked = urlLanguage(window.location.pathname, window.location.search)
+    if (linked) {
+      setLangState(linked)
+      applyDirection(linked)
+      return
+    }
     try {
       const saved = localStorage.getItem(STORAGE_KEY) as Lang | null
       if (saved && translations[saved]) {

@@ -8,7 +8,7 @@ import { parseInviteInput } from '@/lib/merchants/inviteInput'
 const iso = (v: unknown) => (v instanceof Timestamp ? v.toDate().toISOString() : null)
 
 export async function GET(request: Request) {
-  const authError = requireAdminAuth(request)
+  const authError = await requireAdminAuth(request)
   if (authError) return authError
   const db = getAdminDb()
   const [invites, businesses] = await Promise.all([db.collection(INVITE_COLLECTION).get(), db.collection('businesses').select('businessName', 'commissionRate', 'paymentTerms', 'onboardingStatus').get()])
@@ -29,7 +29,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const authError = requireAdminAuth(request)
+  const authError = await requireAdminAuth(request)
   if (authError) return authError
   const body = await request.json().catch(() => null)
   if (!body || typeof body !== 'object') return NextResponse.json({ error: 'Invalid request.' }, { status: 400 })

@@ -12,7 +12,7 @@ import { PaymentError } from '@/lib/payments/paymentValidation'
 export const maxDuration = 120
 
 export async function POST(request: Request) {
-  const denied = requireAdminAuth(request)
+  const denied = await requireAdminAuth(request)
   if (denied) return denied
   const body = await request.json().catch(() => null)
   if (!body || !Array.isArray(body.rows)) return NextResponse.json({ error: 'Send the sheet rows.' }, { status: 400 })

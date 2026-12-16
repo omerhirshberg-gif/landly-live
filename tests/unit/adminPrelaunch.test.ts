@@ -6,6 +6,8 @@ vi.mock('@/lib/firebase/admin', () => ({
   getAdminProjectId: () => 'landly-dev',
   getAdminDb: () => ({
     collection: (name: string) => {
+      // The admin guard's revocation check: nobody has logged out.
+      if (name === 'adminSessionState') return { doc: () => ({ get: async () => ({ get: () => undefined }) }) }
       if (name !== 'prelaunch_leads') throw new Error(`unexpected collection ${name}`)
       return { get: async () => { if (admin.fail) throw new Error('down'); return { docs: admin.docs } } }
     },

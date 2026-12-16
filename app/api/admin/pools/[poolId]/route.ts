@@ -8,7 +8,7 @@ import { isDocumentId } from '@/lib/payments/paymentValidation'
 
 // Change a pool's low-stock threshold, or archive / reactivate it.
 export async function PATCH(request: Request, { params }: { params: Promise<{ poolId: string }> }) {
-  const authError = requireAdminAuth(request)
+  const authError = await requireAdminAuth(request)
   if (authError) return authError
   const { poolId } = await params
   if (!isDocumentId(poolId)) return NextResponse.json({ error: 'Invalid pool.' }, { status: 400 })

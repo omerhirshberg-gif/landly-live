@@ -8,7 +8,7 @@ import { isDocumentId } from '@/lib/payments/paymentValidation'
 const iso = (v: unknown) => (v instanceof Timestamp ? v.toDate().toISOString() : null)
 
 export async function GET(request: Request, { params }: { params: Promise<{ batchId: string }> }) {
-  const authError = requireAdminAuth(request)
+  const authError = await requireAdminAuth(request)
   if (authError) return authError
   const { batchId } = await params
   if (!isDocumentId(batchId)) return NextResponse.json({ error: 'Invalid batch.' }, { status: 400 })
@@ -26,7 +26,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ batc
 }
 
 export async function POST(request: Request, { params }: { params: Promise<{ batchId: string }> }) {
-  const authError = requireAdminAuth(request)
+  const authError = await requireAdminAuth(request)
   if (authError) return authError
   const { batchId } = await params
   const body = await request.json().catch(() => null)

@@ -10,7 +10,7 @@ import { PaymentError, isDocumentId } from '@/lib/payments/paymentValidation'
 // businessId). Money in shekels in the request, agorot in storage. Face value is the id's meaning: one active product per
 // (supplier, face value, business).
 export async function POST(request: Request) {
-  const denied = requireAdminAuth(request)
+  const denied = await requireAdminAuth(request)
   if (denied) return denied
   const body = await request.json().catch(() => null)
   try {

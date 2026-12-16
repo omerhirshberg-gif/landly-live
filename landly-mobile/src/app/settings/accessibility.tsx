@@ -1,14 +1,33 @@
-import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native'
+import { Linking, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { ACCESSIBILITY_PHONE_LINK } from '@shared/config'
-import { ACCESSIBILITY_CONTACT, ACCESSIBILITY_SECTIONS } from '@shared/legal/accessibilityStatement'
+import { SUPPORT_WHATSAPP_NUMBER } from '@shared/config'
+import { ACCESSIBILITY_CONTACT, ACCESSIBILITY_SECTIONS, accessibilityWhatsAppLink } from '@shared/legal/accessibilityStatement'
 import AppText from '../../components/AppText'
 import ScreenHeader from '../../components/ScreenHeader'
 import { useLang } from '../../i18n/LangProvider'
 import { colors, radius } from '../../theme'
 
 // The Accessibility Statement (web: /accessibility), in the settings stack: the same sections as the website
-// (lib/legal/accessibilityStatement.ts), with the coordinator's details as tappable rows.
+// (lib/legal/accessibilityStatement.ts), with the team's details as tappable rows.
+
+// The accessibility line is WhatsApp only, never a voice call. The app's own link first; where the system
+// won't say it can open it (no scheme declared in this binary, or WhatsApp not installed), wa.me does.
+async function openWhatsApp(message: string) {
+  const web = accessibilityWhatsAppLink(message)
+  if (Platform.OS !== 'web') {
+    const app = `whatsapp://send?phone=${SUPPORT_WHATSAPP_NUMBER}&text=${encodeURIComponent(message)}`
+    try {
+      if (await Linking.canOpenURL(app)) {
+        await Linking.openURL(app)
+        return
+      }
+    } catch {
+      // Falls through to wa.me.
+    }
+  }
+  await Linking.openURL(web).catch(() => {})
+}
+
 export default function AccessibilityScreen() {
   const { t } = useLang()
 
@@ -37,19 +56,22 @@ export default function AccessibilityScreen() {
           <View style={styles.contacts}>
             {ACCESSIBILITY_CONTACT.map((row) => {
               const value = row.valueKey ? t(row.valueKey) : row.value!
-              const href = row.kind === 'phone' ? ACCESSIBILITY_PHONE_LINK : row.kind === 'email' ? `mailto:${value}` : null
+              const whatsapp = row.kind === 'whatsapp'
+              const link = whatsapp || row.kind === 'email'
+              const open = () => void (whatsapp ? openWhatsApp(t('a11y_whatsapp_message')) : Linking.openURL(`mailto:${value}`).catch(() => {}))
               return (
                 <Pressable
                   key={row.kind}
                   accessible
-                  accessibilityRole={href ? 'link' : 'text'}
+                  accessibilityRole={link ? 'link' : 'text'}
                   accessibilityLabel={`${t(row.label)}: ${value}`}
-                  disabled={!href}
-                  onPress={() => href && void Linking.openURL(href)}
+                  accessibilityHint={whatsapp ? t('a11y_whatsapp_hint') : undefined}
+                  disabled={!link}
+                  onPress={link ? open : undefined}
                   style={styles.contact}
                 >
                   <AppText style={styles.contactLabel}>{t(row.label)}</AppText>
-                  <AppText ltr={!!href} style={[styles.contactValue, !!href && styles.contactLink]}>{value}</AppText>
+                  <AppText ltr={link} style={[styles.contactValue, link && styles.contactLink]}>{value}</AppText>
                 </Pressable>
               )
             })}

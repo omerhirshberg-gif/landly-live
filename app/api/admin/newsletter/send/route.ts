@@ -13,7 +13,7 @@ export const maxDuration = 300
 // answers at once; the batches go out after the response. expectedCount is the
 // number the admin confirmed, so a list that changed since is refused.
 export async function POST(request: Request) {
-  const authError = requireAdminAuth(request)
+  const authError = await requireAdminAuth(request)
   if (authError) return authError
   const raw = await readJson(request)
   if (!raw) return jsonError('invalid_body', 400)

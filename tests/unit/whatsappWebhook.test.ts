@@ -862,7 +862,7 @@ describe('support bot decisions', () => {
 
 describe('support bot handler', () => {
   const seedMember = () =>
-    mocks.store.seed('users/member-1', { phone: `+${WA_ID}`, firstName: 'Dana', displayName: 'Dana Levi', email: 'dana@landly.test', preferredLanguage: 'fr' })
+    mocks.store.seed('users/member-1', { phone: `+${WA_ID}`, phoneVerified: true, verifiedPhone: `+${WA_ID}`, firstName: 'Dana', displayName: 'Dana Levi', email: 'dana@landly.test', preferredLanguage: 'fr' })
   const conversation = () => mocks.store.read(`whatsappConversations/${WA_ID}`)
   const transcript = () => Object.values(mocks.store.list(`whatsappConversations/${WA_ID}/messages`)).sort((a, b) => a.at.toMillis() - b.at.toMillis())
   /** A number that already picked Hebrew in the chat. */
@@ -887,6 +887,38 @@ describe('support bot handler', () => {
     expect(replies()).toHaveLength(2)
     expect(replies()[1].interactive.body.text).toBe(`${translations.fr.wa_bot_lang_changed}\n\n${namedGreeting('fr', 'Dana')}`)
     expect(lastIds()).toEqual(MENU_IDS)
+  })
+
+  describe('a number on a profile that never proved it', () => {
+    const phone = `+${WA_ID}`
+    it.each([
+      ['unverified', { phone }],
+      ['verified as another number', { phone, phoneVerified: true, verifiedPhone: '+972509999999' }],
+      ['verified before the number was recorded', { phone, phoneVerified: true }],
+    ])('%s: no name, email, uid or profile write is bound to the chat', async (_name, fields) => {
+      mocks.store.seed('users/squatter', { ...fields, firstName: 'Eve', displayName: 'Eve Attacker', email: 'eve@evil.test', preferredLanguage: 'fr' })
+      await handleInboundEvent(event({ kind: 'text', text: 'hello', name: 'Dana WA' }))
+      await handleInboundEvent(event({ kind: 'language', lang: 'en' }))
+      expect(conversation()).not.toHaveProperty('uid')
+      expect(conversation()).not.toHaveProperty('memberName')
+      expect(JSON.stringify(replies())).not.toContain('Eve')
+      expect(mocks.store.read('users/squatter')).toMatchObject({ preferredLanguage: 'fr' })
+    })
+
+    it('unbinds a chat that was bound before the rule', async () => {
+      mocks.store.seed('users/squatter', { phone, firstName: 'Eve' })
+      mocks.store.seed(`whatsappConversations/${WA_ID}`, { ...hebrew(), uid: 'squatter', memberName: 'Eve' })
+      await handleInboundEvent(event({ kind: 'text', text: 'hello' }))
+      expect(conversation()).not.toHaveProperty('uid')
+      expect(conversation()).not.toHaveProperty('memberName')
+    })
+
+    it('picks the member who verified the number over one who only typed it', async () => {
+      mocks.store.seed('users/a-squatter', { phone, firstName: 'Eve' })
+      seedMember()
+      await handleInboundEvent(event({ kind: 'text', text: 'hello' }))
+      expect(conversation()).toMatchObject({ uid: 'member-1', memberName: 'Dana Levi' })
+    })
   })
 
   it('answers a button from an older menu with the language list while the chat has no language', async () => {
@@ -940,7 +972,7 @@ describe('support bot handler', () => {
     expect(mocks.store.read('users/member-1')).toMatchObject({ preferredLanguage: 'he', firstName: 'Dana' })
     expect(replies().at(-1).interactive.body.text).toBe(`${translations.he.wa_bot_lang_changed}\n\n${namedGreeting('he', 'Dana')}`)
     // Even if the profile changes back on the site, the chat keeps the pick.
-    mocks.store.seed('users/member-1', { phone: `+${WA_ID}`, firstName: 'Dana', preferredLanguage: 'fr' })
+    mocks.store.seed('users/member-1', { phone: `+${WA_ID}`, phoneVerified: true, verifiedPhone: `+${WA_ID}`, firstName: 'Dana', preferredLanguage: 'fr' })
     await handleInboundEvent(event({ kind: 'text', text: 'menu' }), now + 2000)
     expect(replies().at(-1).interactive.body.text).toBe(namedGreeting('he', 'Dana'))
   })
@@ -1294,7 +1326,7 @@ describe('escalation email', () => {
     expect(mail.replyTo).toBe('contact@golandly.com')
     expect(mail.subject).toBe('WhatsApp: +12025550123 asked to talk to the team')
     expect(mail.rows.find((r) => r.label === 'WhatsApp')).toEqual({ label: 'WhatsApp', value: '+12025550123', href: 'https://wa.me/12025550123' })
-    expect(mail.rows.find((r) => r.label === 'Member UID')?.value).toMatch(/No GoLandly account/)
+    expect(mail.rows.find((r) => r.label === 'Member UID')?.value).toMatch(/No GoLandly account has verified this number/)
     expect(mail.rows.find((r) => r.label === 'Support inbox')?.href).toBe('https://landly.test/admin/support?c=12025550123')
   })
 

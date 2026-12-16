@@ -11,6 +11,8 @@ import { isDurablyLimited } from '@/lib/auth/durableRateLimit.server'
 // The passkey Settings routes (add, list, remove) share one too.
 const WINDOW_MS = 60 * 1000
 const limits = { payment: 10, business: 60, sessions: 5, contact: 10, passkeys: 20, wallet: 10, balance: 10 } as const
+// Scopes that start a payment or send a code are refused when Firestore can't hold the count.
+const FAIL_CLOSED = new Set<keyof typeof limits>(['payment', 'contact'])
 const counters = Object.fromEntries(Object.keys(limits).map((scope) => [scope, createWindowCounter(WINDOW_MS)])) as Record<keyof typeof limits, ReturnType<typeof createWindowCounter>>
 
 function tooMany(retryAfterSeconds: number) {
@@ -24,6 +26,6 @@ export async function checkUidRateLimit(scope: keyof typeof limits, uid: string)
     return tooMany(Math.max(1, Math.ceil(((counter.resetAtOf(uid) ?? Date.now() + WINDOW_MS) - Date.now()) / 1000)))
   }
   // Every scope is also held in Firestore, so a second instance or a cold start never hands out a fresh budget.
-  if (await isDurablyLimited({ scope, key: uid, max: limits[scope], windowMs: WINDOW_MS })) return tooMany(Math.ceil(WINDOW_MS / 1000))
+  if (await isDurablyLimited({ scope, key: uid, max: limits[scope], windowMs: WINDOW_MS, failClosed: FAIL_CLOSED.has(scope) })) return tooMany(Math.ceil(WINDOW_MS / 1000))
   return null
 }

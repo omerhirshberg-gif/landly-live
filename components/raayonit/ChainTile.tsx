@@ -8,17 +8,16 @@ import type { OfferDocument } from '@/lib/firebase/offers'
 import { localizedBusinessName } from '@/lib/business/businessText'
 import { useLang } from '@/lib/i18n/useLang'
 import { raayonitCategoryCardName } from '@/lib/offers/raayonitCategories'
-import { redemptionLabelKey } from '@/lib/offers/raayonitRegions'
+import { redemptionCardLabelKey } from '@/lib/offers/raayonitRegions'
 import { webOfferPath } from '@/lib/offers/offerRoutes'
 import { RAAYONIT_LOGO_PATH } from '@/lib/payments/issuer'
 import { KashrutLine } from '@/components/offers/KashrutStatus'
 
-// A venue as a framed white card: the picture edge to edge on top, then the name, the category and a quiet redemption line with "Details".
-// No branch counts inside (the offer page has them). The text flows tightly from the top (Expo: landly-mobile/src/components/ChainTile.tsx): the
-// name and the category take the lines they need (up to two each, read in full), a kashrut line only when a branch is kosher, and no blank
-// line is held for any of them. Every card in a row or grid is the same height because the grid / rail stretches it (h-full) and the
-// redemption / "Details" footer is pinned to the bottom (mt-auto).
-export default memo(function ChainTile({ offer, onOpen, place, via = false }: { offer: OfferDocument; /** Home search: a line saying the offer is honoured through the Raayonit Card. */ via?: boolean; /** Under a position filter: the closest branch's city and distance. */ place?: { city: string; distance: string } | null; /** Called as the card is tapped, before the page opens (the "Show all" list leaves a ticket to come back to). */ onOpen?: () => void }) {
+// A venue as a framed white card: the picture edge to edge on top, then fixed slots, so every card of one width is exactly as tall as the
+// next (Expo: landly-mobile/src/components/ChainTile.tsx): two lines for the name, one for the category, one for kashrut (empty when no
+// branch is kosher) and one footer line with the redemption label and "Details". Slots are in rem, so they follow the browser's text size.
+// The distance and "via" lines are a list's: `placeSlot` holds the distance line for a card with none, so its neighbours stay level.
+export default memo(function ChainTile({ offer, onOpen, place, placeSlot = false, via = false, footerWidth = 0 }: { /** The list's longest redemption label (cardFooterWidth), so its cards agree on "Details". */ footerWidth?: number; offer: OfferDocument; /** The list shows distances: keep the line even without one. */ placeSlot?: boolean; /** Home search: a line saying the offer is honoured through the Raayonit Card. */ via?: boolean; /** Under a position filter: the closest branch's city and distance. */ place?: { city: string; distance: string } | null; /** Called as the card is tapped, before the page opens (the "Show all" list leaves a ticket to come back to). */ onOpen?: () => void }) {
   const { t, lang } = useLang()
   const [failed, setFailed] = useState(false)
   const label = localizedBusinessName(offer, lang).text
@@ -29,28 +28,38 @@ export default memo(function ChainTile({ offer, onOpen, place, via = false }: { 
       <span className="relative block aspect-[16/10] w-full overflow-hidden bg-[#EEF2F7]">
         <BrandMedia src={src} cover={cover} onError={() => setFailed(true)} />
       </span>
-      <span className="flex flex-1 flex-col gap-[3px] px-3 py-2.5">
-        <bdi dir="auto" className="line-clamp-2 break-words text-start text-[15px] font-semibold leading-5 text-ink">{label}</bdi>
-        {offer.raayonitCategory && <bdi dir="auto" className="line-clamp-2 break-words text-start text-xs leading-4 text-slate-500">{raayonitCategoryCardName(offer.raayonitCategory, lang)}</bdi>}
-        <KashrutLine offer={offer} />
-        {place && (
-          <span className="mt-1 flex items-center gap-1 text-xs font-semibold text-brand">
-            <MapPin aria-hidden="true" className="h-3 w-3 shrink-0" strokeWidth={1.75} />
-            <span className="min-w-0 truncate">{place.city && <><bdi dir="auto">{place.city}</bdi> · </>}<bdi dir="ltr">{place.distance}</bdi></span>
+      <span className="flex flex-1 flex-col px-3 py-2.5">
+        <span className="block h-10 overflow-hidden">
+          <bdi dir="auto" className="line-clamp-2 break-words text-start text-[15px] font-semibold leading-5 tracking-tight text-ink">{label}</bdi>
+        </span>
+        <span className="mt-1 block h-4">
+          {offer.raayonitCategory && <bdi dir="auto" className="block truncate text-start text-xs leading-4 text-slate-500">{raayonitCategoryCardName(offer.raayonitCategory, lang)}</bdi>}
+        </span>
+        <KashrutLine offer={offer} reserve />
+        {(place || placeSlot) && (
+          <span className="mt-1 flex h-4 items-center gap-1 text-xs font-semibold leading-4 text-brand">
+            {place && <MapPin aria-hidden="true" className="h-3 w-3 shrink-0" strokeWidth={1.75} />}
+            {place && <span className="min-w-0 truncate">{place.city && <><bdi dir="auto">{place.city}</bdi> · </>}<bdi dir="ltr">{place.distance}</bdi></span>}
           </span>
         )}
         {via && (
-          <span className="mt-1 flex items-center gap-1 text-xs font-medium text-slate-500">
+          <span className="mt-1 flex h-4 items-center gap-1 text-xs font-medium leading-4 text-slate-500">
             <CreditCard aria-hidden="true" className="h-3 w-3 shrink-0" strokeWidth={1.75} />
             <span className="min-w-0 truncate">{t('home_via_raayonit')}</span>
           </span>
         )}
-        <span className="mt-auto flex items-end justify-between gap-2 pt-2 text-xs">
-          {/* A one-line label sits on the bottom line, level with "Details"; a two-line one grows upward. */}
-          <span className="flex min-w-0 flex-1 items-end"><span className="line-clamp-2 leading-4 text-slate-600">{t(redemptionLabelKey(offer))}</span></span>
-          <span className="flex shrink-0 items-center gap-0.5 font-bold text-brand">
-            {t('raayonit_details_link')}
-            <ChevronRight aria-hidden="true" className="h-3.5 w-3.5 rtl:-scale-x-100" strokeWidth={2} />
+        <span className="mt-auto flex items-center gap-2 pt-2 text-xs leading-4">
+          <span className="flex min-w-0 flex-col">
+            <span aria-hidden="true" className="block h-0" style={{ width: `${footerWidth / 16}rem` }} />
+            <span className="truncate text-slate-600">{t(redemptionCardLabelKey(offer))}</span>
+          </span>
+          <span className="flex min-w-3.5 flex-1 items-center justify-end gap-0.5 font-bold text-brand">
+            {/* The word wraps out of this one-line box, and is clipped, when it does not fit whole beside the label: the chevron stays. */}
+            <span className="flex h-4 min-w-0 flex-1 flex-wrap justify-end overflow-hidden">
+              <span aria-hidden="true" className="h-4 w-px" />
+              <span className="whitespace-nowrap">{t('raayonit_details_link')}</span>
+            </span>
+            <ChevronRight aria-hidden="true" className="h-3.5 w-3.5 shrink-0 rtl:-scale-x-100" strokeWidth={2} />
           </span>
         </span>
       </span>

@@ -7,7 +7,7 @@ import { ALERTS_COLLECTION } from '@/lib/inventory/ledger/types'
 
 // POST { action: 'resolve', id } marks one alert handled; POST { action: 'run' } runs today's check now (idempotent).
 export async function POST(request: Request) {
-  const denied = requireAdminAuth(request)
+  const denied = await requireAdminAuth(request)
   if (denied) return denied
   const body = await request.json().catch(() => null)
   const db = getAdminDb()

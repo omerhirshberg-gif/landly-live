@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { ChevronRight } from 'lucide-react'
 import OfferCard from '@/components/discover/OfferCard'
 import ChainTile from '@/components/raayonit/ChainTile'
+import { cardFooterWidth } from '@/lib/offers/cardFooter'
 import type { OfferDocument } from '@/lib/firebase/offers'
 import { useLang } from '@/lib/i18n/useLang'
 import { RAAYONIT_HUB } from '@/lib/offers/offerRoutes'
@@ -33,13 +34,13 @@ export default function HomeSearchResults({ offers, query, filter, only = false 
       {raayonit.length > 0 && (
         <section>
           <h2 className="text-lg font-bold tracking-tight text-ink">{t('home_search_raayonit_title')}</h2>
-          <ul className={grid}>{raayonit.map((o) => <li key={o.id}><ChainTile offer={o} via place={nearestBranchLabel(o, filter, lang)} /></li>)}</ul>
+          <ul className={grid}>{raayonit.map((o) => <li key={o.id}><ChainTile offer={o} via footerWidth={cardFooterWidth(raayonit, lang)} place={nearestBranchLabel(o, filter, lang)} placeSlot={!!filter} /></li>)}</ul>
         </section>
       )}
       {nationwide.length > 0 && (
         <section>
           <h2 className="text-lg font-bold tracking-tight text-ink">{t('home_search_nationwide_title')}</h2>
-          <ul className={grid}>{nationwide.map((o) => <li key={o.id}><ChainTile offer={o} via /></li>)}</ul>
+          <ul className={grid}>{nationwide.map((o) => <li key={o.id}><ChainTile offer={o} via footerWidth={cardFooterWidth(nationwide, lang)} /></li>)}</ul>
         </section>
       )}
       {(!only || raayonit.length + nationwide.length > 0) && <Link href={`${RAAYONIT_HUB}?q=${encodeURIComponent(query.trim())}`} className="flex min-h-11 items-center justify-center gap-1 text-sm font-bold text-brand hover:underline">

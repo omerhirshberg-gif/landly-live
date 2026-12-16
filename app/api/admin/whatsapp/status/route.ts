@@ -6,7 +6,7 @@ import { isAdminStatus, setConversationStatus, WA_ID } from '@/lib/whatsapp/admi
 // (with the member's sign-off unless notify is false), escalated (the bot
 // stays quiet) or active (back to the bot).
 export async function POST(request: Request) {
-  const authError = requireAdminAuth(request)
+  const authError = await requireAdminAuth(request)
   if (authError) return authError
 
   const body = (await request.json().catch(() => null)) as { waId?: unknown; status?: unknown; notify?: unknown } | null

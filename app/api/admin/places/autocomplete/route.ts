@@ -7,7 +7,7 @@ import { isPlacesSessionToken } from '@/lib/maps/placesSession'
 // proxied so the Maps key stays on the server. 503 when no key is configured:
 // the field then works as plain text.
 export async function POST(request: Request) {
-  const authError = requireAdminAuth(request)
+  const authError = await requireAdminAuth(request)
   if (authError) return authError
   if (!isMapsConfigured()) return NextResponse.json({ error: 'Address search is not configured.' }, { status: 503 })
 

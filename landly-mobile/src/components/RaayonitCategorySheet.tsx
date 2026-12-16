@@ -11,6 +11,7 @@ import { KASHRUT_FILTER_LABEL_KEYS } from './RaayonitFilterSheet'
 import { tick } from '../lib/haptics'
 import AppText from './AppText'
 import ChainTile from './ChainTile'
+import { cardFooterWidth } from '@shared/offers/cardFooter'
 import LineIcon from './LineIcon'
 import SwipeSheet, { SheetScrollView } from './SwipeSheet'
 import { useLang } from '../i18n/LangProvider'
@@ -41,6 +42,7 @@ export default function RaayonitCategorySheet({ title, offers, onClose: onExited
   const kashrutShown = useMemo(() => hasKashrut(inCategory), [inCategory])
   const applied = kashrutShown ? kashrut : 'all'
   const shown = useMemo(() => inCategory.filter((o) => matchesKashrut(o, applied) && chainMatchesSearch(o, q, t, lang)), [inCategory, applied, q, t, lang])
+  const footerWidth = cardFooterWidth(shown, lang)
   const { width } = useWindowDimensions()
   const cols = width >= 900 ? 4 : width >= 600 ? 3 : 2
   return (
@@ -79,7 +81,7 @@ export default function RaayonitCategorySheet({ title, offers, onClose: onExited
       )}
       {shown.length === 0 && <AppText accessibilityLiveRegion="polite" style={styles.empty}>{t('raayonit_no_results')}</AppText>}
       <SheetScrollView style={styles.gridScroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false} contentContainerStyle={styles.grid}>
-        {shown.map((o) => <View key={o.id} style={{ width: `${100 / cols - 2}%` }}><ChainTile offer={o} dismiss={leave} /></View>)}
+        {shown.map((o) => <View key={o.id} style={{ width: `${100 / cols - 2}%` }}><ChainTile footerWidth={footerWidth} offer={o} dismiss={leave} /></View>)}
       </SheetScrollView>
     </SwipeSheet>
   )

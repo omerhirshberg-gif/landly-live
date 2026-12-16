@@ -86,3 +86,30 @@ describe('the durable layer fails open', () => {
     expect((await check('wallet', 'm'))?.status).toBe(429)
   })
 })
+
+describe('cost-incurring budgets fail closed', () => {
+  const outage = () => { store.current = { db: { collection: () => { throw new Error('UNAVAILABLE') } } } as unknown as MemoryFirestore }
+
+  it.each(['payment', 'contact'] as const)('%s is refused while Firestore is down', async (scope) => {
+    outage()
+    const check = (await import('@/lib/auth/uidRateLimit')).checkUidRateLimit
+    expect((await check(scope, 'm'))?.status).toBe(429)
+  })
+
+  it('the support, partner and deletion forms are refused', async () => {
+    outage()
+    const forms = await import('@/lib/auth/contactFormRateLimit')
+    expect(await forms.isSupportMessageRateLimited(req('192.0.2.10'))).toBe(true)
+    expect(await forms.isBusinessInquiryRateLimited(req('192.0.2.10'))).toBe(true)
+    expect(await forms.isDeletionRequestUidRateLimited('m')).toBe(true)
+  })
+
+  it('verification mail, password-reset mail and geocoding are refused', async () => {
+    outage()
+    const verification = await import('@/lib/auth/verificationRateLimit')
+    expect(await verification.isVerificationIpRateLimited(req('192.0.2.11'))).toBe(true)
+    expect(await verification.isVerificationUidRateLimited('m')).toBe(true)
+    expect(await (await import('@/lib/auth/passwordResetRateLimit')).isPasswordResetRateLimited(req('192.0.2.11'))).toBe(true)
+    expect(await (await import('@/lib/maps/reverseGeocodeLimit')).createIpRateLimiter(30)(req('192.0.2.11'))).toBe(true)
+  })
+})

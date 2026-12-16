@@ -9,7 +9,7 @@ import { isMultipassConfigured } from '@/lib/inventory/suppliers/MultipassAdapte
 
 // The ledger tabs' data: products with their status counts, the latest import batches, open alerts, pending business changes.
 export async function GET(request: Request) {
-  const denied = requireAdminAuth(request)
+  const denied = await requireAdminAuth(request)
   if (denied) return denied
   try {
     const [overview, raayonitDisplay] = await Promise.all([readLedgerOverview(getAdminDb()), isRaayonitDisplayEnabled()])

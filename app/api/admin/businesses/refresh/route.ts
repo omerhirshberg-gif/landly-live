@@ -23,7 +23,7 @@ export const maxDuration = 60
 const TIME_BUDGET_MS = 40_000
 
 export async function POST(request: Request) {
-  const authError = requireAdminAuth(request)
+  const authError = await requireAdminAuth(request)
   if (authError) return authError
 
   const adminDb = getAdminDb()

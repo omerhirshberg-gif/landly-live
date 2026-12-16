@@ -234,8 +234,8 @@ describe('the kashrut lines keep their numbers left-to-right, on every surface',
   it('shows the status under the title and the line on every business card, web and native', () => {
     for (const path of ['app/offers/[offerId]/page.tsx', 'components/offers/ChainOfferView.tsx', 'landly-mobile/src/app/offer/[offerId].tsx', 'landly-mobile/src/components/ChainOfferView.tsx']) expect(read(path), path).toContain('<KashrutStatus offer={offer}')
     for (const path of ['components/raayonit/ChainTile.tsx', 'landly-mobile/src/components/ChainTile.tsx']) {
-      // The line shows only when a branch is kosher: no blank slot is held, the pinned footer keeps a row's cards level.
-      expect(read(path), path).toContain('<KashrutLine offer={offer} />')
+      // The line's slot is held even when no branch is kosher, so a row's cards are equally tall.
+      expect(read(path), path).toContain('<KashrutLine offer={offer} reserve />')
       expect(read(path), path).toMatch(/marginTop: 'auto'|mt-auto/)
     }
   })

@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server'
 import { FieldValue, Timestamp } from 'firebase-admin/firestore'
 import { parsePhoneNumberFromString } from 'libphonenumber-js'
-import { getAdminDb } from '@/lib/firebase/admin'
+import { getAdminAuth, getAdminDb } from '@/lib/firebase/admin'
+import { isOtpCountryAllowed, reserveOtpSend, type OtpReservation } from '@/lib/auth/otpSendGuard.server'
 import { CLEAR_PENDING_PHONE, customerOrReply, heldByOther, logContactFailure, phoneHoldersQuery, preflight, replyFor } from '@/lib/account/contactChangeServer'
 import { OTP_RESEND_SECONDS } from '@/lib/auth/otp'
 import { resolveOtpChannel } from '@/lib/auth/otpChannel'
@@ -18,7 +19,9 @@ import type { Lang } from '@/lib/i18n/translations'
 
 // A new phone number from the profile screens' "Edit profile" ({ phone,
 // lang }), and the "Resend code" in its verification dialog (the
-// same number again). Any country's number is accepted, as E.164.
+// same number again), as E.164. A code costs money, so it takes a verified
+// email, a country on the allowlist and a reservation against the daily caps
+// (lib/auth/otpSendGuard.server.ts).
 //
 // { mode: 'direct' }: verification is off (lib/auth/phoneVerification.ts);
 // the client saves the number itself, as before.
@@ -44,6 +47,19 @@ export async function POST(request: Request) {
 
   if (phoneVerificationMode() === 'direct') return reply({ ok: true, mode: 'direct' })
 
+  if (decoded.email_verified !== true) {
+    // The claim can be stale right after verification; the live record decides.
+    let verified = false
+    try {
+      verified = (await getAdminAuth().getUser(uid)).emailVerified === true
+    } catch (err) {
+      logContactFailure('change-phone', 'user', uid, err)
+      return reply({ error: 'Service unavailable.', reason: 'unavailable' }, 503)
+    }
+    if (!verified) return reply({ error: 'Verify your email before continuing.', reason: 'unauthorized' }, 403)
+  }
+  if (!isOtpCountryAllowed(parsed.country)) return reply({ error: 'Codes cannot be sent to this country.', reason: 'countryNotSupported' }, 422)
+
   // The number decides (+972 is SMS, every other country WhatsApp); a client-sent channel is ignored.
   const channel = resolveOtpChannel(phone)
   let lang: Lang = accountLang(undefined, body?.lang)
@@ -63,6 +79,20 @@ export async function POST(request: Request) {
   } catch (err) {
     logContactFailure('change-phone', 'read', uid, err)
     return reply({ error: 'Service unavailable.', reason: 'unavailable' }, 503)
+  }
+
+  // Last before the send: the cooldown and the caps are written here, so parallel requests can't both get through.
+  let reservation: OtpReservation
+  try {
+    reservation = await reserveOtpSend(db, { uid, phone })
+  } catch (err) {
+    logContactFailure('change-phone', 'reserve', uid, err)
+    return reply({ error: 'Service unavailable.', reason: 'unavailable' }, 503)
+  }
+  if (!reservation.ok) {
+    if (reservation.reason === 'cooldown') return reply({ error: 'Too many requests.', reason: 'rateLimited', retryAfter: reservation.retryAfter }, 429)
+    if (reservation.reason === 'global') console.error('[change-phone] global daily OTP cap reached')
+    return reply({ error: 'Daily code limit reached.', reason: 'dailyLimit' }, 429)
   }
 
   // 019 generates the code, so it goes out first and what comes back is hashed

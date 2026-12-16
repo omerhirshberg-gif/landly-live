@@ -197,8 +197,17 @@ describe('outer chain cards say how a hotel books, like its own page', () => {
     expect(text('en', { redemptionMethod: 'in_store' })).toBe('In-store')
     expect(text('en', { redemptionMethod: 'online' })).toBe('Online')
   })
+  it('says it shorter on a card, and only for hotels', async () => {
+    const { redemptionCardLabelKey } = await import('@/lib/offers/raayonitRegions')
+    for (const [c, en] of [['raayonit', 'Via Raayonit'], ['direct', 'Via hotel'], ['mixed', 'Varies by hotel']] as const) {
+      const key = redemptionCardLabelKey({ redemptionMethod: 'advance_booking', bookingChannel: c })
+      expect((translations.en as Record<string, string>)[key]).toBe(en)
+      for (const lang of ['he', 'ru', 'fr', 'es'] as const) expect((translations[lang] as Record<string, string>)[key]).toBeTruthy()
+    }
+    expect(redemptionCardLabelKey({ redemptionMethod: 'phone_booking' } as never)).toBe('raayonit_badge_phone')
+  })
   it('both platforms\' venue tiles render it', async () => {
     const { readFileSync } = await import('node:fs')
-    for (const f of ['components/raayonit/ChainTile.tsx', 'landly-mobile/src/components/ChainTile.tsx']) expect(readFileSync(f, 'utf8')).toContain('redemptionLabelKey(offer)')
+    for (const f of ['components/raayonit/ChainTile.tsx', 'landly-mobile/src/components/ChainTile.tsx']) expect(readFileSync(f, 'utf8')).toContain('redemptionCardLabelKey(offer)')
   })
 })

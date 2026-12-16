@@ -126,6 +126,13 @@ describe('sending on settlement', () => {
     expect(store.read('orders/user_offer')!.disclosureEmailSentAt).toBeDefined()
   })
 
+  it('copies the disclosure time onto the voucher, which the cancellation screens read', async () => {
+    store.seed('vouchers/user_offer', { userId: 'user', status: 'active' })
+    await sendOrderConfirmation(store.db as never, 'user_offer')
+    expect(store.read('vouchers/user_offer')!.disclosureSentAt).toBeDefined()
+    expect(store.read('orders/user_offer')!.disclosureEmailSentAt).toBeDefined()
+  })
+
   it('writes a local preview instead of sending when dev has no Resend key', async () => {
     vi.stubEnv('NODE_ENV', 'development')
     vi.stubEnv('RESEND_API_KEY', '')
@@ -157,6 +164,7 @@ describe('sending on settlement', () => {
     await expect(sendOrderConfirmation(store.db as never, 'user_offer')).resolves.toBeUndefined()
     expect(console.error).toHaveBeenCalledWith('Order confirmation email failed', { orderId: 'user_offer', reason: 'daily_quota_exceeded' })
     expect(store.read('orders/user_offer')!.disclosureEmailSentAt).toBeUndefined()
+    expect(store.read('vouchers/user_offer')?.disclosureSentAt).toBeUndefined()
   })
 
   it('defers the send until after the response, and still sends outside a request scope', async () => {

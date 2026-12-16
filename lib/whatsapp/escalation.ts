@@ -36,7 +36,7 @@ export function escalationEmail({ waId, lang, origin, name, uid, email, inquiry,
       { label: 'Name', value: name || '(not shared)' },
       { label: 'Support inbox', value: 'Open the chat in GoLandly Admin', href: `${origin}${adminPublicPath('/admin/support')}?c=${waId}` }, // the portal's secret prefix (lib/admin/adminPaths.ts)
       { label: 'WhatsApp', value: `+${waId}`, href: `https://wa.me/${waId}` },
-      { label: 'Member UID', value: uid ?? 'No GoLandly account matches this number' },
+      { label: 'Member UID', value: uid ?? 'No GoLandly account has verified this number' },
       ...(email ? [{ label: 'Email', value: email, href: `mailto:${email}` }] : []),
       { label: 'Language', value: lang },
     ],

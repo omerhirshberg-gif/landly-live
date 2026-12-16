@@ -29,7 +29,7 @@ const sourceOf = (offer: BatchOffer) =>
   offerTextSource({ title: offer.titleHe || offer.titleEn, description: '' }, { redemptionTerms: '' }, { redemptionInstructions: offer.redemptionInstructions })
 
 export async function POST(request: Request) {
-  const authError = requireAdminAuth(request)
+  const authError = await requireAdminAuth(request)
   if (authError) return authError
   const body = await request.json().catch(() => null)
   const matrix: unknown = body?.matrix

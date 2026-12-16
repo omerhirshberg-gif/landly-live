@@ -1,7 +1,6 @@
 'use client'
 
-import { ACCESSIBILITY_PHONE_LINK } from '@/lib/config'
-import { ACCESSIBILITY_CONTACT, ACCESSIBILITY_SECTIONS } from '@/lib/legal/accessibilityStatement'
+import { ACCESSIBILITY_CONTACT, ACCESSIBILITY_SECTIONS, accessibilityWhatsAppLink } from '@/lib/legal/accessibilityStatement'
 import { useLang } from '@/lib/i18n/useLang'
 
 // /accessibility in the member's language (server HTML is English, as on /privacy). The app renders the same sections
@@ -35,13 +34,20 @@ export default function AccessibilityStatement() {
         <dl className="mt-4 divide-y divide-slate-200/80 border-t border-slate-200/80">
           {ACCESSIBILITY_CONTACT.map((row) => {
             const value = row.valueKey ? t(row.valueKey) : row.value!
-            const href = row.kind === 'phone' ? ACCESSIBILITY_PHONE_LINK : row.kind === 'email' ? `mailto:${value}` : null
+            const whatsapp = row.kind === 'whatsapp'
+            const href = whatsapp ? accessibilityWhatsAppLink(t('a11y_whatsapp_message')) : row.kind === 'email' ? `mailto:${value}` : null
             return (
               <div key={row.kind} className="py-3">
                 <dt className="text-xs font-semibold text-slate-500">{t(row.label)}</dt>
                 <dd className="mt-0.5 text-base font-bold text-ink">
                   {href ? (
-                    <a href={href} className="inline-flex min-h-11 items-center text-brand underline-offset-4 hover:underline"><bdi dir="ltr">{value}</bdi></a>
+                    <a
+                      href={href}
+                      {...(whatsapp && { target: '_blank', rel: 'noopener noreferrer', 'aria-label': `${t(row.label)}: ${value}. ${t('a11y_whatsapp_hint')}` })}
+                      className="inline-flex min-h-11 items-center text-brand underline-offset-4 hover:underline"
+                    >
+                      <bdi dir="ltr">{value}</bdi>
+                    </a>
                   ) : value}
                 </dd>
               </div>

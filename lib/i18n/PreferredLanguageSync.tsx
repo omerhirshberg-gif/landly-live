@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react'
 import { useAuth } from '@/lib/firebase/useAuth'
 import { useLang } from './useLang'
 import { resolvePreferredLanguage } from './preferredLanguage'
+import { urlLanguage } from './urlLanguage'
 
 /**
  * Best-effort background correction for a session that resumes already
@@ -26,6 +27,8 @@ export default function PreferredLanguageSync() {
     }
     if (syncedUid.current === user.uid) return
     syncedUid.current = user.uid
+    // The link named a language (urlLanguage.ts): the account's preference doesn't replace it.
+    if (urlLanguage(window.location.pathname, window.location.search)) return
     resolvePreferredLanguage(user.uid, lang).then((preferred) => {
       if (preferred) setLang(preferred)
     })

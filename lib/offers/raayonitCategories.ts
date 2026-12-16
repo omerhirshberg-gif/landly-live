@@ -43,6 +43,7 @@ const RAAYONIT_CATEGORY_SHORT_NAMES: Partial<Record<RaayonitCategoryId, Names>> 
   'all-tastes': { he: 'מכל הטעמים', en: 'All Tastes', ru: 'На любой вкус', fr: 'Pour tous les goûts', es: 'Para todos los gustos' },
   basher: { he: "באשר פרומז'רי", en: 'Basher Fromagerie', ru: 'Basher Fromagerie', fr: 'Basher Fromagerie', es: 'Basher Fromagerie' },
   'luggage-gadgets-home': { he: "מזוודות וגאדג'טים", en: 'Luggage & Gadgets', ru: 'Чемоданы и гаджеты', fr: 'Valises et gadgets', es: 'Maletas y gadgets' },
+  'soldier-traveler': { he: 'לחייל ולמטייל', en: 'Soldiers & Travelers', ru: 'Военным и туристам', fr: 'Soldats et voyageurs', es: 'Soldados y viajeros' },
 }
 
 /** Raayonit's listing section id -> its category. (Section 94, Spacez, lists no rows and is not one of the 18.) */
@@ -103,7 +104,18 @@ export function raayonitCategoriesOf(offer: { raayonitCategory?: unknown; raayon
  * A category's name on a business card: without the "— <chain> Branches / Chain" half that repeats the card's own title above it
  * ("Cafés — Café Café Branches" is "Cafés", "פיצה - רשת פיצה סטורי" is "פיצה"). Names with no such half are unchanged.
  */
+// Card-only: names that would still overflow the one line of a narrow card (150px on a 360px phone). Pills and pages keep theirs.
+const RAAYONIT_CATEGORY_CARD_NAMES: Partial<Record<RaayonitCategoryId, Partial<Names>>> = {
+  hotels: { ru: 'Отели', fr: 'Hôtels' },
+  attractions: { en: 'Attractions & More', ru: 'Развлечения' },
+  'luggage-gadgets-home': { ru: 'Багаж и гаджеты' },
+  'beauty-lifestyle': { ru: 'Красота и стиль', es: 'Belleza y estilo' },
+}
 export function raayonitCategoryCardName(id: Parameters<typeof raayonitCategoryName>[0], lang: Parameters<typeof raayonitCategoryName>[1]): string {
+  const card = RAAYONIT_CATEGORY_CARD_NAMES[id]?.[lang as keyof Names]
+  if (card) return card
+  // The card gives the category one line: these three run long even without a chain half, so the card takes their short name.
+  if (id === 'all-tastes' || id === 'luggage-gadgets-home' || id === 'soldier-traveler') return raayonitCategoryShortName(id, lang)
   const name = raayonitCategoryName(id, lang)
   return name.split(/\s+[—–-]\s+/)[0]?.trim() || name
 }

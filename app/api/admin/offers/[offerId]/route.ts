@@ -48,7 +48,7 @@ function badRequest(message: string) {
 }
 
 export async function DELETE(request: Request, { params }: { params: Promise<{ offerId: string }> }) {
-  const authError = requireAdminAuth(request)
+  const authError = await requireAdminAuth(request)
   if (authError) return authError
 
   const { offerId } = await params
@@ -69,7 +69,7 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ o
 // (for category/business reassignment) a separate, more sensitive operation
 // not supported by this form.
 export async function PATCH(request: Request, { params }: { params: Promise<{ offerId: string }> }) {
-  const authError = requireAdminAuth(request)
+  const authError = await requireAdminAuth(request)
   if (authError) return authError
 
   const { offerId } = await params

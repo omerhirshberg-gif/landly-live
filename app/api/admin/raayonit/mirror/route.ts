@@ -56,7 +56,7 @@ export async function POST(request: Request) {
 }
 
 export async function GET(request: Request) {
-  const authError = requireAdminAuth(request)
+  const authError = await requireAdminAuth(request)
   if (authError) return authError
   return NextResponse.json(await mirrorStatus(getAdminDb()), { headers: { 'Cache-Control': 'no-store' } })
 }

@@ -18,6 +18,7 @@ import LocationSheet from '@/components/discover/LocationSheet'
 import { MemberColumn } from '@/components/layout/MemberPageShell'
 import { raayonitRows, RAAYONIT_MORE_ROW } from '@/lib/offers/raayonitRows'
 import ChainTile from './ChainTile'
+import { cardFooterWidth } from '@/lib/offers/cardFooter'
 import RaayonitCategoryRail from './RaayonitCategoryRail'
 import RaayonitCategoryDialog from './RaayonitCategoryDialog'
 import RaayonitFilterMenu, { KASHRUT_FILTER_LABEL_KEYS, kashrutSubjects, NO_RAAYONIT_FILTERS, raayonitFilterCount, type RaayonitFilterValues } from './RaayonitFilterMenu'
@@ -99,6 +100,7 @@ export default memo(function RaayonitTab({ offers: allOffers, initialCategory, i
   const count = raayonitFilterCount(active) + (loc ? 1 : 0) + (scope || landly ? 1 : 0)
   // Each card's nearest-branch line, worked out once per list or place (the labels are cached, so a card keeps its props and is not re-rendered).
   const places = useMemo(() => (loc ? new Map(visible.map((o) => [o.id, nearestBranchLabel(o, loc, lang)] as const)) : null), [visible, loc, lang])
+  const footerWidth = cardFooterWidth(visible, lang)
   const scopeTile = scope ? CATEGORY_TILES.find((tile) => tile.category === landlyCategoryForIds(scope)) : undefined
   const landlyTile = landly ? CATEGORY_TILES.find((tile) => tile.category === landly) : undefined
   const scopeLabel = landly ? (landlyTile ? t(landlyTile.labelKey) : landly) : scope ? (scopeTile ? t(scopeTile.labelKey) : scope.map((id) => raayonitCategoryName(id, lang)).join(', ')) : null
@@ -124,7 +126,7 @@ export default memo(function RaayonitTab({ offers: allOffers, initialCategory, i
       </div>
     </div>
   ) : rows ? null : (
-    <ul className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5">{visible.map((o) => <li key={o.id}><ChainTile offer={o} place={places?.get(o.id) ?? null} /></li>)}</ul>
+    <ul className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5">{visible.map((o) => <li key={o.id}><ChainTile offer={o} footerWidth={footerWidth} place={places?.get(o.id) ?? null} placeSlot={!!places} /></li>)}</ul>
   )
   return (
     <div>
