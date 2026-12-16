@@ -45,7 +45,7 @@ import { locationCountLabel } from '@shared/perks/locationCount'
 import { openOffer } from '../../lib/openOffer'
 import { isFlagship, isRaayonitOffer, landlyOffers } from '@shared/offers/discoverTab'
 import { selectChainsPreview } from '@shared/home/chainsPreview'
-import { useRaayonitDisplay } from '@shared/flags/raayonitDisplayStore'
+import { useRaayonitConfirmed } from '@shared/flags/raayonitDisplayStore'
 import { useLayout } from '../../lib/useLayout'
 import { colors, header } from '../../theme'
 
@@ -109,7 +109,7 @@ export default function PerksScreen() {
   const offers = useMemo(() => (allOffers ? landlyOffers(allOffers) : null), [allOffers])
   const landlyEmpty = offers !== null && offers.length === 0
   // While GoLandly has no direct perks the screen points at the Raayonit Card tab: its entry strip and a preview of its chains (the name follows the display flag).
-  const showRaayonit = useRaayonitDisplay()
+  const showRaayonit = useRaayonitConfirmed()
   const raayonitOffers = useMemo(() => (allOffers ?? []).filter(isRaayonitOffer), [allOffers])
   const flagship = useMemo(() => raayonitOffers.find(isFlagship) ?? null, [raayonitOffers])
   const chainCount = useMemo(() => raayonitOffers.filter((o) => !isFlagship(o)).length, [raayonitOffers])

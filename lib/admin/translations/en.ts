@@ -1051,6 +1051,7 @@ export const en = {
   'usage.fixed.vercelOverage': 'overage',
   'usage.fixed.vercelSynced': 'Last synced',
   'usage.fixed.vercelOff': 'Live meter not configured',
+  'usage.fixed.vercelUnavailable': 'Live meter unavailable',
   'usage.fixed.vercelUnreachable': 'Vercel could not be reached. Showing the plan fee.',
   'usage.fixed.tranzilaNone': 'Not configured yet — infrastructure ready',
   'usage.fixed.tranzilaOn': 'Connected: {n} payments, volume {volume}',

@@ -1,5 +1,6 @@
 import { ScrollView, StyleSheet, View } from 'react-native'
-import { router } from 'expo-router'
+import { Redirect, router } from 'expo-router'
+import { useRaayonitGate } from '@shared/flags/raayonitDisplayStore'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { isFlagship, isRaayonitOffer } from '@shared/offers/discoverTab'
 import { useOffers } from '@shared/offers/useOffers'
@@ -18,6 +19,13 @@ import { colors, header } from '../theme'
 export { default as ErrorBoundary } from '../components/RouteErrorBoundary'
 
 export default function RaayonitCardScreen() {
+  const gate = useRaayonitGate()
+  if (gate === 'off') return <Redirect href="/" />
+  if (gate === 'pending') return null
+  return <RaayonitCardContent />
+}
+
+function RaayonitCardContent() {
   const { t } = useLang()
   const { paddingLeft, paddingRight } = useLayout()
   const { offers } = useOffers()

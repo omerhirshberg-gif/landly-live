@@ -10,7 +10,7 @@ import { resolveCheckoutSlot } from '@/lib/payments/checkoutSlot'
 import { DailyLimitError } from '@/lib/payments/raayonitVelocity'
 import { settleOrderById } from '@/lib/payments/settleVerifiedPayment'
 import { scheduleOrderConfirmation } from '@/lib/payments/orderConfirmation'
-import { checkoutTerminal, isDocumentId, PaymentError } from '@/lib/payments/paymentValidation'
+import { checkoutTerminal, isDocumentId, PaymentError, RaayonitUnavailableError } from '@/lib/payments/paymentValidation'
 import { errorBody } from '@/lib/api/errorCode'
 import { issueHostedPayment } from '@/lib/payments/hostedPayment'
 import { requireTranzilaConfig, TranzilaConfigError } from '@/lib/payments/tranzilaConfig'
@@ -67,6 +67,7 @@ export async function POST(request: Request) {
     return json({ ...order, sandbox: true, resumed, payment: null })
   } catch (err) {
     if (err instanceof DailyLimitError) return json({ error: err.message, code: 'daily_limit' }, 429)
+    if (err instanceof RaayonitUnavailableError) return json({ error: err.message, code: 'raayonit_unavailable' }, err.status)
     if (err instanceof PaymentError || err instanceof RequestAuthError) {
       // Name the cause for Vercel Runtime Logs; 5xx all read alike to the member.
       if (err.status >= 500) console.error('Payment initiation refused:', err.status, err.message)

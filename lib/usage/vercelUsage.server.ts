@@ -16,11 +16,42 @@ const TIMEOUT_MS = 8000
 const LOOKBACK_MS = 35 * 24 * 60 * 60 * 1000
 const DEFAULT_TEAM = 'landly-app'
 
-function config(): { token: string; team: { param: 'teamId' | 'slug'; value: string } } | null {
+function config(): { token: string; team: string } | null {
   const token = process.env.VERCEL_BILLING_TOKEN?.trim()
   if (!token) return null
-  const team = process.env.VERCEL_TEAM_ID?.trim() || DEFAULT_TEAM
-  return { token, team: { param: team.startsWith('team_') ? 'teamId' : 'slug', value: team } }
+  return { token, team: process.env.VERCEL_TEAM_ID?.trim() || DEFAULT_TEAM }
+}
+
+/**
+ * The team query parameter: a `team_...` id as is, anything else resolved to its id through GET /v2/teams. When the lookup is
+ * refused (a token may read billing without being allowed to list teams) or finds nothing, the value goes as `slug`, which the
+ * billing endpoint also accepts.
+ */
+async function teamParam(team: string, init: RequestInit, fetcher: typeof fetch): Promise<Record<string, string>> {
+  if (team.startsWith('team_')) return { teamId: team }
+  try {
+    const res = await fetcher('https://api.vercel.com/v2/teams?limit=100', init)
+    if (res.ok) {
+      const body = (await res.json()) as { teams?: { id?: unknown; slug?: unknown }[] }
+      const id = body.teams?.find((t) => t.slug === team || t.id === team)?.id
+      if (typeof id === 'string' && id) return { teamId: id }
+    }
+  } catch {
+    // Falls through to the slug; if Vercel is down, the charges request reports it.
+  }
+  return { slug: team }
+}
+
+/** Status and Vercel's error code only: the response's free text is never repeated into logs. */
+async function failureMessage(res: Response): Promise<string> {
+  const body = (await res.json().catch(() => null)) as { error?: { code?: unknown } } | null
+  const raw = body?.error?.code
+  const code = typeof raw === 'string' && /^[a-z_]{1,64}$/.test(raw) ? ` (${raw})` : ''
+  const hint =
+    res.status === 401 || res.status === 403 || res.status === 404
+      ? '. Check that VERCEL_TEAM_ID names the team and that VERCEL_BILLING_TOKEN is scoped to the whole team: a project-scoped token cannot read team billing'
+      : ''
+  return `Vercel billing API answered HTTP ${res.status}${code}${hint}`
 }
 
 const cents = (value: number) => Math.round(value * 100) / 100
@@ -71,13 +102,11 @@ function parseStored(data: Record<string, unknown> | undefined, now: Date): Verc
 export async function refreshVercelSnapshot(now: Date = new Date(), fetcher: typeof fetch = fetch): Promise<VercelSnapshot> {
   const cfg = config()
   if (!cfg) throw new Error('VERCEL_BILLING_TOKEN is not set')
-  const query = new URLSearchParams({ from: new Date(now.getTime() - LOOKBACK_MS).toISOString(), to: now.toISOString(), [cfg.team.param]: cfg.team.value })
-  const res = await fetcher(`https://api.vercel.com/v1/billing/charges?${query}`, {
-    headers: { Authorization: `Bearer ${cfg.token}` },
-    cache: 'no-store',
-    signal: AbortSignal.timeout(TIMEOUT_MS),
-  })
-  if (!res.ok) throw new Error(`Vercel billing API answered HTTP ${res.status}`)
+  // One deadline for the team lookup and the export together: a page load waits on both.
+  const init: RequestInit = { headers: { Authorization: `Bearer ${cfg.token}` }, cache: 'no-store', signal: AbortSignal.timeout(TIMEOUT_MS) }
+  const query = new URLSearchParams({ from: new Date(now.getTime() - LOOKBACK_MS).toISOString(), to: now.toISOString(), ...(await teamParam(cfg.team, init, fetcher)) })
+  const res = await fetcher(`https://api.vercel.com/v1/billing/charges?${query}`, init)
+  if (!res.ok) throw new Error(await failureMessage(res))
   const snapshot = parseCharges(await res.text(), now)
   await getAdminDb().doc(VERCEL_USAGE_DOC).set({ ...snapshot, projectId: getAdminProjectId(), lastAttemptAt: now.getTime() })
   return snapshot

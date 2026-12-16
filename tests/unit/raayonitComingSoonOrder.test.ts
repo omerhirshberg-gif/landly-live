@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({ comingSoon: true, offer: { fulfillmentType: 'raayonit_pool' } as Record<string, unknown> }))
 vi.mock('server-only', () => ({}))
-vi.mock('@/lib/flags/featureFlags.server', () => ({ isRaayonitComingSoonEnabled: async () => mocks.comingSoon }))
+vi.mock('@/lib/flags/featureFlags.server', () => ({ isRaayonitComingSoonEnabled: async () => mocks.comingSoon, getRaayonitDisplayEnabled: async () => true }))
 
 // A database that only answers the first offer read: launch-pending mode must refuse before anything else is touched.
 const db = {

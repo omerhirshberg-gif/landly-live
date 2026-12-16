@@ -7,6 +7,13 @@ export class PaymentError extends Error {
   }
 }
 
+/** A Raayonit checkout while the admin switch (raayonitDisplay) is off. The route answers it with its own code, so no screen reads the 403 as an expired session. */
+export class RaayonitUnavailableError extends PaymentError {
+  constructor() {
+    super('Raayonit vouchers are currently unavailable.', 403)
+  }
+}
+
 export function isDocumentId(value: unknown): value is string {
   return typeof value === 'string' && value.length > 0 && value.length <= 512
     && !value.includes('/') && value !== '.' && value !== '..'

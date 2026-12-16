@@ -9,7 +9,7 @@ import MultiChainShowcase from '@/components/discover/MultiChainShowcase'
 import { LANDING_COLUMN } from '@/components/landing/landingColumn'
 import { selectSuperVouchers } from '@/lib/home/categoryRails'
 import { isChain } from '@/lib/offers/discoverTab'
-import { useRaayonitDisplay } from '@/lib/flags/raayonitDisplayStore'
+import { useRaayonitConfirmed } from '@/lib/flags/raayonitDisplayStore'
 import { useLang } from '@/lib/i18n/useLang'
 import { RAAYONIT_LOGO_PATH } from '@/lib/payments/issuer'
 import { useOffers } from '@/lib/offers/useOffers'
@@ -26,12 +26,13 @@ const FEATURES = [
 // is on sale. A guest opens any card freely; sign-in comes at the purchase bar.
 export default function GuestSuperShowcase() {
   const { t } = useLang()
-  // The logo, like the name, shows only while Raayonit's display approval is on (the dictionary already goes neutral without it).
-  const showLogo = useRaayonitDisplay()
+  // The whole section follows the admin switch, as the member home's banner does. Confirmed, not the optimistic default:
+  // with the switch off it must not show even for the moment before the flags answer.
+  const show = useRaayonitConfirmed()
   const { offers } = useOffers()
   const superOffer = useMemo(() => (offers ? selectSuperVouchers(offers)[0] : undefined), [offers])
   const chains = useMemo(() => (offers ?? []).filter(isChain), [offers])
-  if (!offers || !superOffer) return null
+  if (!show || !offers || !superOffer) return null
   return (
     <section className={`${LANDING_COLUMN} pt-8 sm:pt-10 lg:pt-12`}>
       <div className="rounded-3xl border border-slate-200/80 bg-gradient-to-br from-blue-50/40 to-indigo-50/20 px-4 py-8 shadow-[0_8px_30px_rgb(0,0,0,0.04)] sm:px-8 sm:py-10">
@@ -49,11 +50,9 @@ export default function GuestSuperShowcase() {
         <BrandLogoWall offers={offers} rail />
         <GuestChainRail chains={chains} />
         <div className="mx-auto mt-6 flex w-fit max-w-full items-center gap-3 rounded-2xl border border-slate-200/80 bg-white/80 p-2.5 pe-4 backdrop-blur-md">
-          {showLogo && (
-            <span aria-hidden="true" className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white">
-              <Image src={RAAYONIT_LOGO_PATH} alt="" width={26} height={46} className="h-[42px] w-auto" unoptimized />
-            </span>
-          )}
+          <span aria-hidden="true" className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white">
+            <Image src={RAAYONIT_LOGO_PATH} alt="" width={26} height={46} className="h-[42px] w-auto" unoptimized />
+          </span>
           <p className="min-w-0 text-meta font-semibold leading-snug text-slate-600">{t('products_issued_line')}</p>
         </div>
       </div>

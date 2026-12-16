@@ -7,6 +7,7 @@ import { getOffersApiBase } from '../offers/offersApi'
 // answer loads; the server's answer is the kill switch (RAAYONIT_DISPLAY_ENABLED=0 or the admin switch turns it off for everyone).
 let current = true
 let loadedAt = 0
+let settled = false
 let inflight: Promise<void> | null = null
 const listeners = new Set<() => void>()
 const REFRESH_MS = 5 * 60 * 1000
@@ -17,6 +18,7 @@ const subscribe = (fn: () => void) => { listeners.add(fn); return () => { listen
 export function setRaayonitDisplay(next: boolean) {
   const firstAnswer = !loadedAt
   loadedAt = Date.now()
+  settled = true
   if (next === current && !firstAnswer) return
   current = next
   for (const fn of listeners) fn()
@@ -34,6 +36,11 @@ export function loadRaayonitDisplay(fetchImpl: typeof fetch = fetch): Promise<vo
       // keep the last known value
     } finally {
       inflight = null
+      // A failed first read is an answer too, for useRaayonitGate: a route must not wait for ever.
+      if (!settled) {
+        settled = true
+        for (const fn of listeners) fn()
+      }
     }
   })()
   return inflight
@@ -52,6 +59,20 @@ export function useRaayonitDisplay(): boolean {
  */
 export function useRaayonitConfirmed(): boolean {
   const value = useSyncExternalStore(subscribe, () => loadedAt > 0 && current, () => false)
+  useEffect(() => { void loadRaayonitDisplay() }, [])
+  return value
+}
+
+export type RaayonitGate = 'pending' | 'on' | 'off'
+
+export const getRaayonitGate = (): RaayonitGate => (!settled ? 'pending' : current ? 'on' : 'off')
+
+/**
+ * For Raayonit's own screens (/raayonit and the card page): 'pending' until the first read has ended, so a screen never draws
+ * before a possible 'off'. A read that failed counts as the default (on).
+ */
+export function useRaayonitGate(): RaayonitGate {
+  const value = useSyncExternalStore(subscribe, getRaayonitGate, (): RaayonitGate => 'pending')
   useEffect(() => { void loadRaayonitDisplay() }, [])
   return value
 }

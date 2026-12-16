@@ -25,7 +25,7 @@ import LiveChainsSection from '../../components/LiveChainsSection'
 import RaayonitBanner from '../../components/RaayonitBanner'
 import SectionDivider from '../../components/SectionDivider'
 import RaayonitPromoStrip from '../../components/RaayonitPromoStrip'
-import { useRaayonitDisplay } from '@shared/flags/raayonitDisplayStore'
+import { useRaayonitConfirmed } from '@shared/flags/raayonitDisplayStore'
 import ActivePassCard from '../../components/ActivePassCard'
 import AppText from '../../components/AppText'
 import Avatar from '../../components/Avatar'
@@ -116,7 +116,7 @@ export default function HomeScreen() {
   const flagship = useMemo(() => raayonitOffers.find(isFlagship) ?? null, [raayonitOffers])
   const chainCount = useMemo(() => raayonitOffers.filter((o) => !isFlagship(o)).length, [raayonitOffers])
   // The entry banner to the Raayonit Card tab: there while the tab is (Raayonit's name may be shown).
-  const showBanner = useRaayonitDisplay()
+  const showBanner = useRaayonitConfirmed()
   const chainsPreview = useMemo(() => selectChainsPreview(raayonitOffers, lang), [raayonitOffers, lang])
   const categoryGroups = useMemo(() => (located ? buildHomeCategorySlots(located) : null), [located])
   const rows = useMemo<HomeRow[]>(() => {

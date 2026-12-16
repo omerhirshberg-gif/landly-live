@@ -37,10 +37,11 @@ export interface CheckoutOrder {
  *                 out, expired or awaiting reconciliation
  * rateLimited  -- too many tries; wait a minute
  * dailyLimit   -- the member has bought as many Raayonit vouchers as 24 hours allow
+ * raayonitUnavailable -- Raayonit vouchers are switched off (a 403, but not a session problem)
  * failed       -- any other answer, or a redirect
  * offline      -- no answer: no connection, CORS block or the timeout
  */
-export type CheckoutFailure = 'unauthorized' | 'conflict' | 'rateLimited' | 'dailyLimit' | 'failed' | 'offline'
+export type CheckoutFailure = 'unauthorized' | 'conflict' | 'rateLimited' | 'dailyLimit' | 'raayonitUnavailable' | 'failed' | 'offline'
 
 export type CheckoutResult<T> = { ok: true; data: T } | { ok: false; reason: CheckoutFailure; message: string | null }
 
@@ -79,7 +80,8 @@ async function post<T>(apiBaseUrl: string, path: string, idToken: string, body: 
   if (res.ok && data) return { ok: true, data: data as T }
   const message = typeof data?.error === 'string' ? data.error : null
   const reason: CheckoutFailure =
-    res.status === 401 || res.status === 403 ? 'unauthorized'
+    data?.code === 'raayonit_unavailable' ? 'raayonitUnavailable'
+    : res.status === 401 || res.status === 403 ? 'unauthorized'
       : res.status === 409 ? 'conflict'
       : data?.code === 'daily_limit' ? 'dailyLimit'
         : res.status === 429 ? 'rateLimited'

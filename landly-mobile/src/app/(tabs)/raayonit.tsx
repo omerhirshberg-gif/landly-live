@@ -1,5 +1,6 @@
 import { ScrollView, StyleSheet } from 'react-native'
-import { useLocalSearchParams } from 'expo-router'
+import { Redirect, useLocalSearchParams } from 'expo-router'
+import { useRaayonitGate } from '@shared/flags/raayonitDisplayStore'
 import { isFlagship, isRaayonitOffer } from '@shared/offers/discoverTab'
 import { useOffers } from '@shared/offers/useOffers'
 import { useMemo } from 'react'
@@ -16,7 +17,15 @@ import { header } from '../../theme'
 // links and every `router.push('/raayonit')` land on the tab.
 export { default as ErrorBoundary } from '../../components/RouteErrorBoundary'
 
+// The admin switch (raayonitDisplay) closes the route itself, not just the tab: a deep link or a pending push lands on Home.
 export default function RaayonitTabScreen() {
+  const gate = useRaayonitGate()
+  if (gate === 'off') return <Redirect href="/" />
+  if (gate === 'pending') return null
+  return <RaayonitTabContent />
+}
+
+function RaayonitTabContent() {
   const { t } = useLang()
   const { paddingLeft, paddingRight } = useLayout()
   const { category, landly, q } = useLocalSearchParams<{ category?: string; landly?: string; q?: string }>()

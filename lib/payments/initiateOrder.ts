@@ -2,7 +2,7 @@ import { TERMS_VERSION } from '@/lib/legal/termsVersion'
 import 'server-only'
 import { type DocumentData, Firestore, Timestamp } from 'firebase-admin/firestore'
 import { isOfferActive } from '@/lib/admin/offerStatus'
-import { amountInAgorot, isDocumentId, PaymentError } from './paymentValidation'
+import { amountInAgorot, isDocumentId, PaymentError, RaayonitUnavailableError } from './paymentValidation'
 import { normalizeRedemptionTerms, normalizeValidityDays } from './voucherTerms'
 import { normalizeRedemptionInstructions, normalizeRedemptionMethod } from '../offers/redemption'
 import { belongsToBusiness, frozenNationwide, frozenPerkScope } from '@/lib/offers/perkScope'
@@ -12,7 +12,7 @@ import { isBusinessUnavailable } from '../offers/availability'
 import { relocateBundledImage } from '../offers/imageUrl'
 import { findVariant, orderIdFor, parseVariants } from '../offers/variants'
 import { isRaayonitBrandCard } from '../offers/raayonitGate'
-import { isRaayonitComingSoonEnabled } from '../flags/featureFlags.server'
+import { getRaayonitDisplayEnabled, isRaayonitComingSoonEnabled } from '../flags/featureFlags.server'
 import { countMemberHolds, MAX_HOLDS_PER_MEMBER, releaseReservation, reserveForCheckout } from '../inventory/ledger/stock'
 import { mergeOrderInternal, orderInternalRef } from './orderInternal'
 import { ensureSandboxDemoStock } from './sandboxDemoStock'
@@ -88,6 +88,9 @@ export async function initiateOrder(
   // A ledger product holds its code for the buyer for 15 minutes (IN_STOCK -> RESERVED) before the order exists, so two
   // checkouts can never be promised the same code. The same order asking again gets the same reservation. Released on any failure.
   const offerPreview = (await offerRef.get()).data()
+  // The admin switch is off: no Raayonit checkout is opened, resumed or given a new Handshake. Settlement of a payment already made
+  // (confirm, webhook) does not come through here. An order whose offer has since been deleted is recognised by its own frozen type.
+  if ((offerPreview ?? (await orderRef.get()).data())?.fulfillmentType === 'raayonit_pool' && !await getRaayonitDisplayEnabled(db)) throw new RaayonitUnavailableError()
   // Launch-pending mode: Raayonit is shown but not sold yet, whatever stock there is. Refused before any code is reserved.
   if (offerPreview?.fulfillmentType === 'raayonit_pool' && await isRaayonitComingSoonEnabled()) throw new PaymentError('Raayonit cards are not available yet.', 503)
   // Dev sandbox only: an empty Raayonit stock (a value with no uploaded codes) gets a few fake RAAYONIT-DEMO codes, so a test purchase can complete.

@@ -49,6 +49,7 @@ const FAILURE_KEYS: Record<CheckoutFailure, TranslationKey> = {
   conflict: 'checkout_error_unavailable',
   rateLimited: 'del_rate_limited',
   dailyLimit: 'api_err_daily_limit',
+  raayonitUnavailable: 'api_err_raayonit_unavailable',
   failed: 'checkout_error_generic',
   offline: 'verifyNotice_offline',
 }
@@ -91,6 +92,8 @@ export default function CheckoutScreen() {
   const [order, setOrder] = useState<CheckoutOrder | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [claimed, setClaimed] = useState(false)
+  // The server switched these vouchers off after this screen (or the one before it) was opened.
+  const [unavailable, setUnavailable] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const [step, setStep] = useState<'summary' | 'payment'>('summary')
   const [paying, setPaying] = useState(false)
@@ -165,7 +168,9 @@ export default function CheckoutScreen() {
           if (!cancelled) setClaimed(true)
           return
         }
-        if (!cancelled) setLoadError(failureMessage(result.reason))
+        if (cancelled) return
+        if (result.reason === 'raayonitUnavailable') setUnavailable(true)
+        else setLoadError(failureMessage(result.reason))
       } catch {
         // getIdToken: no connection to refresh the token.
         if (!cancelled) setLoadError(failureMessage('offline'))
@@ -203,6 +208,9 @@ export default function CheckoutScreen() {
       if (result.ok) {
         if (result.data.settled) return complete(result.data.orderId)
         setOrder(result.data)
+      } else if (result.reason === 'raayonitUnavailable') {
+        // Said above the card step, which stays mounted: a charge may already be in flight.
+        setUnavailable(true)
       }
     } catch {
       // The next Pay tap on the fields reports an expired session, which asks again.
@@ -277,7 +285,8 @@ export default function CheckoutScreen() {
       const idToken = await user.getIdToken()
       const accepted = await initiateCheckout(idToken, offerId, { acceptTerms: true, variantPoolId, orderId: pinned.current }, API_BASE_URL)
       if (!accepted.ok) {
-        if (accepted.reason === 'conflict' && (await isClaimed())) setClaimed(true)
+        if (accepted.reason === 'raayonitUnavailable') setUnavailable(true)
+        else if (accepted.reason === 'conflict' && (await isClaimed())) setClaimed(true)
         else setPayError(failureMessage(accepted.reason))
         return
       }
@@ -338,6 +347,11 @@ export default function CheckoutScreen() {
             <Button label={t('home_pass_cta')} onPress={() => router.navigate('/wallet')} />
           </View>
         </View>
+      ) : unavailable && step !== 'payment' ? (
+        <View style={styles.centered}>
+          <Notice message={t('api_err_raayonit_unavailable')} />
+          <Button label={t('wishlist_popover_browse')} variant="secondary" onPress={() => router.navigate('/perks')} />
+        </View>
       ) : loadError ? (
         <View style={styles.centered}>
           <Notice message={loadError} />
@@ -350,6 +364,7 @@ export default function CheckoutScreen() {
         </View>
       ) : step === 'payment' ? (
         <ScrollView showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false} contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]}>
+          {unavailable && <Notice message={t('api_err_raayonit_unavailable')} />}
           <TranzilaPaymentStep
             offerTitle={localizeText(order.offerTitle, order.translations, lang, 'title').text}
             amount={order.amount}

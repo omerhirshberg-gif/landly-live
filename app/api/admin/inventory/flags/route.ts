@@ -2,11 +2,9 @@ import { NextResponse } from 'next/server'
 import { Timestamp } from 'firebase-admin/firestore'
 import { requireAdminAuth } from '@/lib/admin/adminAuth'
 import { writeAudit } from '@/lib/admin/auditLog'
-import { revalidateGuestHome } from '@/lib/admin/revalidateHome'
 import { getAdminDb } from '@/lib/firebase/admin'
-import { revalidatePublicOffers } from '@/lib/firebase/offersCache.server'
 import { FEATURE_FLAGS_DOC } from '@/lib/flags/featureFlags'
-import { isRaayonitDisplayEnabled, resetFeatureFlagCache } from '@/lib/flags/featureFlags.server'
+import { isRaayonitDisplayEnabled, resetFeatureFlagCache, revalidateRaayonitDisplay } from '@/lib/flags/featureFlags.server'
 
 // POST { raayonitDisplay: boolean }: the display gate, stored in system_config/feature_flags of THIS project (each Firebase project
 // has its own; the env var RAAYONIT_DISPLAY_ENABLED, when set, still wins). Switch it on only after Raayonit approved in writing.
@@ -19,8 +17,7 @@ export async function POST(request: Request) {
   const [collection, id] = FEATURE_FLAGS_DOC.split('/') as [string, string]
   await db.collection(collection).doc(id).set({ raayonitDisplay: body.raayonitDisplay, updatedAt: Timestamp.now() }, { merge: true })
   resetFeatureFlagCache()
-  revalidatePublicOffers()
-  revalidateGuestHome()
+  revalidateRaayonitDisplay()
   await writeAudit(db, request, { action: 'flag.raayonitDisplay', targetType: 'featureFlag', targetId: 'raayonitDisplay', after: { enabled: body.raayonitDisplay } })
   return NextResponse.json({ raayonitDisplay: await isRaayonitDisplayEnabled(), envOverride: process.env.RAAYONIT_DISPLAY_ENABLED ?? null })
 }
