@@ -8,7 +8,8 @@ import { colors } from '../../theme'
 
 // The Terms of Service text, shared by the settings screen (app/settings/terms.tsx) and the sign-up reader
 // (LegalReaderSheet): the same sections as the website (lib/legal/termsSections.ts).
-export default function TermsBody() {
+// `onSectionLayout` reports where each section starts, for a screen that opens at one of them.
+export default function TermsBody({ onSectionLayout }: { onSectionLayout?: (heading: string, y: number) => void }) {
   const { t, isRtl } = useLang()
   const sections = termsSections(useRaayonitConfirmed())
   const text = (key: Parameters<typeof t>[0]) => (isRtl ? isolateEmails(t(key)) : t(key))
@@ -21,7 +22,7 @@ export default function TermsBody() {
       </AppText>
 
       {sections.map((section) => (
-        <View key={section.heading} style={styles.section}>
+        <View key={section.heading} style={styles.section} onLayout={onSectionLayout && ((e) => onSectionLayout(section.heading, e.nativeEvent.layout.y))}>
           <AppText accessibilityRole="header" style={styles.heading}>{t(section.heading)}</AppText>
           {section.body.map((part) =>
             Array.isArray(part) ? (

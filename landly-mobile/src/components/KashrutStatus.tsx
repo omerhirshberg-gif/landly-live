@@ -56,20 +56,19 @@ export function kashrutCardText(offer: KashrutOffer, t: (key: TranslationKey) =>
   return s ? plain(kashrutCardLine(s, t).parts) : null
 }
 
-/**
- * A business card's one kashrut line: "Kosher Mehadrin", "Kosher" or "Kosher in 4 of 7". Nothing when no branch is kosher, unless `reserve`
- * keeps its 16pt slot (scaled with Dynamic Type) empty, so every card in a row or grid is the same height (ChainTile).
- */
-export function KashrutLine({ offer, reserve = false }: { offer: KashrutOffer; reserve?: boolean }) {
+/** A business card's one kashrut line: "Kosher Mehadrin", "Kosher" or "Kosher in 4 of 7", pinned to the foot of the card's text block, at least 3pt under what precedes it. Nothing, and no space, when no branch is kosher. */
+export function KashrutLine({ offer }: { offer: KashrutOffer }) {
   const { t } = useLang()
   const { fontScale } = useWindowDimensions()
   const s = kashrutSummary(offer)
-  if (!s) return reserve ? <View style={[styles.line, { height: 16 * fontScale }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" /> : null
+  if (!s) return null
   const line = kashrutCardLine(s, t)
   return (
-    <View style={[styles.line, { height: 16 * fontScale }]} accessible accessibilityLabel={plain(line.parts)}>
-      <LineIcon name="badgeCheck" size={13} color={colors.kosher} strokeWidth={1.75} />
-      <AppText numberOfLines={1} style={styles.lineText}><Parts parts={line.parts} /></AppText>
+    <View style={styles.linePin}>
+      <View style={[styles.line, { height: 16 * fontScale }]} accessible accessibilityLabel={plain(line.parts)}>
+        <LineIcon name="badgeCheck" size={13} color={colors.kosher} strokeWidth={1.75} />
+        <AppText numberOfLines={1} style={styles.lineText}><Parts parts={line.parts} /></AppText>
+      </View>
     </View>
   )
 }
@@ -94,6 +93,7 @@ const styles = StyleSheet.create({
   dot: { color: colors.textFaint },
   dotHidden: { color: 'transparent' },
   num: { writingDirection: 'ltr' },
-  line: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 },
+  linePin: { marginTop: 'auto', paddingTop: 3 },
+  line: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   lineText: { flexShrink: 1, fontSize: 12, lineHeight: 16, fontWeight: '600', color: colors.kosher },
 })

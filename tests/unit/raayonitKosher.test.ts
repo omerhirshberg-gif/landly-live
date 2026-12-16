@@ -234,9 +234,18 @@ describe('the kashrut lines keep their numbers left-to-right, on every surface',
   it('shows the status under the title and the line on every business card, web and native', () => {
     for (const path of ['app/offers/[offerId]/page.tsx', 'components/offers/ChainOfferView.tsx', 'landly-mobile/src/app/offer/[offerId].tsx', 'landly-mobile/src/components/ChainOfferView.tsx']) expect(read(path), path).toContain('<KashrutStatus offer={offer}')
     for (const path of ['components/raayonit/ChainTile.tsx', 'landly-mobile/src/components/ChainTile.tsx']) {
-      // The line's slot is held even when no branch is kosher, so a row's cards are equally tall.
-      expect(read(path), path).toContain('<KashrutLine offer={offer} reserve />')
+      expect(read(path), path).toContain('<KashrutLine offer={offer} />')
       expect(read(path), path).toMatch(/marginTop: 'auto'|mt-auto/)
+    }
+  })
+  it('pins the card line to the foot of the text block, 3px clear of what precedes it', () => {
+    expect(read('components/offers/KashrutStatus.tsx')).toContain('mt-auto block pt-[3px]')
+    expect(read('landly-mobile/src/components/KashrutStatus.tsx')).toContain("linePin: { marginTop: 'auto', paddingTop: 3 }")
+  })
+  it('renders nothing on a card with no kosher branch, not an empty slot', () => {
+    for (const path of ['components/offers/KashrutStatus.tsx', 'landly-mobile/src/components/KashrutStatus.tsx']) {
+      expect(read(path), path).toContain('if (!s) return null')
+      expect(read(path), path).not.toContain('reserve')
     }
   })
 })

@@ -1,11 +1,12 @@
 'use client'
 
 import Link from 'next/link'
-import { Accessibility, ChevronRight, CreditCard, FileText, Gift, Handshake, Headset, House, Info, ListChecks, LogOut, QrCode, Settings, ShieldUser, type LucideIcon } from 'lucide-react'
+import { Accessibility, ChevronRight, CreditCard, FileText, Gift, Handshake, Headset, House, Info, ListChecks, LogOut, QrCode, Receipt, Settings, ShieldUser, type LucideIcon } from 'lucide-react'
 import { usePathname } from 'next/navigation'
 import type { TranslationKey } from '@/lib/i18n/translations'
 import { isNavLinkActive } from '@/lib/navActive'
 import { SUPPORT_EMAIL } from '@/lib/config'
+import { TERMS_CANCELLATION_PATH } from '@/lib/legal/termsSections'
 import Avatar from '@/components/ui/Avatar'
 import { useAuth } from '@/lib/firebase/useAuth'
 import { useMemberProfile } from '@/lib/firebase/useMemberProfile'
@@ -68,7 +69,7 @@ export default function MobileMenu({
   const legalSection = (
     <nav aria-labelledby="mobile-menu-legal" className="mb-6">
       <h2 id="mobile-menu-legal" className="px-3 pb-1 text-xs font-bold text-slate-500">{t('nav_legal_group')}</h2>
-      {([['/terms', FileText, 'nav_terms_link'], ['/privacy', ShieldUser, 'nav_privacy_link'], ['/accessibility', Accessibility, 'nav_accessibility']] as const).map(([href, Icon, key]) => (
+      {([['/terms', FileText, 'nav_terms_link'], ['/privacy', ShieldUser, 'nav_privacy_link'], ['/accessibility', Accessibility, 'nav_accessibility'], [TERMS_CANCELLATION_PATH, Receipt, 'legal_cancel_link']] as const).map(([href, Icon, key]) => (
         <Link key={href} href={href} onClick={onClose} aria-current={pathname === href ? 'page' : undefined} className={`${rowBase} text-sm font-semibold ${pathname === href ? 'bg-brandLight text-brand' : 'text-slate-700'}`}>
           <Icon aria-hidden="true" className="mx-2.5 h-5 w-5 shrink-0 text-slate-500" strokeWidth={1.75} />
           <span className="min-w-0 flex-1">{t(key)}</span>

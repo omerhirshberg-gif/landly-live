@@ -38,15 +38,15 @@ describe('support and account deletion run no third-party script', () => {
 })
 
 describe('profile and security pages run no third-party script', () => {
-  it.each(['/profile', '/profile/anything', '/settings/privacy-security', '/settings/privacy-security/anything'])('excludes the accessibility widget from %s', (path) => {
+  it.each(['/profile', '/profile/anything', '/settings/privacy-security', '/settings/privacy-security/anything', '/settings/notifications', '/settings/notifications/anything'])('excludes the accessibility widget from %s', (path) => {
     expect(excludesAccessibilityWidget(path)).toBe(true)
   })
 
   it('keeps it on the other settings pages and on lookalike paths', () => {
-    for (const path of ['/settings', '/settings/language-region', '/profiles', '/accessibility']) expect(excludesAccessibilityWidget(path)).toBe(false)
+    for (const path of ['/settings', '/settings/language-region', '/profiles', '/settings/notifications-help', '/accessibility']) expect(excludesAccessibilityWidget(path)).toBe(false)
   })
 
-  it.each(['/profile', '/settings/privacy-security'])('turns a link into %s into a full page load', (path) => {
+  it.each(['/profile', '/settings/privacy-security', '/settings/notifications'])('turns a link into %s into a full page load', (path) => {
     const anchor = { href: path, target: '', hasAttribute: () => false }
     const event = { button: 0, metaKey: false, ctrlKey: false, shiftKey: false, altKey: false, defaultPrevented: false, target: { closest: () => anchor } }
     expect(excludedLinkTarget(event as never, 'https://www.golandly.com')).toBe(`https://www.golandly.com${path}`)

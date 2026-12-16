@@ -100,6 +100,7 @@ export interface PrelaunchCopy {
   legal: string
   terms: string
   privacy: string
+  accessibility: string
   submit: string
   submitting: string
   errName: string
@@ -198,6 +199,7 @@ export const PRELAUNCH_COPY: Record<PrelaunchLang, PrelaunchCopy> = {
     legal: 'By signing up you accept the {terms} and {privacy}.',
     terms: 'Terms of Use',
     privacy: 'Privacy Policy',
+    accessibility: 'Accessibility',
     submit: 'Reserve my spot',
     submitting: 'Sending…',
     errName: 'Enter your first name.',
@@ -299,6 +301,7 @@ export const PRELAUNCH_COPY: Record<PrelaunchLang, PrelaunchCopy> = {
     legal: 'בהרשמה אתם מאשרים את {terms} ואת {privacy}.',
     terms: 'תנאי השימוש',
     privacy: 'מדיניות הפרטיות',
+    accessibility: 'נגישות',
     submit: 'שריינו לי מקום',
     submitting: 'שולחים…',
     errName: 'נא להזין שם פרטי.',
@@ -399,6 +402,7 @@ export const PRELAUNCH_COPY: Record<PrelaunchLang, PrelaunchCopy> = {
     legal: 'Регистрируясь, вы принимаете {terms} и {privacy}.',
     terms: 'Условия использования',
     privacy: 'Политику конфиденциальности',
+    accessibility: 'Доступность',
     submit: 'Забронировать моё место',
     submitting: 'Отправляем…',
     errName: 'Введите имя.',
@@ -499,6 +503,7 @@ export const PRELAUNCH_COPY: Record<PrelaunchLang, PrelaunchCopy> = {
     legal: 'En vous inscrivant, vous acceptez les {terms} et la {privacy}.',
     terms: 'Conditions d’utilisation',
     privacy: 'Politique de confidentialité',
+    accessibility: 'Accessibilité',
     submit: 'Réserver ma place',
     submitting: 'Envoi…',
     errName: 'Saisissez votre prénom.',
@@ -599,6 +604,7 @@ export const PRELAUNCH_COPY: Record<PrelaunchLang, PrelaunchCopy> = {
     legal: 'Al registrarte aceptas los {terms} y la {privacy}.',
     terms: 'Términos de uso',
     privacy: 'Política de privacidad',
+    accessibility: 'Accesibilidad',
     submit: 'Reservar mi lugar',
     submitting: 'Enviando…',
     errName: 'Escribe tu nombre.',

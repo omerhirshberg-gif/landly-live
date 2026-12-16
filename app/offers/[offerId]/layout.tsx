@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import JsonLd from '@/components/seo/JsonLd'
+import LegalBar from '@/components/layout/LegalBar'
 import { getPublicOffer } from '@/lib/firebase/publicOffers'
 import { offerInEnglish, offerSeoDescription } from '@/lib/offers/publicOffer'
 import { offerJsonLd } from '@/lib/seo/jsonLd'
@@ -38,6 +39,7 @@ export default async function Layout({ children, params }: Params & { children: 
     <>
       <JsonLd data={offer ? offerJsonLd(offerInEnglish(offer)) : null} />
       {children}
+      <LegalBar />
     </>
   )
 }

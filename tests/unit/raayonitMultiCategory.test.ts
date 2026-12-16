@@ -75,11 +75,18 @@ describe('business card (ChainTile)', () => {
       expect(src, path).not.toMatch(/raayonit_branch_count|brands_one_branch|raayonit_nationwide/)
     }
   })
-  it('holds a fixed slot for every line and pins the footer, so cards of one width are equally tall', () => {
+  it('orders category, name 3px under it, kashrut last, and reserves the height once for the whole block', () => {
     const native = read(paths[0])
-    for (const slot of ['height: 40 * fontScale', 'height: 16 * fontScale', '<KashrutLine offer={offer} reserve />', "marginTop: 'auto'"]) expect(native).toContain(slot)
+    for (const part of ['flexGrow: 1, minHeight: 78 * fontScale', 'nameBelow: { marginTop: 3 }', "marginTop: 'auto'"]) expect(native).toContain(part)
+    expect(native).not.toContain('height: 40 * fontScale')
     const web = read(paths[1])
-    for (const slot of ['block h-10 overflow-hidden', 'mt-1 block h-4', '<KashrutLine offer={offer} reserve />', 'mt-auto']) expect(web).toContain(slot)
+    for (const part of ['flex flex-1 flex-col', "'min-h-[4.875rem]'", "'mt-[3px]' : ''", 'mt-auto']) expect(web).toContain(part)
+    expect(web).not.toContain('block h-10')
+    for (const src of [native, web]) {
+      const at = ['raayonitCategoryCardName(offer.raayonitCategory', '{label}</', '<KashrutLine offer={offer} />', 'redemptionCardLabelKey(offer))}'].map((part) => src.lastIndexOf(part))
+      expect(at.every((i) => i > -1)).toBe(true)
+      expect(at).toEqual([...at].sort((a, b) => a - b))
+    }
   })
   it('keeps the category and the redemption label to one line, and drops the word "Details" before it cuts either', () => {
     expect(read(paths[0])).toContain("flexWrap: 'wrap', justifyContent: 'flex-end', overflow: 'hidden'")

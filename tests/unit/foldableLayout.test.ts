@@ -88,10 +88,11 @@ describe('foldable web layout', () => {
     expect(css).toMatch(/@media \(horizontal-viewport-segments: 2\) and \(min-width: 600px\) \{\s*\.brandPanel \{\s*flex-basis: env\(viewport-segment-width 0 0, 42%\);/)
   })
 
-  it('splits the offer page into photo and details panes from 600px, desktop included, leaving phones alone', () => {
-    const page = read('app/offers/[offerId]/page.tsx')
-    expect(page).toContain('mx-auto w-full max-w-2xl fold:max-w-6xl ${chainPage ? \'lg:max-w-5xl\' : \'lg:max-w-[1520px]\'}')
-    expect(page).toContain('fold:grid fold:grid-cols-2 fold:items-start fold:gap-x-8 lg:grid-cols-12 lg:gap-x-10')
+  it('keeps the offer page full-bleed below 1024px (a 360px hero from 600px) and splits it 1.15 to 1 from there', () => {
+    const hero = read('components/offers/OfferHero.tsx')
+    expect(hero).toContain('aspect-[4/3] w-full will-change-transform fold:aspect-auto fold:h-[360px] lg:aspect-[4/3] lg:h-auto')
+    expect(hero).toContain('lg:max-w-7xl')
+    expect(hero).toContain('lg:grid lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:items-start lg:gap-10')
   })
 
   it.each(['components/member/PerksTab.tsx', 'components/member/RedeemedTab.tsx'])('%s lists passes one to a row on phones and two from 600px, never a narrow strip on desktop', (path) => {
@@ -110,7 +111,7 @@ describe('foldable web layout', () => {
   })
 })
 
-describe('two-pane profile and offer from 600px, desktop included', () => {
+describe('two-pane profile from 600px, offer split from 1024px', () => {
   it('splits the profile card about 40 / 60, the panes falling back to the phone order below 600px', () => {
     const section = read('components/profile/ProfileSection.tsx')
     expect(section).toContain('flex flex-col fold:grid fold:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] fold:items-start fold:gap-x-6')
@@ -119,11 +120,11 @@ describe('two-pane profile and offer from 600px, desktop included', () => {
     expect(section.indexOf('<SegmentBadge')).toBeLessThan(section.indexOf("t('profile_edit_profile_btn')"))
   })
 
-  it('stacks how to redeem and the purchase row in the offer page’s trailing pane', () => {
-    const page = read('app/offers/[offerId]/page.tsx')
-    expect(page).not.toContain('fold:max-lg:')
-    expect(page).toContain('fold:row-span-3')
-    expect(page.match(/fold:col-start-2/g)).toHaveLength(7)
+  it('pins the offer’s action below 1024px and seats it in the details column from there', () => {
+    const hero = read('components/offers/OfferHero.tsx')
+    expect(hero).toContain('{action && <div className="mt-6 hidden lg:block">{action}</div>}')
+    expect(hero).toMatch(/data-floating-clearance="" className="sticky bottom-0[^"]*lg:hidden"/)
+    expect(hero.indexOf('{details}')).toBeLessThan(hero.indexOf('{rest}'))
   })
 
   it('keeps the fixed widgets clear of the side safe areas', () => {

@@ -1,5 +1,5 @@
-import { DEFAULT_SUBSCRIPTIONS, normalizeSubscriptions, priceOf, type FixedSubscription } from './fixedSubscriptions'
-import { grossCostIls, netCostIls, PRICES_VERIFIED_AT, SKUS, THRESHOLDS, toIls, tranzilaMonthIls, tranzilaPlanIls, USD_TO_ILS, vatIls, withVatIls, type Money, type MeteredSku, type SkuId, type VendorId } from './pricing'
+import { DEFAULT_SUBSCRIPTIONS, normalizeSubscriptions, priceOf, VERCEL_PRO_ID, type FixedSubscription } from './fixedSubscriptions'
+import { grossCostIls, netCostIls, PRICES_VERIFIED_AT, SKUS, THRESHOLDS, toIls, TRANZILA_FEE, tranzilaMonthIls, tranzilaPlanIls, USD_TO_ILS, vatIls, withVatIls, type Money, type MeteredSku, type SkuId, type VendorId } from './pricing'
 import { buildQuota, freeCreditsLeft, QUOTA_CHANNELS, type QuotaChannel, type QuotaInput, type QuotaReport } from './quota'
 import { countersOf, emptyCounters, isMonthKey, usageEnvOf, type UsageCounters, type UsageEnv } from './usageTypes'
 
@@ -76,14 +76,36 @@ export const NO_TRANZILA: TranzilaUsage = { configured: false, transactions: 0, 
 
 export type FixedStatus = 'billed' | 'inactive' | 'free' | 'over' | 'notConfigured' | 'active'
 
-/** One row of "Fixed Subscriptions & Platform Tiers". Only `subscription` and `tranzila` rows count toward the fixed subtotal. */
+/** The live Vercel Pro credit meter (lib/usage/vercelUsage.server.ts). */
+export interface VercelSnapshot {
+  fetchedAt: string
+  cycleStart: string
+  cycleEnd: string
+  includedUsedUsd: number
+  includedLimitUsd: number
+  overageUsd: number
+}
+export type VercelMeter = { state: 'live'; snapshot: VercelSnapshot } | { state: 'notConfigured' | 'unreachable' }
+
+/** The price an admin edits on a row: what the Edit form opens with, and whether it was ever saved. */
+export interface FixedPlan {
+  amount: number
+  currency: Money['currency']
+  active: boolean
+  stored: boolean
+}
+
+/** One row of "Fixed Subscriptions & Platform Tiers". Every row counts toward the fixed subtotal. */
 export interface FixedLine {
   id: string
   kind: 'subscription' | 'resend' | 'tranzila'
   label: string
   status: FixedStatus
-  /** The plan price as set (subscriptions only). */
+  /** The plan price shown under the name (subscriptions, and Resend once a paid plan is set). */
   price: Money | null
+  plan: FixedPlan
+  /** Vercel Pro, current month only: the live credit meter. */
+  vercel?: VercelMeter
   /** Billed this month in shekels, net of VAT. */
   netIls: number
   /** Resend: emails sent against the free allowance. */
@@ -195,7 +217,7 @@ export interface UsageReport {
   sources: Record<UsageSide, SourceState>
   groups: UsageGroup[]
   totals: { grossIls: number; netIls: number; freeCoveragePct: number; otpSent: number }
-  /** Fixed plan fees and platform tiers; Resend's free tier is shown here but billed in the metered lines. */
+  /** Fixed plan fees and platform tiers, Resend included (with its overage past the free tier). */
   fixed: { lines: FixedLine[]; netIls: number }
   /** What the month costs: metered APIs, fixed subscriptions, and both together. */
   outlay: { metered: Outlay; fixed: Outlay; total: Outlay }
@@ -214,10 +236,9 @@ const VENDORS: { vendor: VendorId; label: string }[] = [
   { vendor: 'google', label: 'Google Cloud' },
   { vendor: 'gateway019', label: '019 Gateway' },
   { vendor: 'meta', label: 'Meta WhatsApp' },
-  { vendor: 'resend', label: 'Resend Email' },
 ]
 
-const SHOWN_WHEN_USED: readonly SkuId[] = ['sim019', 'waAuthLegacy', 'resendSim']
+const SHOWN_WHEN_USED: readonly SkuId[] = ['sim019', 'waAuthLegacy']
 
 export function meterStatus(coverage: number | null, billable: number): MeterStatus {
   if (coverage === null) return 'ok'
@@ -275,15 +296,18 @@ export function buildUsageReport(input: { month: string; months: string[]; proje
     const line = usageLine(sku, input.counters, fx.usdToIls, freeCredits)
     return perEnv ? { ...line, byEnv: { prod: sideUsage(sku, perEnv.prod), dev: sideUsage(sku, perEnv.dev) } } : line
   }).filter((line) => !SHOWN_WHEN_USED.includes(line.skuId) || line.used > 0)
+  // Resend is shown once, as a platform tier (buildFixed), so its lines are in neither the breakdown nor the metered totals.
+  const resend = lines.find((line) => line.skuId === 'resendEmail')
+  const metered = lines.filter((line) => line.vendor !== 'resend')
   const groups: UsageGroup[] = VENDORS.map(({ vendor, label }) => {
     const own = lines.filter((line) => line.vendor === vendor)
     return { vendor, label, lines: own, grossIls: sum(own, 'grossIls'), netIls: sum(own, 'netIls') }
   })
-  const meteredGross = sum(lines, 'grossIls')
-  const meteredNet = sum(lines, 'netIls')
+  const meteredGross = sum(metered, 'grossIls')
+  const meteredNet = sum(metered, 'netIls')
   const grossIls = meteredGross
   const netIls = meteredNet
-  const fixed = buildFixed(input.subscriptions ?? DEFAULT_SUBSCRIPTIONS, input.tranzila ?? NO_TRANZILA, lines, fx.usdToIls, input.month, input.unified?.scope !== 'dev')
+  const fixed = buildFixed(input.subscriptions ?? DEFAULT_SUBSCRIPTIONS, input.tranzila ?? NO_TRANZILA, resend, fx.usdToIls, input.month, input.unified?.scope !== 'dev')
   const months = [...new Set([...input.months, input.month, now.toISOString().slice(0, 7)])].sort().reverse()
   const own = usageEnvOf(input.projectId)
   const unified: UnifiedMeta = input.unified ?? {
@@ -317,33 +341,43 @@ export function buildUsageReport(input: { month: string; months: string[]; proje
   }
 }
 
-/** Plan fees at the live rate, Resend's free-tier meter (its overage is in the metered lines), and Tranzila's fee. */
-function buildFixed(subscriptions: readonly FixedSubscription[], tranzila: TranzilaUsage, lines: UsageLine[], rate: number, month: string, planFees: boolean): { lines: FixedLine[]; netIls: number } {
+/** Rows that exist whether or not anything is stored for them; a stored item with one of these ids is that row's edited price. */
+const TIER_IDS: readonly string[] = ['resend', 'tranzila']
+
+/** Plan fees at the live rate, Resend (free tier, its overage, or an edited plan price), and Tranzila's fees. */
+function buildFixed(subscriptions: readonly FixedSubscription[], tranzila: TranzilaUsage, resend: UsageLine | undefined, rate: number, month: string, planFees: boolean): { lines: FixedLine[]; netIls: number } {
   const none = { used: null, freeAllowance: null, transactions: null, volumeIls: null, monthlyIls: null, setupIls: null, unavailable: false }
-  const out: FixedLine[] = subscriptions.map((item) => ({
+  const planOf = (item: FixedSubscription | undefined, fallback: Money): FixedPlan => (item ? { amount: item.amount, currency: item.currency, active: item.active, stored: true } : { ...fallback, active: true, stored: false })
+  const out: FixedLine[] = subscriptions.filter((item) => !TIER_IDS.includes(item.id)).map((item) => ({
     ...none,
     id: item.id,
     kind: 'subscription',
     label: item.label,
     status: item.active ? 'billed' : 'inactive',
     price: priceOf(item),
+    plan: planOf(item, priceOf(item)),
     netIls: item.active ? toIls(priceOf(item), rate) : 0,
   }))
-  const resend = lines.find((line) => line.skuId === 'resendEmail')
+  // A saved, active price above zero is a paid Resend plan; until then the free tier applies and only the emails past it cost money.
+  const resendPlan = planOf(subscriptions.find((item) => item.id === 'resend'), { amount: 0, currency: 'USD' })
+  const paid = resendPlan.active && resendPlan.amount > 0
   out.push({
     ...none,
     id: 'resend',
     kind: 'resend',
     label: 'Resend',
-    status: resend && resend.billable > 0 ? 'over' : 'free',
-    price: null,
-    netIls: 0,
+    status: paid ? 'billed' : resend && resend.billable > 0 ? 'over' : 'free',
+    price: paid ? priceOf(resendPlan) : null,
+    plan: resendPlan,
+    netIls: paid ? toIls(priceOf(resendPlan), rate) : (resend?.netIls ?? 0),
     used: resend?.used ?? 0,
     freeAllowance: resend?.freeAllowance ?? null,
   })
   // The contract fees are billed whether or not the terminal is live yet; they belong to the shared account, so the DEV-only view carries none.
-  const plan = planFees ? tranzilaPlanIls(month) : { monthlyIls: 0, setupIls: 0 }
-  const fee = planFees ? tranzilaMonthIls(month, tranzila.configured ? tranzila.transactions : 0, tranzila.configured ? tranzila.volumeIls : 0) : 0
+  const contract = planFees ? tranzilaPlanIls(month) : { monthlyIls: 0, setupIls: 0 }
+  const tranzilaPlan = planOf(subscriptions.find((item) => item.id === 'tranzila'), { amount: TRANZILA_FEE.monthlyIls, currency: 'ILS' })
+  const monthlyIls = tranzilaPlan.stored && contract.monthlyIls > 0 ? (tranzilaPlan.active ? toIls(priceOf(tranzilaPlan), rate) : 0) : contract.monthlyIls
+  const fee = planFees ? tranzilaMonthIls(month, tranzila.configured ? tranzila.transactions : 0, tranzila.configured ? tranzila.volumeIls : 0) - contract.monthlyIls + monthlyIls : 0
   out.push({
     ...none,
     id: 'tranzila',
@@ -351,14 +385,31 @@ function buildFixed(subscriptions: readonly FixedSubscription[], tranzila: Tranz
     label: 'Tranzila',
     status: tranzila.configured ? 'active' : 'notConfigured',
     price: null,
+    plan: tranzilaPlan,
     netIls: fee,
-    monthlyIls: plan.monthlyIls,
-    setupIls: plan.setupIls,
+    monthlyIls,
+    setupIls: contract.setupIls,
     transactions: tranzila.configured ? tranzila.transactions : null,
     volumeIls: tranzila.configured ? tranzila.volumeIls : null,
     unavailable: tranzila.unavailable,
   })
-  return { lines: out, netIls: out.filter((line) => line.kind !== 'resend').reduce((total, line) => total + line.netIls, 0) }
+  return { lines: out, netIls: out.reduce((total, line) => total + line.netIls, 0) }
+}
+
+/**
+ * The report with the live Vercel meter on its Vercel Pro row. The meter describes the running billing cycle, so only the current
+ * month takes it; on-demand usage past the included credit is added to the row, the fixed subtotal and the grand total.
+ */
+export function withVercelMeter(report: UsageReport, meter: VercelMeter, now: Date = new Date()): UsageReport {
+  if (report.scope === 'dev' || report.month !== now.toISOString().slice(0, 7)) return report
+  let overageIls = 0
+  const lines = report.fixed.lines.map((line) => {
+    if (line.id !== VERCEL_PRO_ID) return line
+    if (meter.state === 'live' && line.status === 'billed') overageIls = meter.snapshot.overageUsd * report.fx.usdToIls
+    return { ...line, vercel: meter, netIls: line.netIls + overageIls }
+  })
+  const fixedNet = report.fixed.netIls + overageIls
+  return { ...report, fixed: { lines, netIls: fixedNet }, outlay: { ...report.outlay, fixed: outlayOf(fixedNet), total: outlayOf(report.outlay.metered.netIls + fixedNet) } }
 }
 
 /** Every line of the report, in group order. */

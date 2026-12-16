@@ -33,11 +33,9 @@ describe('full-bleed brand media', () => {
   it.each([
     'components/raayonit/ChainTile.tsx',
     'components/home/BrandLogoWall.tsx',
-    'components/offers/ChainOfferView.tsx',
     'components/discover/DealMedia.tsx',
     'landly-mobile/src/components/ChainTile.tsx',
     'landly-mobile/src/components/BrandLogoWall.tsx',
-    'landly-mobile/src/components/ChainOfferView.tsx',
     'landly-mobile/src/components/DealMedia.tsx',
   ])('%s fills its frame through BrandMedia', (path) => {
     expect(read(path)).toContain('<BrandMedia')

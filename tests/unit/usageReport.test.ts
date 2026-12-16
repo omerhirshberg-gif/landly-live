@@ -31,7 +31,7 @@ describe('usage report', () => {
     expect(r.totals).toEqual({ grossIls: 0, netIls: 0, freeCoveragePct: 100, otpSent: 0 })
     expect(lines(r).map((l) => l.status)).toEqual(lines(r).map(() => 'ok'))
     // No simulated sends and no legacy Meta OTPs: neither row.
-    expect(lines(r).map((l) => l.skuId)).toEqual(['translation', 'placesAutocomplete', 'placesDetails', 'geocoding', 'sms019Otp', 'wa019Otp', 'waService', 'resendEmail'])
+    expect(lines(r).map((l) => l.skuId)).toEqual(['translation', 'placesAutocomplete', 'placesDetails', 'geocoding', 'sms019Otp', 'wa019Otp', 'waService'])
   })
 
   it('bills translation past 500k characters at $20 per million, detection included', () => {
@@ -152,25 +152,30 @@ describe('vendor groups', () => {
     c.whatsapp.serviceSent = 120
   })
 
-  it('splits the services into Google Cloud, 019 Gateway, Meta WhatsApp and Resend, in that order', () => {
+  it('splits the services into Google Cloud, 019 Gateway and Meta WhatsApp, in that order, with no Resend group', () => {
     const r = report(busy)
-    expect(r.groups.map((g) => [g.vendor, g.label])).toEqual([['google', 'Google Cloud'], ['gateway019', '019 Gateway'], ['meta', 'Meta WhatsApp'], ['resend', 'Resend Email']])
+    expect(r.groups.map((g) => [g.vendor, g.label])).toEqual([['google', 'Google Cloud'], ['gateway019', '019 Gateway'], ['meta', 'Meta WhatsApp']])
     expect(r.groups[0]!.lines.map((l) => l.skuId)).toEqual(['translation', 'placesAutocomplete', 'placesDetails', 'geocoding'])
     expect(r.groups[1]!.lines.map((l) => l.skuId)).toEqual(['sms019Otp', 'wa019Otp'])
     expect(r.groups[2]!.lines.map((l) => l.skuId)).toEqual(['waService'])
-    expect(r.groups[3]!.lines.map((l) => l.skuId)).toEqual(['resendEmail'])
+    expect(lines(r).some((l) => l.vendor === 'resend')).toBe(false)
   })
 
-  it('meters Resend newsletter emails against the 3,000 a month free tier', () => {
-    const used = line(report(counters((c) => { c.resend.emailsSent = 3_500 })), 'resendEmail')
-    expect(used).toMatchObject({ used: 3_500, freeAllowance: 3_000, billable: 500 })
-    expect(used.netIls).toBeGreaterThan(0)
-    expect(line(report(counters((c) => { c.resend.emailsSent = 2_000 })), 'resendEmail').netIls).toBe(0)
-    // The seeded November baseline: 60 of 3,000, shown as 2% with nothing billed.
-    const seeded = line(report(counters((c) => { c.resend.emailsSent = 60 })), 'resendEmail')
-    expect(seeded).toMatchObject({ used: 60, freeAllowance: 3_000, billable: 0, status: 'ok' })
-    expect(Math.round(seeded.coverage! * 100)).toBe(2)
-    expect(lines(report(counters((c) => { c.resend.simulated = 4 }))).some((l) => l.skuId === 'resendSim')).toBe(true)
+  it('meters Resend once, as a platform tier against 3,000 a month, with only the overage billed', () => {
+    const resend = (used: number) => report(counters((c) => { c.resend.emailsSent = used })).fixed.lines.find((l) => l.id === 'resend')!
+    expect(resend(2_000)).toMatchObject({ used: 2_000, freeAllowance: 3_000, status: 'free', netIls: 0 })
+    expect(resend(60)).toMatchObject({ used: 60, freeAllowance: 3_000, status: 'free', netIls: 0 })
+    expect(resend(3_500)).toMatchObject({ used: 3_500, status: 'over' })
+    expect(resend(3_500).netIls).toBeCloseTo(500 * (20 / 50_000) * USD_TO_ILS.rate, 6)
+  })
+
+  it('counts the Resend overage in the fixed subtotal and never in the metered one', () => {
+    const quiet = report(emptyCounters())
+    const over = report(counters((c) => { c.resend.emailsSent = 3_500; c.resend.simulated = 4 }))
+    const overage = 500 * (20 / 50_000) * USD_TO_ILS.rate
+    expect(over.outlay.metered.netIls).toBeCloseTo(quiet.outlay.metered.netIls, 6)
+    expect(over.outlay.fixed.netIls - quiet.outlay.fixed.netIls).toBeCloseTo(overage, 6)
+    expect(over.outlay.total.netIls - quiet.outlay.total.netIls).toBeCloseTo(overage, 6)
   })
 
   it('subtotals each vendor, and the subtotals add up to the totals', () => {

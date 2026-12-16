@@ -7,6 +7,8 @@ import { BUSINESS_CATEGORIES } from '@/lib/business/inquiryCategories'
 
 vi.mock('@/components/layout/Navbar', () => ({ default: () => null }))
 vi.mock('@/lib/firebase/offers', () => ({ getAllOffers: () => new Promise(() => {}) }))
+// The guest legal bar asks who is signed in; no Firebase in this test.
+vi.mock('@/lib/firebase/useAuth', () => ({ useAuth: () => ({ user: null, loading: false }) }))
 
 const { default: BusinessPage } = await import('@/app/business/page')
 

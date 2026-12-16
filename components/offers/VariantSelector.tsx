@@ -4,15 +4,18 @@ import { useId } from 'react'
 import { formatPrice } from '@/lib/format'
 import { variantDiscountPercent, type OfferVariant } from '@/lib/offers/variants'
 import { useLang } from '@/lib/i18n/useLang'
+import LaunchPriceNote from '@/components/raayonit/LaunchPriceNote'
 
 // Native: landly-mobile/src/components/VariantSelector.tsx. A radio group above the price and the Buy button: each segment
 // states what the voucher is worth, what it costs and the saving; picking one re-prices the page and the checkout.
-export default function VariantSelector({ variants, value, onChange, claimed = [] }: {
+export default function VariantSelector({ variants, value, onChange, claimed = [], launchPrices = false }: {
   variants: OfferVariant[]
   value: string
   onChange: (poolId: string) => void
   /** Stocks the member already holds a voucher for: shown, but not selectable. */
   claimed?: readonly string[]
+  /** The Raayonit voucher: the launch-pricing line under the values. */
+  launchPrices?: boolean
 }) {
   const { t } = useLang()
   const legend = useId()
@@ -45,6 +48,7 @@ export default function VariantSelector({ variants, value, onChange, claimed = [
           )
         })}
       </div>
+      {launchPrices && <LaunchPriceNote />}
     </div>
   )
 }

@@ -3,6 +3,7 @@ import type { OfferDocument } from '@shared/firebase/offers'
 import { isolateLtr } from '@shared/home/superShowcase'
 import { roundedCount } from '@shared/offers/raayonitPreview'
 import AppText from './AppText'
+import LaunchPriceNote from './LaunchPriceNote'
 import DirectionalIcon from './DirectionalIcon'
 import { ClubCard } from './RaayonitHero'
 import RaayonitPromoStrip from './RaayonitPromoStrip'
@@ -22,12 +23,12 @@ export default function GiftCardBand({ offer, count, compact = false }: { offer:
 function FullBand({ offer, count }: { offer: OfferDocument | null; count: number }) {
   const { t } = useLang()
   const purchase = useFlagshipPurchase(offer)
-  const { cards, selectedPool, ownedPools, block } = purchase
+  const { cards, selectedPool, block } = purchase
   const open = purchase.openHub
   // Selecting a value and the Buy action go straight to checkout; the club card and the details link open the hub. With no live offer
   // yet, the tiles are a preview and the action opens the hub.
   const disabled = purchase.ready && !!block
-  const label = block ? t(block === 'owned' ? 'offer_already_claimed_title' : block === 'comingSoon' ? 'raayonit_coming_soon_cta' : 'products_unavailable') : t('products_cta')
+  const label = block ? t(block === 'comingSoon' ? 'raayonit_coming_soon_cta' : 'products_unavailable') : t('products_cta')
   return (
     <View style={styles.band}>
       <View style={styles.head}>
@@ -37,18 +38,20 @@ function FullBand({ offer, count }: { offer: OfferDocument | null; count: number
       <Pressable accessibilityRole="button" accessibilityLabel={t('products_card_name')} onPress={open} style={({ pressed }) => pressed && styles.pressed}>
         <ClubCard />
       </Pressable>
+      <View style={styles.pricing}>
       <View style={styles.values}>
         {cards.map((c) => {
           const worth = t('products_worth').replace('{value}', isolateLtr(`₪${c.value}`))
           const on = c.pool === selectedPool
-          const owned = ownedPools.includes(c.pool)
           return (
-            <Pressable key={c.pool} accessibilityRole="radio" accessibilityState={{ selected: on, disabled: owned }} accessibilityLabel={`${isolateLtr(`₪${c.price}`)}, ${worth}`} disabled={owned} onPress={() => purchase.select(c.pool)} style={({ pressed }) => [styles.value, on && styles.valueOn, owned && styles.valueOff, pressed && styles.pressed]}>
+            <Pressable key={c.pool} accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={`${isolateLtr(`₪${c.price}`)}, ${worth}`} onPress={() => purchase.select(c.pool)} style={({ pressed }) => [styles.value, on && styles.valueOn, pressed && styles.pressed]}>
               <AppText ltr style={styles.price}>{`₪${c.price}`}</AppText>
               <AppText numberOfLines={1} style={styles.worth}>{worth}</AppText>
             </Pressable>
           )
         })}
+      </View>
+      <LaunchPriceNote />
       </View>
       <Pressable accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled} onPress={purchase.ready ? purchase.openDetails : open} style={({ pressed }) => [styles.cta, disabled && styles.ctaOff, pressed && styles.pressed]}>
         <AppText numberOfLines={1} style={styles.ctaText}>{label}</AppText>
@@ -69,7 +72,7 @@ const styles = StyleSheet.create({
   values: { flexDirection: 'row', gap: 10 },
   value: { flex: 1, minHeight: 64, justifyContent: 'center', alignItems: 'center', gap: 2, paddingVertical: 10, paddingHorizontal: 8, borderRadius: 16, borderCurve: 'continuous', borderWidth: 1, borderColor: '#E2E8F0', backgroundColor: '#FFFFFF', ...webOnly({ cursor: 'pointer' }) },
   valueOn: { borderColor: colors.brand, borderWidth: 2, backgroundColor: '#F0F7FF' },
-  valueOff: { opacity: 0.45 },
+  pricing: { gap: 8 },
   ctaOff: { opacity: 0.5 },
   details: { minHeight: 44, flexDirection: 'row', gap: 4, alignItems: 'center', justifyContent: 'center', ...webOnly({ cursor: 'pointer' }) },
   detailsText: { fontSize: 14, fontWeight: '700', color: colors.brand },

@@ -25,6 +25,8 @@ export interface CheckoutOrder {
   sandbox: boolean
   /** A sandbox order left unfinished earlier, picked up again. */
   resumed: boolean
+  /** The order this checkout had opened is already paid; nothing else is in the answer but `orderId`. */
+  settled?: boolean
   /** Live terminal only, and only after the terms are accepted: what Hosted Fields needs (Handshake thtk, notify URL). Null for sandbox orders and before Pay. */
   payment?: HostedPaymentParams | null
 }
@@ -34,10 +36,11 @@ export interface CheckoutOrder {
  * conflict     -- the server refused the order (409): already claimed, sold
  *                 out, expired or awaiting reconciliation
  * rateLimited  -- too many tries; wait a minute
+ * dailyLimit   -- the member has bought as many Raayonit vouchers as 24 hours allow
  * failed       -- any other answer, or a redirect
  * offline      -- no answer: no connection, CORS block or the timeout
  */
-export type CheckoutFailure = 'unauthorized' | 'conflict' | 'rateLimited' | 'failed' | 'offline'
+export type CheckoutFailure = 'unauthorized' | 'conflict' | 'rateLimited' | 'dailyLimit' | 'failed' | 'offline'
 
 export type CheckoutResult<T> = { ok: true; data: T } | { ok: false; reason: CheckoutFailure; message: string | null }
 
@@ -78,6 +81,7 @@ async function post<T>(apiBaseUrl: string, path: string, idToken: string, body: 
   const reason: CheckoutFailure =
     res.status === 401 || res.status === 403 ? 'unauthorized'
       : res.status === 409 ? 'conflict'
+      : data?.code === 'daily_limit' ? 'dailyLimit'
         : res.status === 429 ? 'rateLimited'
           : 'failed'
   return { ok: false, reason, message }
@@ -86,15 +90,18 @@ async function post<T>(apiBaseUrl: string, path: string, idToken: string, body: 
 /**
  * Creates the member's pending order for an offer, or reads it back unchanged
  * (idempotent). `acceptTerms` comes from the Pay tap -- the clickwrap line
- * above it -- and stamps termsAcceptedAt on the order.
+ * above it -- and stamps termsAcceptedAt on the order. `orderId` is the order
+ * this checkout already opened: every later call passes it, so a retry or a
+ * Handshake refresh never opens a second order for a voucher that can be
+ * bought again (lib/payments/checkoutSlot.ts).
  */
 export function initiateCheckout(
   idToken: string,
   offerId: string,
-  { acceptTerms = false, variantPoolId }: { acceptTerms?: boolean; variantPoolId?: string | null } = {},
+  { acceptTerms = false, variantPoolId, orderId }: { acceptTerms?: boolean; variantPoolId?: string | null; orderId?: string | null } = {},
   apiBaseUrl = ''
 ): Promise<CheckoutResult<CheckoutOrder>> {
-  return post<CheckoutOrder>(apiBaseUrl, '/api/payments/initiate', idToken, { offerId, ...(acceptTerms && { acceptTerms: true }), ...(variantPoolId && { variantPoolId }) })
+  return post<CheckoutOrder>(apiBaseUrl, '/api/payments/initiate', idToken, { offerId, repeat: true, ...(orderId && { orderId }), ...(acceptTerms && { acceptTerms: true }), ...(variantPoolId && { variantPoolId }) })
 }
 
 /**

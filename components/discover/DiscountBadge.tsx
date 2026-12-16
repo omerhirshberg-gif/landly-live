@@ -7,11 +7,11 @@ import { useLang } from '@/lib/i18n/useLang'
 // and one rounded corner into the picture. Where nothing clips the corner,
 // `className` rounds it. A sign and digits, left to right in every language;
 // screen readers get the words.
-export default function DiscountBadge({ percent, className = '' }: { percent: number; className?: string }) {
+export default function DiscountBadge({ percent, className = '', inline = false }: { percent: number; className?: string; /** A free-standing pill the caller places, in place of the corner ribbon. */ inline?: boolean }) {
   const { t } = useLang()
   if (percent <= 0) return null
   return (
-    <span className={`absolute top-0 end-0 rounded-es-2xl [corner-shape:squircle] bg-emerald-700 px-3 py-1 text-xs font-bold text-white shadow-md sm:text-sm ${className}`}>
+    <span className={`${inline ? 'rounded-lg' : 'absolute top-0 end-0 rounded-es-2xl [corner-shape:squircle]'} bg-emerald-700 px-3 py-1 text-xs font-bold text-white shadow-md sm:text-sm ${className}`}>
       <bdi aria-hidden="true" dir="ltr">{`-${percent}%`}</bdi>
       <span className="sr-only">{t('offer_percent_off').replace('{n}', String(percent))}</span>
     </span>

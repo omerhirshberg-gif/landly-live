@@ -104,7 +104,7 @@ describe('terms: WhatsApp support', () => {
 
 describe('floating WhatsApp widget clearance', () => {
   // Bars stuck to the bottom of the screen on pages that show the widget: it rises above each.
-  it.each(['app/offers/[offerId]/page.tsx', 'app/order-success/page.tsx', 'components/layout/CookieNotice.tsx'])('%s marks its bottom bar', (file) => {
+  it.each(['components/offers/OfferHero.tsx', 'app/order-success/page.tsx', 'components/layout/CookieNotice.tsx'])('%s marks its bottom bar', (file) => {
     expect(readFileSync(file, 'utf8')).toMatch(/data-floating-clearance=""[^>]*(sticky|fixed) bottom-0/)
   })
 })

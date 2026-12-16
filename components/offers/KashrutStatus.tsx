@@ -48,18 +48,17 @@ export function KashrutStatus({ offer, inline = false, className = inline ? '' :
   )
 }
 
-/**
- * A business card's one kashrut line: "Kosher Mehadrin", "Kosher" or "Kosher in 4 of 7". Nothing when no branch is kosher, unless `reserve`
- * keeps its 16px slot empty, so every card in a row or grid is the same height (ChainTile).
- */
-export function KashrutLine({ offer, reserve = false }: { offer: KashrutOffer; reserve?: boolean }) {
+/** A business card's one kashrut line: "Kosher Mehadrin", "Kosher" or "Kosher in 4 of 7", pinned to the foot of the card's text block, at least 3px under what precedes it. Nothing, and no space, when no branch is kosher. */
+export function KashrutLine({ offer }: { offer: KashrutOffer }) {
   const { t } = useLang()
   const s = kashrutSummary(offer)
-  if (!s) return reserve ? <span aria-hidden="true" className="mt-1 block h-4" /> : null
+  if (!s) return null
   return (
-    <span className="mt-1 flex h-4 items-center gap-1 text-xs font-semibold leading-4 text-emerald-700">
-      <BadgeCheck aria-hidden="true" className="h-[13px] w-[13px] shrink-0" strokeWidth={1.75} />
-      <span className="min-w-0 truncate"><Parts parts={kashrutCardLine(s, t).parts} /></span>
+    <span className="mt-auto block pt-[3px]">
+      <span className="flex h-4 items-center gap-1 text-xs font-semibold leading-4 text-emerald-700">
+        <BadgeCheck aria-hidden="true" className="h-[13px] w-[13px] shrink-0" strokeWidth={1.75} />
+        <span className="min-w-0 truncate"><Parts parts={kashrutCardLine(s, t).parts} /></span>
+      </span>
     </span>
   )
 }

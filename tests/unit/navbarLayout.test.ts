@@ -212,7 +212,7 @@ describe('header account actions', () => {
     const html = render(lang, { loggedIn: true })
     const drawer = html.slice(html.indexOf('</nav>'))
     const t = translations[lang]
-    expect([...drawer.matchAll(/href="([^"]*)"/g)].map((m) => m[1])).toEqual(['/profile', '/', '/member', '/categories', '/raayonit', '/settings', '/terms', '/privacy', '/accessibility'])
+    expect([...drawer.matchAll(/href="([^"]*)"/g)].map((m) => m[1])).toEqual(['/profile', '/', '/member', '/categories', '/raayonit', '/settings', '/terms', '/privacy', '/accessibility', '/terms#cancellation'])
     expect(drawer).toContain(`>${t.nav_home}<`)
     expect(drawer).not.toContain(`>${t.nav_perks}<`)
     // Preferences live on /settings now: no accordions, language buttons or security in the drawer; the legal pages have their own section.

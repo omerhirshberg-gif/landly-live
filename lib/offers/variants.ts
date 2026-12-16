@@ -32,9 +32,16 @@ export function findVariant(variants: readonly OfferVariant[], poolId: unknown):
 export const orderIdFor = (uid: string, offerId: string, variantPoolId?: string | null) =>
   variantPoolId ? `${uid}_${offerId}_${variantPoolId}` : `${uid}_${offerId}`
 
-/** True when `orderId` is the id this order's member, offer and pool call for (either form). */
-export function orderIdMatches(orderId: string, order: { userId?: unknown; offerId?: unknown; poolId?: unknown; variant?: unknown }): boolean {
+/** The id of one purchase of a voucher that can be bought repeatedly (lib/payments/checkoutSlot.ts). */
+export const purchaseOrderId = (uid: string, offerId: string, poolId: string, purchaseId: string) => `${uid}_${offerId}_${poolId}_${purchaseId}`
+
+/** True when `orderId` is the id this order's member, offer, pool and (for a repeat purchase) purchase id call for. */
+export function orderIdMatches(orderId: string, order: { userId?: unknown; offerId?: unknown; poolId?: unknown; variant?: unknown; purchaseId?: unknown }): boolean {
   if (typeof order.userId !== 'string' || typeof order.offerId !== 'string') return false
+  if (order.purchaseId !== undefined) {
+    return typeof order.purchaseId === 'string' && /^[0-9a-f]{16}$/.test(order.purchaseId) && typeof order.poolId === 'string'
+      && orderId === purchaseOrderId(order.userId, order.offerId, order.poolId, order.purchaseId)
+  }
   if (orderId === orderIdFor(order.userId, order.offerId)) return true
   return order.variant === true && typeof order.poolId === 'string' && orderId === orderIdFor(order.userId, order.offerId, order.poolId)
 }

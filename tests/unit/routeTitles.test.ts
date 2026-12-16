@@ -84,6 +84,7 @@ const EXPECTED: [string, string][] = [
   ['/profile', 'Profile | GoLandly'],
   ['/settings', 'Settings | GoLandly'],
   ['/settings/privacy-security', 'Privacy & Security | GoLandly'],
+  ['/settings/notifications', 'Notifications | GoLandly'],
   ['/settings/language-region', 'Language & Region | GoLandly'],
   ['/settings/language-region/origin', 'Country of Origin | GoLandly'],
   ['/settings/member-type', 'Customer Type | GoLandly'],

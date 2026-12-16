@@ -28,8 +28,8 @@ const ICON = 'h-[18px] w-[18px] flex-shrink-0 text-[#475569] transition-colors g
 // The signed-in member's navbar control: an avatar + first-name pill that
 // opens a menu: a header card (avatar, full name, email, segment pill), then
 // Profile and My Pass, Settings (/settings, where language, Privacy & Security
-// and account deletion are), Sign Out, then Terms and Privacy (members get no
-// marketing footer). The wishlist has its own heart beside the pill
+// and account deletion are), Sign Out, then Terms, Privacy and Accessibility
+// (members get no footer). The wishlist has its own heart beside the pill
 // (WishlistPopover). The panel is a portal (AnchoredPanel): out of the frosted
 // bar, so its text renders crisp. It is pinned under the trigger's right edge
 // in every direction (the bar itself is locked LTR) while its contents read in
@@ -121,10 +121,10 @@ export default function AccountMenu({ onSignOut }: { onSignOut: () => void }) {
             </button>
           </div>
         </div>
-        <p className="flex items-center justify-center gap-1 border-t border-slate-200/80 px-3 py-2 font-sans text-xs font-normal text-[#64748B]">
+        <p className="flex flex-wrap items-center justify-center gap-x-4 border-t border-slate-200/80 px-3 py-2 font-sans text-xs font-normal text-[#64748B]">
           <Link href="/terms" onClick={() => close()} className="inline-block py-1.5 transition-colors [@media(hover:hover)]:hover:text-ink">{t('nav_terms_link')}</Link>
-          <span aria-hidden="true">·</span>
           <Link href="/privacy" onClick={() => close()} className="inline-block py-1.5 transition-colors [@media(hover:hover)]:hover:text-ink">{t('nav_privacy_link')}</Link>
+          <Link href="/accessibility" onClick={() => close()} className="inline-block py-1.5 transition-colors [@media(hover:hover)]:hover:text-ink">{t('nav_accessibility')}</Link>
         </p>
       </AnchoredPanel>
     </div>

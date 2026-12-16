@@ -12,6 +12,8 @@ import { RTL_LANGS, translations, Lang, TranslationKey } from '@/lib/i18n/transl
 // The navbar needs auth, Firebase and the router; the page shell around the
 // terms is what's under test here.
 vi.mock('@/components/layout/Navbar', () => ({ default: () => createElement('nav', { 'data-testid': 'navbar' }) }))
+// The guest legal bar asks who is signed in; no Firebase in this test.
+vi.mock('@/lib/firebase/useAuth', () => ({ useAuth: () => ({ user: null, loading: false }) }))
 
 // /terms replaced the home-page TermsModal; these are the terms it must keep
 // carrying, in every language, without the modal's old sign-up CTA.

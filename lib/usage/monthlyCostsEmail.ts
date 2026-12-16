@@ -246,7 +246,7 @@ const CSV_STATUS: Record<FixedLine['status'], string> = {
   billed: 'billed',
   inactive: 'inactive',
   free: 'free tier',
-  over: 'over free tier (billed in metered)',
+  over: 'over free tier',
   notConfigured: 'not configured',
   active: 'active',
 }
@@ -346,6 +346,7 @@ ${money3({ netIls: row.netIls, vatIls: row.vatIls, grossIls: row.grossIls })}
       return { detail: row.status === 'inactive' ? esc(c.inactive) : esc(c.planFee), rate: price }
     }
     if (row.kind === 'resend') {
+      if (row.status === 'billed') return { detail: esc(c.planFee), rate: row.price ? `${ltr(formatUnitPrice(row.price))} ${esc(c.perMonth)}` : '' }
       return { detail: esc(row.status === 'over' ? c.freeTierOver : c.freeTier), rate: fillHtml(c.emailsUsed, { used: formatCount(row.used ?? 0), free: formatCount(row.freeAllowance ?? 0) }) }
     }
     const fees = [row.monthlyIls ? fillHtml(c.tranzilaMonthly, { amount: formatIls(row.monthlyIls) }) : '', row.setupIls ? fillHtml(c.tranzilaSetup, { amount: formatIls(row.setupIls) }) : ''].filter(Boolean).map((part) => `<br>${part}`).join('')

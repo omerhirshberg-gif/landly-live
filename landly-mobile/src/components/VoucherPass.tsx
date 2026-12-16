@@ -7,6 +7,7 @@ import { useLang } from '../i18n/LangProvider'
 import { localizeText } from '@shared/i18n/contentTranslation'
 import { localizedBusinessName } from '@shared/business/businessText'
 import { locationNoticeKind } from '@shared/offers/locationVisibility'
+import { purchaseMeta } from '@shared/vouchers/purchaseMeta'
 import AppText from './AppText'
 import { PerkReachLine } from './PerkReach'
 import VoucherBalance from './VoucherBalance'
@@ -49,13 +50,14 @@ export default function VoucherPass({ voucher }: { voucher: Voucher }) {
     ? t(expired ? 'voucher_expired_on' : 'voucher_valid_until').replace('{date}', formatLongDate(voucher.expiresAt, lang))
     : null
   const { place } = voucherDestination(voucher, lang)
+  const meta = purchaseMeta(voucher, lang)
   const tone = expired ? colors.danger : soon ? colors.warningIcon : colors.textMuted
 
   return (
     <ScalePressable
       pressedScale={0.98}
       accessibilityRole="button"
-      accessibilityLabel={[headline ?? name.text, headline ? name.text : title.text, validity, t('voucher_show_button')].filter(Boolean).join(', ')}
+      accessibilityLabel={[headline ?? name.text, headline ? name.text : title.text, meta, validity, t('voucher_show_button')].filter(Boolean).join(', ')}
       onPress={() => {
         impact()
         // Hands the pass over, so the voucher screen draws it at once (src/lib/openVoucher.ts).
@@ -90,6 +92,7 @@ export default function VoucherPass({ voucher }: { voucher: Voucher }) {
         )}
         {/* What was paid against what the voucher is worth, before it is opened. */}
         <View style={styles.value}><VoucherBalance voucher={voucher} /></View>
+        {!!meta && <AppText style={styles.meta}>{meta}</AppText>}
       </View>
       <TicketTear />
       <View style={styles.footer}>
@@ -111,6 +114,7 @@ export default function VoucherPass({ voucher }: { voucher: Voucher }) {
 }
 
 const styles = StyleSheet.create({
+  meta: { marginTop: 6, fontSize: 12, lineHeight: 16, color: colors.textMuted, fontVariant: ['tabular-nums'] },
   // Not clipped: the shadow and the tear-line's bites draw outside the edge.
   card: {
     backgroundColor: colors.white,

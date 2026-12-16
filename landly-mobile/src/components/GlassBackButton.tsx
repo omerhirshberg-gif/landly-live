@@ -17,7 +17,7 @@ const isAndroid = Platform.OS === 'android'
 // - Android: a Material 3 tonal icon button, solid surfaceContainer with the
 //   native ripple, no faux blur.
 // - Web (Expo export): the same solid circle, darkening while pressed.
-export default function GlassBackButton({ onPress, label }: { onPress: () => void; label?: string }) {
+export default function GlassBackButton({ onPress, label, size = SIZE }: { onPress: () => void; label?: string; /** The circle's diameter; the touch target stays 48pt. */ size?: number }) {
   const { t } = useLang()
 
   return (
@@ -29,8 +29,8 @@ export default function GlassBackButton({ onPress, label }: { onPress: () => voi
       style={styles.target}
     >
       {({ pressed }) => (
-        <View style={[styles.shadow, pressed && !isAndroid && (isIos ? styles.pressedIos : styles.pressedWeb)]}>
-          <View style={styles.surface}>
+        <View style={[styles.shadow, { width: size, height: size, borderRadius: size / 2 }, pressed && !isAndroid && (isIos ? styles.pressedIos : styles.pressedWeb)]}>
+          <View style={[styles.surface, { borderRadius: size / 2 }]}>
             {isIos && (
               <GlassFallback>
                 <BlurView tint="systemChromeMaterial" intensity={80} style={StyleSheet.absoluteFill} />

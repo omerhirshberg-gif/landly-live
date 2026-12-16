@@ -7,6 +7,7 @@ import { localizeText } from '@/lib/i18n/contentTranslation'
 import { localizedBusinessName } from '@/lib/business/businessText'
 import { superTavHeadline } from '@/lib/offers/superTav'
 import { formatNumericDate } from '@/lib/format'
+import { purchaseMeta } from '@/lib/vouchers/purchaseMeta'
 import { voucherDisplayState } from '@/lib/vouchers/status'
 import type { VoucherDocument } from '@/lib/firebase/vouchers'
 import { VoucherListSkeleton } from '@/components/ui/Skeleton'
@@ -61,6 +62,7 @@ export default function PastTab({ vouchers }: { vouchers: PastVoucher[] | null }
                     {t('voucher_expiry_date').split('{date}')[1]}
                   </div>
                 )}
+                {purchaseMeta(voucher, lang) && <p className="mt-1 text-xs tabular-nums text-slate-500">{purchaseMeta(voucher, lang)}</p>}
               </div>
             </a>
           </li>

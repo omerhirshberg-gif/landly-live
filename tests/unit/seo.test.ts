@@ -4,6 +4,8 @@ import type { PublicOffer } from '@/lib/offers/publicOffer'
 
 const offers = vi.hoisted(() => ({ live: vi.fn(async (): Promise<PublicOffer[]> => []), one: vi.fn(async (_id: string): Promise<PublicOffer | null> => null) }))
 vi.mock('@/lib/firebase/publicOffers', () => ({ getLivePublicOffers: offers.live, getPublicOffer: offers.one }))
+// The guest legal bar asks who is signed in; no Firebase in this test.
+vi.mock('@/lib/firebase/useAuth', () => ({ useAuth: () => ({ user: null, loading: false }) }))
 
 import {
   offerJsonLd,

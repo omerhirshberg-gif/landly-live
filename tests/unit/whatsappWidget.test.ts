@@ -291,7 +291,7 @@ describe('staying clear of bottom bars', () => {
 
   it('marks the cookie bar and the offer purchase bar', () => {
     expect(read('components/layout/CookieNotice.tsx')).toMatch(/data-floating-clearance=""\s+className="fixed bottom-0 inset-x-0/)
-    expect(read('app/offers/[offerId]/page.tsx')).toContain('<div data-floating-clearance="" className="sticky bottom-0')
+    expect(read('components/offers/OfferHero.tsx')).toContain('<div data-floating-clearance="" className="sticky bottom-0')
   })
 
   it('is mounted site-wide, under the navbar and drawer', () => {

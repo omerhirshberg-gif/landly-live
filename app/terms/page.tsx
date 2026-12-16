@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
 import Navbar from '@/components/layout/Navbar'
+import LegalBar from '@/components/layout/LegalBar'
 import BackToSettings from '@/components/settings/BackToSettings'
 import TermsContent from '@/components/legal/TermsContent'
 
@@ -33,6 +34,7 @@ export default function TermsPage() {
           </div>
         </div>
       </main>
+      <LegalBar />
     </>
   )
 }

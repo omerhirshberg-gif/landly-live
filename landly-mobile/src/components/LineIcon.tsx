@@ -22,6 +22,7 @@ import Fingerprint from 'lucide-react-native/icons/fingerprint-pattern'
 import Flag from 'lucide-react-native/icons/flag'
 import Gift from 'lucide-react-native/icons/gift'
 import Globe from 'lucide-react-native/icons/globe'
+import Bell from 'lucide-react-native/icons/bell'
 import Heart from 'lucide-react-native/icons/heart'
 import Locate from 'lucide-react-native/icons/locate'
 import Lock from 'lucide-react-native/icons/lock'
@@ -55,6 +56,7 @@ import LayoutGrid from 'lucide-react-native/icons/layout-grid'
 import Tag from 'lucide-react-native/icons/tag'
 import Ticket from 'lucide-react-native/icons/ticket'
 import Layers from 'lucide-react-native/icons/layers'
+import Info from 'lucide-react-native/icons/info'
 import X from 'lucide-react-native/icons/x'
 
 // The app's outline glyphs, lucide-react-native (24px grid, 2px stroke), each
@@ -66,8 +68,10 @@ import X from 'lucide-react-native/icons/x'
 // nothing mirrors by itself.
 const ICONS = {
   globe: Globe,
+  bell: Bell,
   shield: Shield,
   help: MessageCircleQuestionMark,
+  info: Info,
   file: FileText,
   accessibility: AccessibilityGlyph,
   lock: Lock,
