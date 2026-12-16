@@ -8,7 +8,7 @@ import { requestMarketingPreference } from '@/lib/account/marketingPreferenceCli
 import { invalidateMemberProfile } from '@/lib/firebase/useMemberProfile'
 import { useLang } from '@/lib/i18n/useLang'
 
-// The marketing email switch on /settings (app: landly-mobile/src/components/MarketingToggle.tsx). The server records
+// The marketing email switch on /settings/notifications (app: landly-mobile/src/components/MarketingToggle.tsx). The server records
 // the choice and its time (app/api/account/marketing).
 export default function MarketingToggle({ user, optIn }: { user: User; optIn: boolean | null }) {
   const { t } = useLang()
@@ -32,7 +32,7 @@ export default function MarketingToggle({ user, optIn }: { user: User; optIn: bo
   }
 
   return (
-    <>
+    <div>
       <button
         type="button"
         role="switch"
@@ -51,6 +51,6 @@ export default function MarketingToggle({ user, optIn }: { user: User; optIn: bo
         </span>
       </button>
       {failed && <p role="alert" className="px-4 pb-3 text-meta font-semibold text-red-700">{t('settings_marketing_error')}</p>}
-    </>
+    </div>
   )
 }

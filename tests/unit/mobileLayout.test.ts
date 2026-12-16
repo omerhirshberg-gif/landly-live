@@ -141,18 +141,19 @@ describe('native screens follow the live window', () => {
     expect(source).toContain('manualActivation(true)')
   })
 
-  it('lays the offer out as two panes in the reading direction, kept clear of the fold', () => {
-    const offer = read('app/offer/[offerId].tsx')
-    expect(offer).toContain("cardPanes: { flexDirection: 'row'")
-    expect(offer).not.toContain('row-reverse')
-    expect(offer).toContain('marginEnd: PANE_GAP')
+  it('lays the offer out full-bleed below 1024pt and side by side in the reading direction from there', () => {
+    const hero = read('components/OfferHero.tsx')
+    expect(hero).toContain('const WIDE_FROM = 1024')
+    expect(hero).toContain('const TABLET_HERO_MAX = 360')
+    expect(hero).toContain("split: { flexDirection: 'row'")
+    expect(hero).not.toContain('row-reverse')
   })
 })
 
 describe('native safe-area insets held landscape', () => {
   const screens = sources('landly-mobile/src/app')
   // Screens laid out by useLayout() pad by inset plus gutter themselves; every other screen takes the side insets from its SafeAreaView.
-  const LAYOUT_SCREENS = ['(tabs)/index.tsx', '(tabs)/perks.tsx', 'wishlist.tsx', '(tabs)/wallet.tsx', 'category/[category].tsx', 'offer/[offerId].tsx']
+  const LAYOUT_SCREENS = ['(tabs)/index.tsx', '(tabs)/perks.tsx', 'wishlist.tsx', '(tabs)/wallet.tsx', 'category/[category].tsx']
 
   it.each(screens.filter((file) => readFileSync(file, 'utf8').includes('<SafeAreaView')))('%s keeps content clear of a side cutout', (file) => {
     const source = readFileSync(file, 'utf8')
@@ -169,8 +170,7 @@ describe('native safe-area insets held landscape', () => {
     expect(hook).toContain('sidePadding(width, gutter, insetLeft, insetRight)')
   })
 
-  it('steps the offer and category header bars, which sit outside their lists, in from a side cutout', () => {
-    expect(read('app/offer/[offerId].tsx')).toContain('<View style={{ paddingLeft: insets.left, paddingRight: insets.right }}>')
+  it('steps the category header bar, which sits outside its list, in from a side cutout', () => {
     expect(read('app/category/[category].tsx')).toContain('{ paddingLeft: insets.left + 8, paddingRight: insets.right + 8 }')
   })
 })

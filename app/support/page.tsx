@@ -7,6 +7,7 @@ import MemberPageShell, { PageTitle } from '@/components/layout/MemberPageShell'
 import BackToSettings from '@/components/settings/BackToSettings'
 import Faq from '@/components/home/Faq'
 import Notice from '@/components/auth/entrance/Notice'
+import FormPrivacyNotice from '@/components/legal/FormPrivacyNotice'
 import Reveal from '@/components/ui/Reveal'
 import SectionDivider from '@/components/ui/SectionDivider'
 import { WhatsAppIcon } from '@/components/ui/SocialIcon'
@@ -142,6 +143,7 @@ export default function SupportPage() {
                   </select>
                 </div>
                 <div><label htmlFor="support-message" className="sr-only">{t('form_message')}</label><textarea id="support-message" name="message" rows={4} required maxLength={5000} {...directionalProps(fields.message, t('form_message_ph'), isRtl)} placeholder={t('form_message_ph')} className="inp-consumer resize-none" value={fields.message} onChange={update('message')}></textarea></div>
+                <FormPrivacyNotice />
                 <button type="submit" disabled={isSubmitting} aria-busy={isSubmitting || undefined} className="ds-btn ds-btn-primary ds-btn-wrap w-full">
                   {isSubmitting && <span aria-hidden="true" className="me-2 h-5 w-5 rounded-full border-2 border-current border-r-transparent animate-spin" />}
                   {t(isSubmitting ? 'support_form_sending' : 'btn_send_message')}

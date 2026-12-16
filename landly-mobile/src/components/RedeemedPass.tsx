@@ -5,6 +5,7 @@ import { formatRedeemedDate } from '@shared/format'
 import { REDEMPTION_METHOD_LABEL_KEYS } from '@shared/offers/redemption'
 import { localizeText } from '@shared/i18n/contentTranslation'
 import { localizedBusinessName } from '@shared/business/businessText'
+import { purchaseMeta } from '@shared/vouchers/purchaseMeta'
 import AppText from './AppText'
 import ContentText from './ContentText'
 import VoucherThumb from './VoucherThumb'
@@ -22,6 +23,7 @@ export default function RedeemedPass({ voucher }: { voucher: VoucherDocument & {
   const title = localizeText(voucher.offerTitle, voucher.translations, lang, 'title')
   const name = localizedBusinessName(voucher, lang)
   const headline = superTavHeadline(voucher, t('super_tav_headline'))
+  const meta = purchaseMeta(voucher, lang)
   return (
     <View style={styles.card}>
       <View>
@@ -54,12 +56,14 @@ export default function RedeemedPass({ voucher }: { voucher: VoucherDocument & {
             <AppText style={styles.date}>{t('mobile_redeemed_on').replace('{date}', formatRedeemedDate(voucher.redeemedAt, lang))}</AppText>
           )}
         </View>
+        {!!meta && <AppText style={styles.meta}>{meta}</AppText>}
       </View>
     </View>
   )
 }
 
 const styles = StyleSheet.create({
+  meta: { marginTop: 6, fontSize: 12, lineHeight: 16, color: colors.textMuted, fontVariant: ['tabular-nums'] },
   card: {
     flexDirection: 'row',
     alignItems: 'flex-start',

@@ -42,11 +42,11 @@ describe('checkout client', () => {
     expect(url).toBe(`${BASE}/api/payments/initiate`)
     expect(init.headers.Authorization).toBe('Bearer tok')
     expect(init.redirect).toBe('manual')
-    expect(JSON.parse(init.body)).toEqual({ offerId: 'o', acceptTerms: true })
+    expect(JSON.parse(init.body)).toEqual({ offerId: 'o', repeat: true, acceptTerms: true })
 
     respond(200, { orderId: 'u_o' })
     await initiateCheckout('tok', 'o', {}, BASE)
-    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({ offerId: 'o' })
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({ offerId: 'o', repeat: true })
   })
 
   it('settles a sandbox order with the chosen outcome', async () => {

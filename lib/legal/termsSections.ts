@@ -6,6 +6,10 @@ import type { TranslationKey } from '@/lib/i18n/translations'
 // screen (landly-mobile/src/app/settings/terms.tsx) render, so the two can't
 // drift; tests/unit/nativeHelpLegal.test.ts checks the rendered website
 // against it in every language. A pair is a bold label followed by its text.
+/** Where "Cancel a purchase" links go: section 2, Cancellation and Refunds, on /terms. */
+export const TERMS_CANCELLATION_ID = 'cancellation'
+export const TERMS_CANCELLATION_PATH = `/terms#${TERMS_CANCELLATION_ID}`
+
 // Section numbers are part of the heading strings (terms_h5 is "5. …").
 export const TERMS_SECTIONS: { heading: TranslationKey; body: (TranslationKey | [TranslationKey, TranslationKey])[] }[] = [
   { heading: 'terms_h1', body: ['terms_p1'] },

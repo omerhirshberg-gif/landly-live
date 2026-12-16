@@ -46,7 +46,7 @@ describe('/settings', () => {
   it.each(['en', 'ru', 'es', 'fr', 'he'] as const)('shows members every group in order, with mirrored chevrons and no Sign Out (%s)', (lang) => {
     const html = render(lang, { loggedIn: true })
     const t = translations[lang]
-    const order = [t.settings_group_prefs, t.nav_lang_region, t.settings_group_account, t.nav_security, t.settings_group_help, t.nav_support_title, t.nav_terms_link, t.nav_privacy_link, t.nav_accessibility, t.settings_group_danger, t.del_row_title]
+    const order = [t.settings_group_prefs, t.nav_lang_region, t.notif_title, t.settings_group_account, t.nav_security, t.settings_group_help, t.nav_support_title, t.nav_terms_link, t.nav_privacy_link, t.nav_accessibility, t.settings_group_danger, t.del_row_title]
       .map((s) => html.indexOf(`>${amp(s)}<`))
     expect(order.every((i) => i > -1)).toBe(true)
     expect([...order].sort((a, b) => a - b)).toEqual(order)
@@ -64,9 +64,13 @@ describe('/settings', () => {
 
   it('opens every row as its own page, never a sheet or dialog', () => {
     const html = render('en', { loggedIn: true })
-    for (const href of ['/settings/language-region', '/settings/privacy-security', '/settings/delete-account']) expect(html).toContain(`href="${href}"`)
+    for (const href of ['/settings/language-region', '/settings/notifications', '/settings/privacy-security', '/settings/delete-account']) expect(html).toContain(`href="${href}"`)
     expect(html).not.toContain('<dialog')
     expect(html).not.toMatch(/<button type="button" class="tap-target flex w-full/)
+  })
+
+  it('keeps the switches on their own page, not on the menu', () => {
+    expect(render('en', { loggedIn: true })).not.toContain('role="switch"')
   })
 
   it('styles Delete Account as a red, destructive row', () => {
@@ -83,6 +87,7 @@ describe('/settings', () => {
     expect(html).toContain(`>${amp(t.nav_lang_region)}<`)
     expect(html).toContain('href="/terms?from=settings"')
     expect(html).not.toContain(`>${amp(t.nav_security)}<`)
+    expect(html).not.toContain('href="/settings/notifications"')
     expect(html).not.toContain(`>${t.del_row_title}<`)
     expect(html).not.toContain('lucide-trash-2')
   })

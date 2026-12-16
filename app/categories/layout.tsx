@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import LegalBar from '@/components/layout/LegalBar'
 import { PERKS_DESCRIPTION, PERKS_TITLE, pageMetadata } from '@/lib/seo/site'
 
 // /categories is a client component, so its tab title and search metadata
@@ -11,5 +12,10 @@ export const metadata: Metadata = {
 }
 
 export default function Layout({ children }: { children: React.ReactNode }) {
-  return children
+  return (
+    <>
+      {children}
+      <LegalBar />
+    </>
+  )
 }

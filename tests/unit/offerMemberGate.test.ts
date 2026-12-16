@@ -47,10 +47,10 @@ describe('offer member gate', () => {
     expect(page).toMatch(/\{guest && \([\s\S]*?<OfferMemberGate offerId=\{offer\.id\} \/>/)
     expect(page.match(/<HowToRedeem/g)).toHaveLength(1)
     expect(page.match(/<OfferMemberGate/g)).toHaveLength(1)
-    expect(page).toContain('{!guest && (')
+    expect(page).toContain('const action = guest ? null :')
     expect(page).not.toContain('line-clamp-4')
     expect(page).not.toContain('href="/login"')
-    expect(page).toMatch(/\{user && !authLoading && !claimLoading && !claimedHere && !offer\.comingSoon && \([\s\S]*?href=\{checkoutHref\}/)
+    expect(page).toMatch(/: !user \? null : claimedHere \? \([\s\S]*?\) : offer\.comingSoon \? \([\s\S]*?\) : expired \? \([\s\S]*?href=\{checkoutHref\}/)
   })
 })
 

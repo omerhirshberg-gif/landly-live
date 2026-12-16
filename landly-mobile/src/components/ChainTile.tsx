@@ -21,15 +21,17 @@ import { colors } from '../theme'
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const MARK = require('../../assets/images/raayonit-logo.png') as ImageSourcePropType
 
-// A venue as a framed white card: the picture edge to edge on top, then fixed slots, so every card of one width is exactly as tall as the
-// next (web: components/raayonit/ChainTile.tsx): two lines for the name, one for the category, one for kashrut (empty when no branch is
-// kosher) and one footer line with the redemption label and "Details". Slot heights follow the text size (Dynamic Type); paddings do not.
-// The distance and "via" lines are a list's: `placeSlot` holds the distance line for a card with none, so its neighbours stay level.
+// A venue as a framed white card: the picture edge to edge on top, then the category, the name 3pt under it, (only when a branch is kosher)
+// kashrut pinned to the foot of that block, and the footer with the redemption label and "Details" pinned to the card's foot (web: components/raayonit/ChainTile.tsx).
+// The stack as a whole reserves its tallest form (a two-line name, category, kashrut), so every card of one width is equally tall and the
+// spare space falls between the name and the kashrut line or the footer. The height follows the text size (Dynamic Type). The distance and "via" lines are a list's:
+// `placeSlot` reserves the distance line for a card with none, so its neighbours stay level.
 export default memo(function ChainTile({ offer, dismiss, place, placeSlot = false, via = false, footerWidth = 0 }: { /** The list's longest redemption label (cardFooterWidth), so its cards agree on "Details". */ footerWidth?: number; offer: OfferDocument; /** The list shows distances: keep the line even without one. */ placeSlot?: boolean; dismiss?: () => void; /** Home search: a line saying the offer is honoured through the Raayonit Card. */ via?: boolean; /** Under a position filter: the closest branch's city and distance. */ place?: { city: string; distance: string } | null }) {
   const { t, lang } = useLang()
   const [failed, setFailed] = useState(false)
   const { fontScale } = useWindowDimensions()
   const line = { height: 16 * fontScale }
+  const listLines = (place || placeSlot ? 1 : 0) + (via ? 1 : 0)
   const label = localizedBusinessName(offer, lang).text
   const url = offer.imageUrl
   const source = failed || !url ? MARK : bundledBrandImage(url) ?? { uri: secureImageUrl(url) }
@@ -40,25 +42,27 @@ export default memo(function ChainTile({ offer, dismiss, place, placeSlot = fals
         <BrandMedia source={source} cover={!failed && !!url && photo} recyclingKey={offer.id} onError={() => setFailed(true)} />
       </View>
       <View style={styles.body}>
-        <View style={{ height: 40 * fontScale }}>
-          <AppText autoDir numberOfLines={2} style={styles.name}>{label}</AppText>
+        <View style={{ flexGrow: 1, minHeight: 78 * fontScale + listLines * (16 * fontScale + 3) }}>
+          {offer.raayonitCategory && (
+            <View style={line}>
+              <AppText autoDir numberOfLines={1} style={styles.count}>{raayonitCategoryCardName(offer.raayonitCategory, lang)}</AppText>
+            </View>
+          )}
+          <AppText autoDir numberOfLines={2} style={[styles.name, !!offer.raayonitCategory && styles.nameBelow]}>{label}</AppText>
+          {place && (
+            <View style={[styles.nearRow, line]}>
+              <LineIcon name="pin" size={12} color={colors.brand} strokeWidth={1.75} />
+              <AppText autoDir numberOfLines={1} style={styles.nearText}>{place.city ? `${place.city} · ${isolateLtr(place.distance)}` : isolateLtr(place.distance)}</AppText>
+            </View>
+          )}
+          {via && (
+            <View style={[styles.nearRow, line]}>
+              <LineIcon name="creditCard" size={12} color={colors.textFaint} strokeWidth={1.75} />
+              <AppText autoDir numberOfLines={1} style={styles.viaText}>{t('home_via_raayonit')}</AppText>
+            </View>
+          )}
+          <KashrutLine offer={offer} />
         </View>
-        <View style={[styles.slot, line]}>
-          {offer.raayonitCategory && <AppText autoDir numberOfLines={1} style={styles.count}>{raayonitCategoryCardName(offer.raayonitCategory, lang)}</AppText>}
-        </View>
-        <KashrutLine offer={offer} reserve />
-        {(place || placeSlot) && (
-          <View style={[styles.nearRow, line]}>
-            {place && <LineIcon name="pin" size={12} color={colors.brand} strokeWidth={1.75} />}
-            {place && <AppText autoDir numberOfLines={1} style={styles.nearText}>{place.city ? `${place.city} · ${isolateLtr(place.distance)}` : isolateLtr(place.distance)}</AppText>}
-          </View>
-        )}
-        {via && (
-          <View style={[styles.nearRow, line]}>
-            <LineIcon name="creditCard" size={12} color={colors.textFaint} strokeWidth={1.75} />
-            <AppText autoDir numberOfLines={1} style={styles.viaText}>{t('home_via_raayonit')}</AppText>
-          </View>
-        )}
         <View style={styles.footRow}>
           <View style={styles.redeemSlot}>
             <View style={{ width: footerWidth * fontScale }} />
@@ -86,9 +90,9 @@ const styles = StyleSheet.create({
   // Grows with the card; the footer's auto margin takes any slack.
   body: { flexGrow: 1, paddingHorizontal: 12, paddingTop: 10, paddingBottom: 10 },
   name: { fontSize: 15, lineHeight: 20, fontWeight: '600', letterSpacing: -0.3, color: colors.textStrong },
-  slot: { marginTop: 4 },
+  nameBelow: { marginTop: 3 },
   count: { fontSize: 12, lineHeight: 16, color: '#64748B' },
-  nearRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 },
+  nearRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 3 },
   nearText: { flexShrink: 1, fontSize: 12, lineHeight: 16, fontWeight: '600', color: colors.brand },
   viaText: { flexShrink: 1, fontSize: 12, lineHeight: 16, fontWeight: '500', color: '#64748B' },
   footRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 'auto', paddingTop: 8 },

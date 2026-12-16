@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import LegalBar from '@/components/layout/LegalBar'
 import { pageMetadata } from '@/lib/seo/site'
 
 export const metadata: Metadata = pageMetadata({
@@ -8,5 +9,10 @@ export const metadata: Metadata = pageMetadata({
 })
 
 export default function Layout({ children }: { children: React.ReactNode }) {
-  return children
+  return (
+    <>
+      {children}
+      <LegalBar />
+    </>
+  )
 }

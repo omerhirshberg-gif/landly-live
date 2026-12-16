@@ -30,13 +30,12 @@ describe('Our perks', () => {
 })
 
 describe('the discount ribbon and the navigation tiles', () => {
-  it('ties the discount to the photo’s top end corner in emerald-700, on the card and the offer page', () => {
+  it('draws the discount in emerald-700: a corner ribbon on the card, a pill in the offer hero’s badge stack', () => {
     const badge = read('components/discover/DiscountBadge.tsx')
-    expect(badge).toContain('absolute top-0 end-0 rounded-es-2xl [corner-shape:squircle] bg-emerald-700')
+    expect(badge).toContain("'absolute top-0 end-0 rounded-es-2xl [corner-shape:squircle]'} bg-emerald-700")
     expect(badge).toContain('<bdi aria-hidden="true" dir="ltr">')
     const page = read('app/offers/[offerId]/page.tsx')
-    expect(page).toContain('<DiscountBadge percent={discount} className="fold:rounded-se-2xl" />')
-    expect(page.indexOf('<DiscountBadge')).toBeLessThan(page.indexOf('</DealMedia>'))
+    expect(page).toMatch(/badges=\{\s*<>\s*<DiscountBadge inline percent=\{discount\} \/>/)
     expect(read('components/discover/OfferCard.tsx')).toContain('<DiscountBadge percent={discount} />')
   })
 

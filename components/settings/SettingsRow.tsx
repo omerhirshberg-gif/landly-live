@@ -41,10 +41,11 @@ export default function SettingsRow({
 }
 
 // A titled white card holding rows, with hairlines between them.
-export function SettingsGroup({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
+// Without a title it is just the card, for a page whose own heading names it.
+export function SettingsGroup({ id, title, children }: { id: string; title?: string; children: React.ReactNode }) {
   return (
-    <section aria-labelledby={id} className="mb-6">
-      <h2 id={id} className="px-1 pb-2 text-meta font-semibold text-slate-500">{title}</h2>
+    <section id={title ? undefined : id} aria-labelledby={title ? id : undefined} className="mb-6">
+      {title && <h2 id={id} className="px-1 pb-2 text-meta font-semibold text-slate-500">{title}</h2>}
       <div className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-card divide-y divide-slate-100">{children}</div>
     </section>
   )

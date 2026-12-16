@@ -26,7 +26,7 @@ describe('checkout terms need an explicit tick', () => {
     expect(page).toContain('onClick={() => (agreed ? void handlePay() : setTermsMissing(true))}')
   })
   it('records the acceptance on the order', () => {
-    expect(page).toMatch(/initiate\(await user\.getIdToken\(\), offerId, true, false, variantPoolId\)/)
+    expect(page).toMatch(/initiate\(await user\.getIdToken\(\), offerId, pinned\.current, true, false, variantPoolId\)/)
   })
   it.each(LANGS)('links the Terms from the checkbox (%s)', (lang) => {
     const t = translations[lang]

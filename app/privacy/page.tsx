@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
 import Navbar from '@/components/layout/Navbar'
+import LegalBar from '@/components/layout/LegalBar'
 import BackToSettings from '@/components/settings/BackToSettings'
 import LocalizedPrivacyPolicy from '@/components/legal/LocalizedPrivacyPolicy'
 
@@ -35,6 +36,7 @@ export default function PrivacyPage() {
           </div>
         </div>
       </main>
+      <LegalBar />
     </>
   )
 }

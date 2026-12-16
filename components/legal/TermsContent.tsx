@@ -1,11 +1,12 @@
 'use client'
 
+import { useEffect } from 'react'
 import Link from 'next/link'
 import { ArrowRight } from 'lucide-react'
 import { useLang } from '@/lib/i18n/useLang'
 import { TranslationKey } from '@/lib/i18n/translations'
 import { splitEmails } from '@/lib/legal/bidi'
-import { termsSections } from '@/lib/legal/termsSections'
+import { termsSections, TERMS_CANCELLATION_ID } from '@/lib/legal/termsSections'
 import { useRaayonitConfirmed } from '@/lib/flags/raayonitDisplayStore'
 
 // The Terms of Service on /terms, from the sections the app's Terms screen
@@ -23,8 +24,15 @@ function Text({ value }: { value: string }) {
 }
 
 export default function TermsContent() {
-  const { t, isRtl } = useLang()
+  const { t, lang, isRtl } = useLang()
   const sections = termsSections(useRaayonitConfirmed())
+
+  // The server HTML is English. Once the member's language is in, the text
+  // above the anchor has changed height, so a #cancellation link is re-applied.
+  useEffect(() => {
+    if (window.location.hash !== `#${TERMS_CANCELLATION_ID}`) return
+    document.getElementById(TERMS_CANCELLATION_ID)?.scrollIntoView()
+  }, [lang])
 
   return (
     <article dir={isRtl ? 'rtl' : 'ltr'} className="text-body text-copy leading-relaxed">
@@ -36,7 +44,7 @@ export default function TermsContent() {
         {sections.map((s) => {
           const link = LINKS[s.heading]
           return (
-            <section key={s.heading}>
+            <section key={s.heading} id={s.heading === 'terms_h2' ? TERMS_CANCELLATION_ID : undefined} className={s.heading === 'terms_h2' ? 'scroll-mt-[calc(var(--header-offset)+1rem)]' : undefined}>
               <h2 className="font-bold text-ink text-lg mb-2">{t(s.heading)}</h2>
               {s.body.map((p) =>
                 Array.isArray(p) ? (

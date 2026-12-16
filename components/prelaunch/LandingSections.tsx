@@ -277,6 +277,7 @@ export function JoinFooter({ lang }: { lang: PrelaunchLang }) {
       <nav className="flex flex-wrap items-center justify-center">
         <a href={CONSENT_PATHS.terms} target="_blank" rel="noopener noreferrer" className={legalLink}>{copy.terms}</a>
         <a href={CONSENT_PATHS.privacy} target="_blank" rel="noopener noreferrer" className={legalLink}>{copy.privacy}</a>
+        <a href="/accessibility" target="_blank" rel="noopener noreferrer" className={legalLink}>{copy.accessibility}</a>
       </nav>
       <div className="flex items-center gap-1">
         <a href={INSTAGRAM_URL} target="_blank" rel="noopener noreferrer" aria-label="Instagram" className={iconLink}><InstagramIcon width={22} height={22} /></a>

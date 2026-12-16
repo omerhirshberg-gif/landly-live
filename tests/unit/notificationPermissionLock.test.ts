@@ -2,9 +2,9 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-// The OS / browser notification prompt appears only from a tap on the
-// website onboarding's "Enable Notifications" button: never on launch, sign-in or
-// when a step mounts. The native app has no push in v1, so it never asks at all:
+// The OS / browser notification prompt appears only from a tap, on the website
+// onboarding's "Enable Notifications" button or the switch on /settings/notifications:
+// never on launch, sign-in or when a step or page mounts. The native app has no push in v1, so it never asks at all:
 // its wizard skips the notifications card and there is no expo-notifications.
 
 const ROOT = path.resolve(__dirname, '../..')
@@ -29,6 +29,7 @@ const code = (file: string) => read(file).replace(/\/\*[\s\S]*?\*\//g, '').repla
 
 const PERMISSION_MODULES = ['components/auth/onboarding/notificationPermission.ts']
 const WIZARDS = ['components/auth/onboarding/OnboardingWizard.tsx']
+const PUSH_TOGGLE = 'components/settings/PushToggle.tsx'
 
 describe('notification permission is asked only on tap', () => {
   it('requests the permission only inside the notificationPermission modules', () => {
@@ -36,11 +37,11 @@ describe('notification permission is asked only on tap', () => {
     expect(offenders.sort()).toEqual([...PERMISSION_MODULES].sort())
   })
 
-  it('imports that module only from the website onboarding wizard', () => {
+  it('imports that module only from the onboarding wizard and the settings switch', () => {
     const importers = files
       .filter((file) => !PERMISSION_MODULES.includes(rel(file)) && /notificationPermission['"]/.test(code(file)))
       .map(rel)
-    expect(importers.sort()).toEqual([...WIZARDS].sort())
+    expect(importers.sort()).toEqual([...WIZARDS, PUSH_TOGGLE].sort())
   })
 
   it.each(WIZARDS)('%s calls it once, inside the Enable handler, never in an effect', (wizard) => {
@@ -54,6 +55,19 @@ describe('notification permission is asked only on tap', () => {
     for (const effect of src.match(/useEffect\([\s\S]*?\n  \}, \[[^\]]*\]\)/g) ?? []) {
       expect(effect).not.toContain('requestNotificationPermission')
     }
+  })
+
+  it('the settings switch asks only inside its tap handler, and saves only there', () => {
+    const src = code(path.join(ROOT, PUSH_TOGGLE))
+    expect(src.match(/requestNotificationPermission\(/g)).toHaveLength(1)
+    expect(src.match(/updateUserNotificationsOptIn\(/g)).toHaveLength(1)
+    const handler = src.match(/const toggle = async \(\) => \{[\s\S]*?\n  \}\n/)?.[0] ?? ''
+    expect(handler).toContain('requestNotificationPermission()')
+    expect(handler).toContain('updateUserNotificationsOptIn(')
+    // Nothing is awaited before the prompt, or Safari and Firefox would drop the user gesture.
+    expect(handler.slice(0, handler.indexOf('requestNotificationPermission()')).match(/await/g)).toHaveLength(1)
+    expect(src).toContain('onClick={() => void toggle()}')
+    expect(src.match(/toggle\(\)/g)).toHaveLength(1)
   })
 
   it('wires the website Enable and Maybe-later buttons to those handlers', () => {

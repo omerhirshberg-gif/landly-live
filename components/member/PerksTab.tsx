@@ -7,6 +7,7 @@ import { useLang } from '@/lib/i18n/useLang'
 import { localizeText } from '@/lib/i18n/contentTranslation'
 import { localizedBusinessName } from '@/lib/business/businessText'
 import { formatLongDate } from '@/lib/format'
+import { purchaseMeta } from '@/lib/vouchers/purchaseMeta'
 import type { VoucherDocument } from '@/lib/firebase/vouchers'
 import { VoucherListSkeleton } from '@/components/ui/Skeleton'
 import { voucherDestination } from '@/lib/member/voucherDestination'
@@ -77,6 +78,7 @@ function VoucherCard({ voucher }: { voucher: ActiveVoucher }) {
   const name = localizedBusinessName(voucher, lang).text
   const headline = superTavHeadline(voucher, t('super_tav_headline'))
   const { place } = voucherDestination(voucher, lang)
+  const meta = purchaseMeta(voucher, lang)
 
   return (
     <a
@@ -107,6 +109,7 @@ function VoucherCard({ voucher }: { voucher: ActiveVoucher }) {
         )}
         {/* What is left on the voucher, before it is opened. */}
         <VoucherBalance voucher={voucher} className="mt-2.5" />
+        {meta && <p className="mt-1.5 text-xs tabular-nums text-slate-500">{meta}</p>}
       </div>
       <TicketTear />
       <div className="flex items-center justify-between gap-2.5 px-3.5 pb-3.5 pt-2.5">

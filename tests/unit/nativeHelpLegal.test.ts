@@ -57,11 +57,11 @@ describe('native Help & legal screens', () => {
 
   it('renders the shared Terms list, with every section the website shows', () => {
     const website = read('../../components/legal/TermsContent.tsx')
-    expect(website).toContain("import { termsSections } from '@/lib/legal/termsSections'")
+    expect(website).toMatch(/import \{ termsSections[^}]*\} from '@\/lib\/legal\/termsSections'/)
     expect(website).toContain('sections.map(')
     expect(TERMS_SECTIONS.map((s) => s.heading)).toEqual(['terms_h1', 'terms_h2', 'terms_h3', 'terms_h4', 'terms_h5', 'terms_h6', 'terms_h7', 'terms_h8', 'terms_h9_neutral', 'terms_h10'])
     expect(TERMS_SECTIONS.find((s) => s.heading === 'terms_h2')?.body).toContainEqual(['terms_p2c_label', 'terms_p2c'])
-    expect(read('app/settings/terms.tsx')).toContain('<TermsBody />')
+    expect(read('app/settings/terms.tsx')).toContain('<TermsBody')
     const terms = read('components/legal/TermsBody.tsx')
     expect(terms).toContain('sections.map(')
     expect(terms).toContain('isolateEmails(t(key))')

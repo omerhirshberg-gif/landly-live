@@ -6,6 +6,7 @@ import { useLang } from '@/lib/i18n/useLang'
 import { localizeText } from '@/lib/i18n/contentTranslation'
 import { localizedBusinessName } from '@/lib/business/businessText'
 import { formatRedeemedDate } from '@/lib/format'
+import { purchaseMeta } from '@/lib/vouchers/purchaseMeta'
 import type { VoucherDocument } from '@/lib/firebase/vouchers'
 import RedemptionBadge from '@/components/discover/RedemptionBadge'
 import { VoucherListSkeleton } from '@/components/ui/Skeleton'
@@ -67,6 +68,7 @@ export default function RedeemedTab({ vouchers }: { vouchers: RedeemedVoucher[] 
                 </span>
               )}
             </div>
+            {purchaseMeta(voucher, lang) && <p className="mt-1.5 text-xs tabular-nums text-slate-500">{purchaseMeta(voucher, lang)}</p>}
           </div>
         </li>
       ))}

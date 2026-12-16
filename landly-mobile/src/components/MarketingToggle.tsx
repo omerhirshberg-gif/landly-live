@@ -9,7 +9,7 @@ import { colors } from '../theme'
 import AppText from './AppText'
 import LineIcon from './LineIcon'
 
-// The marketing email switch on Settings (web: components/settings/MarketingToggle.tsx). The server records the choice
+// The marketing email switch on Settings > Notifications (web: components/settings/MarketingToggle.tsx). The server records the choice
 // and its time (app/api/account/marketing). The whole row is the switch for VoiceOver and TalkBack.
 export default function MarketingToggle({ user, optIn }: { user: User; optIn: boolean | null }) {
   const { t } = useLang()

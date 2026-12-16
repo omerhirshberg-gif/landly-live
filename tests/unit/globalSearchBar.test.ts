@@ -62,10 +62,10 @@ describe('the shell places it', () => {
     expect(read(path).includes('globalSearch')).toBe(uses)
   })
 
-  it('renders on the offer page (from 600px) and in the New, Best Sellers and category lists', () => {
+  it('renders on the offer page (from 1024px; below it the hero leads) and in the New, Best Sellers and category lists', () => {
     const offer = read('app/offers/[offerId]/page.tsx')
     expect(offer).toContain('<GlobalPerkSearchRow />')
-    expect(offer).toContain('hidden fold:block')
+    expect(read('components/offers/OfferHero.tsx')).toContain('<div className="hidden lg:block lg:pt-12">{top}</div>')
     expect(read('components/discover/OfferListView.tsx')).toContain('<GlobalPerkSearchRow wide />')
   })
 })

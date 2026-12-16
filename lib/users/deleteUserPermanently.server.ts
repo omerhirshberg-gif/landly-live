@@ -1,4 +1,5 @@
 import 'server-only'
+import { CHECKOUT_SLOTS } from '@/lib/payments/checkoutSlot'
 import { createHash } from 'node:crypto'
 import { FieldValue, Timestamp, type Firestore } from 'firebase-admin/firestore'
 import type { Auth } from 'firebase-admin/auth'
@@ -179,6 +180,9 @@ export async function deleteUserPermanently(
   // 4. Passkeys and pending change codes.
   const passkeys = await db.collection('passkeys').where('uid', '==', uid).get()
   for (const doc of passkeys.docs) await doc.ref.delete()
+  // Checkout bookkeeping for repeatable vouchers (lib/payments/checkoutSlot.ts, raayonitVelocity.ts): document ids carry the uid.
+  const slots = await db.collection(CHECKOUT_SLOTS).where('userId', '==', uid).get()
+  for (const doc of slots.docs) await doc.ref.delete()
   await Promise.all([db.collection('emailChangeRequests').doc(uid).delete(), db.collection('phoneVerifications').doc(uid).delete(), db.collection('consents').doc(uid).delete()])
 
   // 5. The member's /join lead, found through its email and phone keys, and the keys themselves.

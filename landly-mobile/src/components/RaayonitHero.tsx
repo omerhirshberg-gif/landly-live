@@ -1,13 +1,14 @@
-import { useState } from 'react'
-import { Image, Pressable, StyleSheet, View, type ImageSourcePropType } from 'react-native'
+import { useEffect, useState } from 'react'
+import { Image, Pressable, StyleSheet, Text, View, type ImageSourcePropType, type LayoutChangeEvent } from 'react-native'
 import Svg, { Defs, G, LinearGradient, Path, Polygon, Rect, Stop } from 'react-native-svg'
 import { useRouter } from 'expo-router'
 import { ARCH, ARROW, EMBLEM_VIEWBOX, STAR } from '@shared/brand/emblemPaths'
 import { useRaayonitDisplay } from '@shared/flags/raayonitDisplayStore'
 import type { OfferDocument } from '@shared/firebase/offers'
 import { isolateLtr, type ShowcaseCard } from '@shared/home/superShowcase'
-import { flagshipLimitNotice } from '@shared/offers/flagshipLimit'
+import { BADGE_SEPARATOR, fitBadge, MIN_SCALE } from '@shared/offers/badgeFit'
 import AppText from './AppText'
+import LaunchPriceNote from './LaunchPriceNote'
 import ComingSoonNotice from './ComingSoonNotice'
 import LineIcon from './LineIcon'
 import { useLang } from '../i18n/LangProvider'
@@ -26,26 +27,22 @@ export default function RaayonitHero({ offer, buy = false, step = 'hub' }: { off
   const router = useRouter()
   const [open, setOpen] = useState(false)
   const purchase = useFlagshipPurchase(offer)
-  const { cards, card, selectedPool, ownedPools, block } = purchase
-  const limit = buy && step === 'details' ? flagshipLimitNotice(cards, ownedPools) : null
+  const { cards, card, selectedPool, block } = purchase
   // On the hub (`buy`) a tile selects its value and the action goes straight to checkout; elsewhere the whole card opens the hub.
   const disabled = buy && (!purchase.ready || !!block)
-  const label = buy ? (block ? t(block === 'owned' ? 'offer_already_claimed_title' : block === 'comingSoon' ? 'raayonit_coming_soon_cta' : 'products_unavailable') : step === 'details' ? t('raayonit_continue_order').replace('{price}', isolateLtr(`₪${card?.price ?? ''}`)) : t('products_cta')) : t('products_cta')
+  const label = buy ? (block ? t(block === 'comingSoon' ? 'raayonit_coming_soon_cta' : 'products_unavailable') : step === 'details' ? t('raayonit_continue_order').replace('{price}', isolateLtr(`₪${card?.price ?? ''}`)) : t('products_cta')) : t('products_cta')
   return (
     <View style={styles.card}>
       <ClubCard />
       {step === 'details' && <AppText accessibilityRole="header" style={styles.chooseTitle}>{t('raayonit_choose_value')}</AppText>}
-      <View style={styles.values}>
-        {cards.map((c) => (
-          <ValueCard key={c.pool} card={c} selectable={buy && step === 'details'} selected={buy && step === 'details' && c.pool === selectedPool} owned={buy && step === 'details' && ownedPools.includes(c.pool)} onPress={() => (buy ? purchase.select(c.pool) : router.push('/raayonit'))} />
-        ))}
-      </View>
-      {limit && (
-        <View accessibilityRole="alert" style={styles.limit}>
-          <View style={styles.limitIcon}><LineIcon name="help" size={18} color="#B45309" strokeWidth={1.75} /></View>
-          <AppText style={styles.limitText}>{t(limit.kind === 'all' ? 'raayonit_limit_all' : 'raayonit_limit_some').replace('{values}', limit.values)}</AppText>
+      <View style={styles.pricing}>
+        <View style={styles.values}>
+          {cards.map((c) => (
+            <ValueCard key={c.pool} card={c} selectable={buy && step === 'details'} selected={buy && step === 'details' && c.pool === selectedPool} onPress={() => (buy ? purchase.select(c.pool) : router.push('/raayonit'))} />
+          ))}
         </View>
-      )}
+        <LaunchPriceNote />
+      </View>
       {block === 'comingSoon' && <ComingSoonNotice style={styles.notice} />}
       <Pressable accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled} onPress={() => (buy ? (step === 'details' ? purchase.buy() : purchase.openDetails()) : router.push('/raayonit'))} style={({ pressed }) => [styles.cta, disabled && styles.ctaOff, pressed && styles.pressed]}>
         <AppText numberOfLines={1} style={styles.ctaText}>{label}</AppText>
@@ -120,8 +117,47 @@ export function ClubCard() {
   )
 }
 
-function ValueCard({ card, selectable, selected, owned, onPress }: { card: ShowcaseCard; selectable: boolean; selected: boolean; owned: boolean; onPress: () => void }) {
+// A line of the best-value label; the percent keeps its digits left to right inside Hebrew.
+function BestLine({ text, percent }: { text: string; percent: string }) {
+  const [before, after] = text.split('{percent}')
+  if (after === undefined) return <>{text}</>
+  return <>{before}<Text style={styles.bestPercent}>{isolateLtr(percent)}</Text>{after}</>
+}
+
+// The strip across the foot of the best tile. Hidden copies of the label and of its two halves are measured at full size, and
+// fitBadge picks one line (shrunk if needed) or two; adjustsFontSizeToFit covers any rounding left over on a device.
+function BestStrip({ percent, onSplit }: { percent: string; onSplit: (split: boolean) => void }) {
+  const { t } = useLang()
+  const label = t('raayonit_best_value')
+  const parts = label.split(BADGE_SEPARATOR)
+  const [widths, setWidths] = useState<Record<string, number>>({})
+  const [room, setRoom] = useState(0)
+  const fit = fitBadge(room, widths[label] ?? 0, parts.map((part) => widths[part] ?? 0), 1.06)
+  useEffect(() => onSplit(fit.split), [fit.split, onSplit])
+  const measure = (key: string) => (e: LayoutChangeEvent) => {
+    const width = Math.ceil(e.nativeEvent.layout.width)
+    setWidths((all) => (all[key] === width ? all : { ...all, [key]: width }))
+  }
+  const size = Math.floor(10 * fit.scale * 10) / 10
+  return (
+    <View style={styles.bestStrip} onLayout={(e) => setRoom(Math.floor(e.nativeEvent.layout.width) - 12)}>
+      <View pointerEvents="none" style={styles.bestProbe} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden>
+        {[label, ...parts].map((text) => (
+          <View key={text} style={styles.bestProbeRow}>
+            <View onLayout={measure(text)}><AppText numberOfLines={1} style={styles.bestText}><BestLine text={text} percent={percent} /></AppText></View>
+          </View>
+        ))}
+      </View>
+      {(fit.split ? parts : [label]).map((text) => (
+        <AppText key={text} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={MIN_SCALE} style={[styles.bestText, { fontSize: size }]}><BestLine text={text} percent={percent} /></AppText>
+      ))}
+    </View>
+  )
+}
+
+function ValueCard({ card, selectable, selected, onPress }: { card: ShowcaseCard; selectable: boolean; selected: boolean; onPress: () => void }) {
   const { t, isRtl } = useLang()
+  const [twoLines, setTwoLines] = useState(false)
   const worth = t('products_worth').replace('{value}', isolateLtr(`₪${card.value}`))
   // A price card: the discount on a green ribbon across the start corner, the price, what the card is worth and what you save. On the hub the tiles only
   // show the ladder (the best value is emphasised); on the details screen they are the value choice.
@@ -135,18 +171,17 @@ function ValueCard({ card, selectable, selected, owned, onPress }: { card: Showc
       <AppText numberOfLines={1} style={styles.worth}>{worth}</AppText>
       {card.save > 0 && <View style={styles.savePill}><AppText numberOfLines={1} style={styles.saveText}>{t('super_card_save').replace('{amount}', isolateLtr(`₪${card.save}`))}</AppText></View>}
       {selected && <View pointerEvents="none" style={[styles.check, isRtl ? styles.checkEnd : styles.checkStart]}><LineIcon name="check" size={14} color="#FFFFFF" strokeWidth={3} /></View>}
-      {card.best && <View style={styles.bestStrip}><AppText numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={styles.bestText}>{t('raayonit_best_value').replace('{percent}', isolateLtr(`${card.discountPercent}%`))}</AppText></View>}
+      {card.best && <BestStrip percent={`${card.discountPercent}%`} onSplit={setTwoLines} />}
     </>
   )
-  if (!selectable) return <View style={[styles.value, emphasis && styles.valueOn]}>{body}</View>
+  if (!selectable) return <View style={[styles.value, emphasis && styles.valueOn, twoLines && styles.valueTwoLines]}>{body}</View>
   return (
     <Pressable
       accessibilityRole="radio"
-      accessibilityState={{ selected, disabled: owned }}
+      accessibilityState={{ selected }}
       accessibilityLabel={`${isolateLtr(`₪${card.price}`)}, ${worth}`}
-      disabled={owned}
       onPress={onPress}
-      style={({ pressed }) => [styles.value, emphasis && styles.valueOn, owned && styles.valueOff, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.value, emphasis && styles.valueOn, twoLines && styles.valueTwoLines, pressed && styles.pressed]}
     >
       {body}
     </Pressable>
@@ -175,20 +210,22 @@ const styles = StyleSheet.create({
   check: { position: 'absolute', top: 8, width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.brand },
   checkStart: { right: 8 },
   checkEnd: { left: 8 },
-  limit: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 16, padding: 14, borderRadius: 16, borderCurve: 'continuous', borderWidth: 1, borderColor: 'rgba(253,230,138,0.9)', backgroundColor: '#FFFBEB' },
-  limitIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(253,230,138,0.9)', backgroundColor: '#FEF3C7' },
   notice: { marginTop: 16 },
-  limitText: { flex: 1, minWidth: 0, fontSize: 13.5, lineHeight: 20, fontWeight: '600', color: '#451A03' },
+  pricing: { gap: 8 },
   chooseTitle: { marginBottom: 12, fontSize: 19, fontWeight: '800', letterSpacing: -0.3, color: colors.heading },
   ribbon: { position: 'absolute', top: 14, width: 112, paddingVertical: 3, alignItems: 'center', backgroundColor: '#16A34A' },
   ribbonStart: { left: -36, transform: [{ rotate: '-45deg' }] },
   ribbonEnd: { right: -36, transform: [{ rotate: '45deg' }] },
   ribbonText: { fontSize: 11, lineHeight: 16, fontWeight: '800', color: '#FFFFFF', fontVariant: ['tabular-nums'] },
   savePill: { marginTop: 2, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, backgroundColor: '#F0FDF4' },
-  valueOff: { opacity: 0.45 },
   ctaOff: { opacity: 0.5 },
-  bestStrip: { position: 'absolute', bottom: 0, left: 0, right: 0, paddingVertical: 2, paddingHorizontal: 2, alignItems: 'center', backgroundColor: colors.brand },
-  bestText: { fontSize: 9.5, lineHeight: 12, fontWeight: '700', color: '#FFFFFF' },
+  bestStrip: { position: 'absolute', bottom: 0, left: 0, right: 0, paddingVertical: 3, paddingHorizontal: 6, alignItems: 'center', backgroundColor: colors.brand },
+  bestText: { fontSize: 10, lineHeight: 13, fontWeight: '700', letterSpacing: -0.25, color: '#FFFFFF', textAlign: 'center' },
+  bestPercent: { writingDirection: 'ltr' },
+  // Wide enough that the hidden copies lay out at their natural width, whatever the tile's.
+  bestProbe: { position: 'absolute', top: 0, left: 0, width: 600, opacity: 0 },
+  bestProbeRow: { flexDirection: 'row' },
+  valueTwoLines: { paddingBottom: 36 },
   price: { fontSize: 27, fontWeight: '800', letterSpacing: -0.8, color: colors.heading, fontVariant: ['tabular-nums'] },
   saveText: { fontSize: 12, fontWeight: '600', color: '#15803D', fontVariant: ['tabular-nums'] },
   worth: { fontSize: 12, color: '#64748B' },

@@ -372,15 +372,16 @@ describe('deal images and logos', () => {
 describe('offer page', () => {
   const page = read('app/offers/[offerId]/page.tsx')
 
-  it('shares the cards’ 16:9 picture, with no frame around it', () => {
-    expect(page).toContain('<DealMedia src={offer.imageUrl} image={image}')
-    expect(page).not.toMatch(/<PerkImage|h-\[180px\]|border-line bg-canvas/)
-    expect(read('components/discover/DealMedia.tsx')).toContain('aspect-video')
+  it('leads with the business’s own picture, never a category panel', () => {
+    expect(page).toContain('<OfferPageLayout')
+    expect(page).not.toMatch(/<DealMedia|<PerkImage|h-\[180px\]|border-line bg-canvas/)
+    expect(read('components/offers/OfferHero.tsx')).not.toMatch(/<DealMedia|<PerkImage|CategoryPanel/)
   })
 
-  it('picks the badge’s logo as the cards do, and sits it beside the business’s name', () => {
-    expect(page).toContain("<MerchantBadge size=\"lg\" logoUrl={badgeLogoUri(offer.businessLogoUrl ?? '', offer.imageUrl, image.role) ?? ''} />")
-    expect(page.indexOf('<MerchantBadge')).toBeLessThan(page.indexOf('<h1'))
+  it('shows the logo badge only beside a photo, by the shared hero rule', () => {
+    const hero = read('components/offers/OfferHero.tsx')
+    expect(hero).toContain('badgeLogo: heroBadgeLogo(offer, media)')
+    expect(hero).toContain('<MerchantBadge size="lg" logoUrl={state.badgeLogo} />')
   })
 
   it('shows a description only when it adds to the title', () => {

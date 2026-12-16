@@ -78,10 +78,10 @@ describe('web DealMedia', () => {
 })
 
 describe('web offer page', () => {
-  it('lets a whole photo grow to 380px on a phone and 480px on desktop, and passes it to DealMedia', () => {
+  it('draws its hero through OfferPageLayout, not the cards’ DealMedia', () => {
     const page = read('app/offers/[offerId]/page.tsx')
-    expect(page).toContain('containAspect="aspect-[4/5] max-h-[380px] lg:aspect-auto lg:h-[480px] lg:max-h-[480px] lg:min-h-0"')
-    expect(page).toContain('aspect="aspect-video lg:aspect-[16/10] lg:min-h-[380px]"')
+    expect(page).toContain('<OfferPageLayout')
+    expect(page).not.toContain('<DealMedia')
   })
   it('leaves the adaptive logo badge alone', () => {
     expect(read('components/discover/MerchantBadge.tsx')).toContain('h-[44px] w-[72px]')

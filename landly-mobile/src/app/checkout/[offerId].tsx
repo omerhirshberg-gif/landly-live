@@ -48,6 +48,7 @@ const FAILURE_KEYS: Record<CheckoutFailure, TranslationKey> = {
   unauthorized: 'del_session_expired',
   conflict: 'checkout_error_unavailable',
   rateLimited: 'del_rate_limited',
+  dailyLimit: 'api_err_daily_limit',
   failed: 'checkout_error_generic',
   offline: 'verifyNotice_offline',
 }
@@ -107,6 +108,19 @@ export default function CheckoutScreen() {
   // Set synchronously, so a double tap can't start a second payment.
   const busy = useRef(false)
   const completed = useRef(false)
+  // The order this checkout opened. Every later call names it, so a retry or a Handshake refresh can't open a second order for a
+  // voucher that can be bought again.
+  const pinned = useRef<string | null>(null)
+  const offerRef = useRef(offer)
+  useEffect(() => {
+    offerRef.current = offer
+  }, [offer])
+
+  const complete = useCallback((orderId: string) => {
+    if (completed.current) return
+    completed.current = true
+    router.replace({ pathname: '/order-success/[orderId]', params: { orderId } })
+  }, [])
 
   const failureMessage = useCallback((reason: CheckoutFailure) => t(FAILURE_KEYS[reason]), [t])
 
@@ -126,7 +140,7 @@ export default function CheckoutScreen() {
   const uid = user?.uid
   // A refused order (409) is most often one the member already owns.
   const isClaimed = useCallback(
-    () => (uid && offerId
+    () => (uid && offerId && offerRef.current?.fulfillmentType !== 'raayonit_pool'
       ? getClaimedPoolIds(uid, offerId, null).then((c) => (variantPoolId ? c.pools.includes(variantPoolId) : c.any)).catch(() => false)
       : Promise.resolve(false)),
     [uid, offerId, variantPoolId]
@@ -139,9 +153,11 @@ export default function CheckoutScreen() {
     let cancelled = false
     ;(async () => {
       try {
-        const result = await initiateCheckout(await user.getIdToken(), offerId, { variantPoolId }, API_BASE_URL)
+        const result = await initiateCheckout(await user.getIdToken(), offerId, { variantPoolId, orderId: pinned.current }, API_BASE_URL)
         if (cancelled) return
         if (result.ok) {
+          if (result.data.settled) return complete(result.data.orderId)
+          pinned.current = result.data.orderId
           setOrder(result.data)
           return
         }
@@ -158,18 +174,12 @@ export default function CheckoutScreen() {
     return () => {
       cancelled = true
     }
-  }, [user, offerId, attempt, isClaimed, failureMessage, variantPoolId, comingSoon])
+  }, [user, offerId, attempt, isClaimed, failureMessage, variantPoolId, comingSoon, complete])
 
   const retry = () => {
     setLoadError(null)
     setAttempt((n) => n + 1)
   }
-
-  const complete = useCallback((orderId: string) => {
-    if (completed.current) return
-    completed.current = true
-    router.replace({ pathname: '/order-success/[orderId]', params: { orderId } })
-  }, [])
 
   // Live terminal: the webhook settles the order while the card step shows.
   const orderId = order?.orderId
@@ -189,14 +199,17 @@ export default function CheckoutScreen() {
     if (!user || !offerId || refreshing.current) return
     refreshing.current = true
     try {
-      const result = await initiateCheckout(await user.getIdToken(), offerId, { acceptTerms: true, variantPoolId }, API_BASE_URL)
-      if (result.ok) setOrder(result.data)
+      const result = await initiateCheckout(await user.getIdToken(), offerId, { acceptTerms: true, variantPoolId, orderId: pinned.current }, API_BASE_URL)
+      if (result.ok) {
+        if (result.data.settled) return complete(result.data.orderId)
+        setOrder(result.data)
+      }
     } catch {
       // The next Pay tap on the fields reports an expired session, which asks again.
     } finally {
       refreshing.current = false
     }
-  }, [user, offerId, variantPoolId])
+  }, [user, offerId, variantPoolId, complete])
 
   const expiresAtMs = order?.payment?.expiresAtMs
   useEffect(() => {
@@ -262,12 +275,14 @@ export default function CheckoutScreen() {
     setPayError(null)
     try {
       const idToken = await user.getIdToken()
-      const accepted = await initiateCheckout(idToken, offerId, { acceptTerms: true, variantPoolId }, API_BASE_URL)
+      const accepted = await initiateCheckout(idToken, offerId, { acceptTerms: true, variantPoolId, orderId: pinned.current }, API_BASE_URL)
       if (!accepted.ok) {
         if (accepted.reason === 'conflict' && (await isClaimed())) setClaimed(true)
         else setPayError(failureMessage(accepted.reason))
         return
       }
+      if (accepted.data.settled) return complete(accepted.data.orderId)
+      pinned.current = accepted.data.orderId
       setOrder(accepted.data)
       if (!accepted.data.sandbox) {
         // A fresh card step: nothing left over from an earlier visit.

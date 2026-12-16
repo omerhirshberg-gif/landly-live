@@ -251,6 +251,11 @@ function OnboardForm({ token, invite, lang, onDone, onGone }: { token: string; i
         </div>
       </Section>
 
+      <p data-privacy-notice="" className="px-1 text-xs leading-relaxed text-slate-500">
+        {c.privacyNotice.split('{privacy}')[0]}
+        <a href="/privacy" target="_blank" rel="noopener noreferrer" className="font-medium text-slate-700 underline underline-offset-2 transition-colors hover:text-brand">{c.privacyLink}</a>
+        {c.privacyNotice.split('{privacy}')[1]}
+      </p>
       {formError && <p role="alert" className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">{formError}</p>}
       <button type="submit" disabled={busy} className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-brand px-6 text-base font-bold text-white shadow-[0_8px_24px_rgb(0,56,184,0.25)] transition-[background-color,transform] duration-200 hover:bg-brandDark active:scale-[0.99] disabled:opacity-70 motion-reduce:transition-none [@media(hover:hover)]:hover:-translate-y-0.5">
         {busy && <LoaderCircle aria-hidden="true" className="h-5 w-5 animate-spin motion-reduce:animate-none" strokeWidth={2} />}

@@ -12,20 +12,49 @@ import { MAX_AMOUNT } from '@/lib/usage/fixedSubscriptions'
 import { formatCount, formatIls, type Currency } from '@/lib/usage/pricing'
 import { meterStatus, type FixedLine, type UsageReport } from '@/lib/usage/usageReport'
 
-// "Fixed Subscriptions & Platform Tiers": flat plan fees (Vercel Pro, editable
-// here, stored in system_config/fixed_subscriptions), Resend's free tier and
-// Tranzila's readiness. Tranzila's fee rates are code constants (lib/usage/pricing.ts).
+// "Fixed Subscriptions & Platform Tiers": Vercel Pro (with its live credit
+// meter), Resend and Tranzila. Each row's monthly price is editable here and
+// stored in system_config/fixed_subscriptions; Tranzila's setup fee and
+// per-payment rates stay code constants (lib/usage/pricing.ts).
 
 const ICONS = { subscription: 'fa-cloud', resend: 'fa-envelope', tranzila: 'fa-credit-card' } as const
 
 const priceText = (price: NonNullable<FixedLine['price']>) =>
   price.currency === 'USD' ? `$${price.amount.toFixed(2)}` : formatIls(price.amount)
 
+const usdText = (value: number) => `$${value.toFixed(2)}`
+
+function VercelDetail({ line }: { line: FixedLine }) {
+  const { t, locale } = useAdminT()
+  const meter = line.vercel!
+  if (meter.state !== 'live') {
+    return (
+      <>
+        <span className="block font-medium text-adm-text-2">{t('usage.fixed.vercelOff')}</span>
+        {meter.state === 'unreachable' && <span className="block">{t('usage.fixed.vercelUnreachable')}</span>}
+      </>
+    )
+  }
+  const { includedUsedUsd: used, includedLimitUsd: limit, overageUsd: over, fetchedAt } = meter.snapshot
+  const synced = new Intl.DateTimeFormat(locale === 'he' ? 'he-IL' : 'en-GB', { day: 'numeric', month: locale === 'he' ? 'numeric' : 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(fetchedAt))
+  return (
+    <>
+      <span className="block font-medium text-adm-text-2">
+        <bdi dir="ltr" className="tabular-nums">{usdText(used)} / {usdText(limit)}</bdi> {t('usage.fixed.vercelCredit')} · <bdi dir="ltr" className={`tabular-nums ${over > 0 ? 'text-adm-warn' : ''}`}>{usdText(over)}</bdi> {t('usage.fixed.vercelOverage')}
+      </span>
+      {limit > 0 && <FreeTierMeter service={line.label} coverage={used / limit} status={meterStatus(used / limit, over)} />}
+      <span className="mt-1 block">
+        {t('usage.fixed.vercelSynced')} <bdi dir="ltr" className="tabular-nums">{synced}</bdi>
+      </span>
+    </>
+  )
+}
+
 function Editor({ line, report, onSaved, onClose }: { line: FixedLine; report: UsageReport; onSaved: (service: string) => void; onClose: () => void }) {
   const { t } = useAdminT()
-  const [amount, setAmount] = useState(String(line.price?.amount ?? 0))
-  const [currency, setCurrency] = useState<Currency>(line.price?.currency ?? 'USD')
-  const [active, setActive] = useState(line.status !== 'inactive')
+  const [amount, setAmount] = useState(String(line.plan.amount))
+  const [currency, setCurrency] = useState<Currency>(line.plan.currency)
+  const [active, setActive] = useState(line.plan.active)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -37,8 +66,9 @@ function Editor({ line, report, onSaved, onClose }: { line: FixedLine; report: U
     setError(null)
     // The whole list is saved: the other subscriptions as the page shows them, this one as edited.
     const items = report.fixed.lines
-      .filter((other) => other.kind === 'subscription' && other.price)
-      .map((other) => (other.id === line.id ? { id: other.id, label: other.label, amount: value, currency, active } : { id: other.id, label: other.label, amount: other.price!.amount, currency: other.price!.currency, active: other.status !== 'inactive' }))
+      // Resend and Tranzila join the list once a price is saved for them; until then they keep their built-in defaults.
+      .filter((other) => other.id === line.id || other.kind === 'subscription' || other.plan.stored)
+      .map((other) => ({ id: other.id, label: other.label, ...(other.id === line.id ? { amount: value, currency, active } : { amount: other.plan.amount, currency: other.plan.currency, active: other.plan.active }) }))
     try {
       const res = await adminFetch('/api/admin/system/costs/subscriptions', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items }) })
       if (!res.ok) throw new Error()
@@ -93,13 +123,19 @@ function Row({ line, report, onSaved, readOnly }: { line: FixedLine; report: Usa
 
   let detail: React.ReactNode = null
   if (line.kind === 'subscription') {
-    detail = line.status === 'inactive' ? t('usage.fixed.inactive') : t('usage.fixed.planFee')
+    detail = line.status === 'inactive' ? t('usage.fixed.inactive') : line.vercel ? <VercelDetail line={line} /> : t('usage.fixed.planFee')
+  } else if (line.kind === 'resend' && line.status === 'billed') {
+    detail = (
+      <span className="font-medium text-adm-text-2">
+        {t('usage.fixed.resendPaid')} · <bdi dir="ltr" className="tabular-nums">{t('usage.fixed.resendSent', { used: formatCount(line.used ?? 0) })}</bdi>
+      </span>
+    )
   } else if (line.kind === 'resend') {
     const free = line.freeAllowance ?? 0
     detail = (
       <>
         <span className="font-medium text-adm-text-2">
-          {t('usage.fixed.resendFree')} · <bdi dir="ltr">{t('usage.fixed.resendEmails', { used: formatCount(line.used ?? 0), free: formatCount(free) })}</bdi>
+          {t('usage.fixed.resendFree')} · <bdi dir="ltr" className="tabular-nums">{t('usage.fixed.resendEmails', { used: formatCount(line.used ?? 0), free: formatCount(free) })}</bdi>
         </span>
         {free > 0 && <FreeTierMeter service={line.label} coverage={(line.used ?? 0) / free} status={meterStatus((line.used ?? 0) / free, line.status === 'over' ? 1 : 0)} />}
         {line.status === 'over' && <span className="mt-1 block text-adm-warn">{t('usage.fixed.resendOver')}</span>}
@@ -137,10 +173,15 @@ function Row({ line, report, onSaved, readOnly }: { line: FixedLine; report: Usa
               <p className="font-semibold text-adm-text">{line.label}</p>
               {line.price && (
                 <p className="text-xs text-adm-muted">
-                  <bdi dir="ltr" className="tabular-nums">
-                    {t('usage.fixed.perMonth', { price: priceText(line.price) })}
-                    {line.price.currency === 'USD' && ` @ ${report.fx.usdToIls.toFixed(4)}`}
-                  </bdi>
+                  <span className="tabular-nums">
+                    {t('usage.fixed.perMonth', { price: `\u2066${priceText(line.price)}\u2069` })}
+                    {line.price.currency === 'USD' && (
+                      <>
+                        {' '}
+                        <bdi dir="ltr" className="tabular-nums">@ {report.fx.usdToIls.toFixed(4)}</bdi>
+                      </>
+                    )}
+                  </span>
                 </p>
               )}
             </div>
@@ -149,7 +190,7 @@ function Row({ line, report, onSaved, readOnly }: { line: FixedLine; report: Usa
             </p>
           </div>
           <div className="mt-1 text-xs text-adm-muted">{detail}</div>
-          {line.kind === 'subscription' && !editing && !readOnly && (
+          {!editing && !readOnly && (
             <button type="button" className={`${SECONDARY_BUTTON} mt-3 min-h-11 px-4 text-sm`} aria-label={t('usage.fixed.editAria', { service: line.label })} onClick={() => setEditing(true)}>
               <i className="fa-solid fa-pen" aria-hidden="true" />
               {t('usage.fixed.edit')}
@@ -174,13 +215,13 @@ function Row({ line, report, onSaved, readOnly }: { line: FixedLine; report: Usa
 
 export default function FixedSubscriptions({ report, onSaved }: { report: UsageReport; onSaved: (service: string) => void }) {
   const { t } = useAdminT()
-  // Plan fees are edited on Production only (its list is the one the combined view counts).
-  const readOnly = report.environment !== 'prod'
+  // Plan fees are edited on Production only (its list is the one the combined view counts, and the DEV view carries none of it).
+  const readOnly = report.environment !== 'prod' || report.scope === 'dev'
   return (
     <Card className="p-4 sm:p-6">
       <h2 className="text-base font-bold text-adm-text">{t('usage.fixed.title')}</h2>
       <p className="mt-1 text-sm text-adm-text-2">{t('usage.fixed.subtitle')}</p>
-      {readOnly && (
+      {report.environment !== 'prod' && (
         <p className="mt-3 flex items-start gap-2 text-xs text-adm-muted">
           <i className="fa-solid fa-lock mt-0.5 shrink-0" aria-hidden="true" />
           <span className="min-w-0">{t('usage.manageOnProdHint')}</span>

@@ -62,12 +62,14 @@ export default function SettingsRow({
 }
 
 // A titled white card holding rows.
-export function SettingsGroup({ title, children, tone = 'default' }: { title: string; children: ReactNode; tone?: 'default' | 'danger' }) {
+export function SettingsGroup({ title, children, tone = 'default' }: { title?: string; children: ReactNode; tone?: 'default' | 'danger' }) {
   return (
     <View style={styles.group}>
-      <AppText accessibilityRole="header" style={[styles.groupTitle, tone === 'danger' && styles.groupTitleDanger]}>
-        {title}
-      </AppText>
+      {!!title && (
+        <AppText accessibilityRole="header" style={[styles.groupTitle, tone === 'danger' && styles.groupTitleDanger]}>
+          {title}
+        </AppText>
+      )}
       {tone === 'danger' ? children : <View style={styles.card}>{children}</View>}
     </View>
   )

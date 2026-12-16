@@ -4,7 +4,7 @@ import { pageFlipOptions } from '../../lib/pageFlip'
 import { colors } from '../../theme'
 
 // The settings stack, pushed over the tabs from the Profile tab's gear:
-// Settings, then Language & Region (and its Country of origin list), Customer
+// Settings, then Language & Region (and its Country of origin list), Notifications, Customer
 // type (opened from Profile's Edit button), Privacy
 // & Security, Support & Help, Terms of Service, Privacy Policy and the Accessibility Statement, all native
 // screens. Every push is a page flip (lib/pageFlip.ts): a full-screen swipe
@@ -22,6 +22,7 @@ export default function SettingsLayout() {
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background }, ...pageFlipOptions(isRtl) }}>
       <Stack.Screen name="index" />
       <Stack.Screen name="language-region" />
+      <Stack.Screen name="notifications" />
       <Stack.Screen name="origin" />
       <Stack.Screen name="member-type" />
       <Stack.Screen name="privacy-security" />

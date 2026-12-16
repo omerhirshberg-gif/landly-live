@@ -5,15 +5,18 @@ import { variantDiscountPercent, type OfferVariant } from '@shared/offers/varian
 import { useLang } from '../i18n/LangProvider'
 import { colors } from '../theme'
 import AppText from './AppText'
+import LaunchPriceNote from './LaunchPriceNote'
 
 // Web: components/offers/VariantSelector.tsx. A radio group above the price and the Buy bar: each segment states what the
 // voucher is worth, what it costs and the saving, and picking one re-prices the page and the checkout.
-export default function VariantSelector({ variants, value, onChange, claimed = [] }: {
+export default function VariantSelector({ variants, value, onChange, claimed = [], launchPrices = false }: {
   variants: OfferVariant[]
   value: string
   onChange: (poolId: string) => void
   /** Pools the member already holds a voucher for: shown, but not selectable. */
   claimed?: readonly string[]
+  /** The Raayonit voucher: the launch-pricing line under the values. */
+  launchPrices?: boolean
 }) {
   const { t } = useLang()
   return (
@@ -45,12 +48,14 @@ export default function VariantSelector({ variants, value, onChange, claimed = [
           )
         })}
       </View>
+      {launchPrices && <LaunchPriceNote style={styles.launchNote} />}
     </View>
   )
 }
 
 const styles = StyleSheet.create({
   group: { marginTop: 16 },
+  launchNote: { marginTop: 8 },
   legend: { fontSize: 13, fontWeight: '700', color: colors.heading, marginBottom: 8 },
   row: { flexDirection: 'row', gap: 10 },
   segment: {

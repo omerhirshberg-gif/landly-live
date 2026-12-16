@@ -41,12 +41,12 @@ describe('native Hebrew RTL: directional layout', () => {
     expect(src).toMatch(/passTop:[^}]*paddingEnd: MARK_CLEARANCE/)
   })
 
-  it('the offer screen pins back, heart, logo and ribbon through Corner', () => {
-    const src = read(`${APP}app/offer/[offerId].tsx`)
-    expect(src).toContain('<Corner at="top-start" top={6} start={6}>')
-    expect(src).toContain('<Corner at="bottom-end"')
-    expect(src).toContain('<Corner at="top-end">')
-    expect(src).not.toMatch(/back: \{ position: 'absolute'/)
+  it('the offer screen pins back, share, heart, logo and badges through Corner', () => {
+    const src = read(`${APP}components/OfferHero.tsx`)
+    expect(src).toContain('<Corner at="top-start" top={top + 10} start={edge} zIndex={10}>')
+    expect(src).toContain('<Corner at="top-end" top={top + 10} end={edge} zIndex={10}>')
+    expect(src).toContain('<Corner at="bottom-end" bottom={overlap + 12} end={12} zIndex={10}>')
+    expect(src).toContain('<Corner at="bottom-start"')
   })
 })
 

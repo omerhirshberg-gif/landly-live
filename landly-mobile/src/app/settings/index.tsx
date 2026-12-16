@@ -8,7 +8,6 @@ import { LANGUAGES } from '@shared/i18n/languages'
 import { originLabel } from '@shared/profile/countryOfOrigin'
 import AppText from '../../components/AppText'
 import DeleteAccountSheet from '../../components/DeleteAccountSheet'
-import MarketingToggle from '../../components/MarketingToggle'
 import ScreenHeader from '../../components/ScreenHeader'
 import SettingsRow, { SettingsGroup } from '../../components/SettingsRow'
 import { useLang } from '../../i18n/LangProvider'
@@ -38,25 +37,23 @@ export default function SettingsScreen() {
             title={t('nav_lang_region')}
             subtitle={origin ? `${currentLang} · ${origin}` : currentLang}
             onPress={() => router.push('/settings/language-region')}
-            last
+            last={!user}
           />
+          {user && (
+            <SettingsRow icon="bell" title={t('notif_title')} subtitle={t('notif_row_sub_app')} onPress={() => router.push('/settings/notifications')} last />
+          )}
         </SettingsGroup>
 
         <SettingsGroup title={t('settings_group_account')}>
           <SettingsRow icon="shield" title={t('nav_security')} subtitle={t('nav_security_sub')} onPress={() => router.push('/settings/privacy-security')} last />
         </SettingsGroup>
 
-        {user && (
-          <SettingsGroup title={t('settings_marketing_group')}>
-            <MarketingToggle user={user} optIn={profile ? profile.marketingOptIn : null} />
-          </SettingsGroup>
-        )}
-
         <SettingsGroup title={t('settings_group_help')}>
           <SettingsRow icon="help" title={t('nav_support_title')} subtitle={t('nav_support_sub')} onPress={() => router.push('/settings/support')} />
           <SettingsRow icon="file" title={t('nav_terms_link')} onPress={() => router.push('/settings/terms')} />
           <SettingsRow icon="lock" title={t('nav_privacy_link')} onPress={() => router.push('/settings/privacy')} />
-          <SettingsRow icon="accessibility" title={t('nav_accessibility')} onPress={() => router.push('/settings/accessibility')} last />
+          <SettingsRow icon="accessibility" title={t('nav_accessibility')} onPress={() => router.push('/settings/accessibility')} />
+          <SettingsRow icon="receipt" title={t('legal_cancel_link')} onPress={() => router.push({ pathname: '/settings/terms', params: { section: 'cancellation' } })} last />
         </SettingsGroup>
 
         {user && (

@@ -502,7 +502,7 @@ describe('the page', () => {
   })
   it.each(PRELAUNCH_LANGS)('leads nowhere but the form, the legal pages, the GoLandly accounts and email (%s)', (lang) => {
     const hrefs = [...new Set([...html(lang).matchAll(/<a [^>]*href="([^"]*)"/g)].map((m) => m[1]))].sort()
-    expect(hrefs).toEqual(['#join-form', '/privacy', '/terms', 'https://chat.whatsapp.com/GC9Ais2kDVYKwRQ9rHVYKM', 'https://www.facebook.com/golandly/', 'https://www.instagram.com/golandly/', 'mailto:contact@golandly.com'])
+    expect(hrefs).toEqual(['#join-form', '/accessibility', '/privacy', '/terms', 'https://chat.whatsapp.com/GC9Ais2kDVYKwRQ9rHVYKM', 'https://www.facebook.com/golandly/', 'https://www.instagram.com/golandly/', 'mailto:contact@golandly.com'])
   })
   it.each(PRELAUNCH_LANGS)('opens every outside link safely, and names the icon links (%s)', (lang) => {
     for (const [tag] of html(lang).matchAll(/<a [^>]*target="_blank"[^>]*>/g)) expect(tag).toContain('rel="noopener noreferrer"')

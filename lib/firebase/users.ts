@@ -18,7 +18,7 @@ export interface UserDocument {
   customerTypeOther: string
   wishlistOfferIds: string[]
   preferredLanguage: string
-  /** The member allowed notifications during sign-up (no push tokens are stored yet). */
+  /** The member's account-wide push choice, from sign-up or /settings/notifications (no push tokens are stored yet). */
   notificationsOptIn: boolean
   /** The member ticked the marketing email checkbox on the sign-up form; false for everyone else. */
   marketingOptIn: boolean
@@ -217,6 +217,11 @@ export async function updateUserProfileDetails(
     countryOfOrigin: data.countryOfOrigin,
     israelRegion: data.israelRegion,
   })
+}
+
+/** The account-wide push choice. A browser's own permission is separate (lib/push/pushPreference.ts). */
+export async function updateUserNotificationsOptIn(uid: string, notificationsOptIn: boolean) {
+  await updateDoc(doc(db, 'users', uid), { notificationsOptIn })
 }
 
 export async function updateUserLanguage(uid: string, preferredLanguage: string) {

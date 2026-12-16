@@ -58,12 +58,13 @@ interface OrderSummary {
   payment?: HostedPaymentParams | null
 }
 
-// `restart` only means something to the local dev sandbox (lib/payments/devSandbox.ts).
-async function initiate(idToken: string, offerId: string, acceptTerms: boolean, restart = false, variantPoolId: string | null = null) {
+// `restart` only means something to the local dev sandbox (lib/payments/devSandbox.ts). `orderId` is the order this checkout already
+// opened: a call that names it never opens another one for a voucher that can be bought again (lib/payments/checkoutSlot.ts).
+async function initiate(idToken: string, offerId: string, orderId: string | null, acceptTerms: boolean, restart = false, variantPoolId: string | null = null) {
   const res = await fetch('/api/payments/initiate', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` },
-    body: JSON.stringify({ offerId, ...(acceptTerms && { acceptTerms: true }), ...(restart && { restart: true }), ...(variantPoolId && { variantPoolId }) }),
+    body: JSON.stringify({ offerId, repeat: true, ...(orderId && { orderId }), ...(acceptTerms && { acceptTerms: true }), ...(restart && { restart: true }), ...(variantPoolId && { variantPoolId }) }),
   })
   // A non-JSON error page (a proxy, a crashed dev server) still reads as an error.
   return { ok: res.ok, data: await res.json().catch(() => ({})) }
@@ -97,6 +98,22 @@ function CheckoutContent() {
   const offerId = searchParams.get('offerId')
   // The voucher value picked on a multi-denomination offer (a pool id); the server prices from its own list.
   const variantPoolId = searchParams.get('variant')
+  // The order this checkout opened, kept in the address (?order=) so a reload or Back reopens it instead of starting another.
+  const pinned = useRef(searchParams.get('order'))
+  const adopt = useCallback((data: OrderSummary & { settled?: boolean }): boolean => {
+    if (data.settled) {
+      router.replace(`/order-success?orderId=${encodeURIComponent(data.orderId)}`)
+      return false
+    }
+    pinned.current = data.orderId
+    const url = new URL(window.location.href)
+    if (url.searchParams.get('order') !== data.orderId) {
+      url.searchParams.set('order', data.orderId)
+      window.history.replaceState(null, '', url)
+    }
+    setOrder(data)
+    return true
+  }, [router])
 
   useEffect(() => {
     if (!loading && !user) router.replace('/login')
@@ -113,20 +130,20 @@ function CheckoutContent() {
     let cancelled = false
     ;(async () => {
       try {
-        const { ok, data } = await initiate(await user.getIdToken(), offerId, false, false, variantPoolId)
+        const { ok, data } = await initiate(await user.getIdToken(), offerId, pinned.current, false, false, variantPoolId)
         if (cancelled) return
         if (!ok) {
           setError(localizedApiError(data, t, 'checkout_error_generic'))
           return
         }
-        setOrder(data as OrderSummary)
+        if (!adopt(data)) return
         if (data.sandbox && data.resumed) setShowResume(true)
       } catch {
         if (!cancelled) setError(t('checkout_error_generic'))
       }
     })()
     return () => { cancelled = true }
-  }, [user, held, offerId, variantPoolId, router, t])
+  }, [user, held, offerId, variantPoolId, router, t, adopt])
 
   // The photo is decoration: without it the summary shows the category panel.
   useEffect(() => {
@@ -147,14 +164,13 @@ function CheckoutContent() {
     setPayError(null)
     setProceeding(true)
     try {
-      const { ok, data } = await initiate(await user.getIdToken(), offerId, true, false, variantPoolId)
+      const { ok, data } = await initiate(await user.getIdToken(), offerId, pinned.current, true, false, variantPoolId)
       if (!ok) {
-        setPayError(data.error ?? t('checkout_error_generic'))
+        setPayError(data.code === 'daily_limit' ? t('api_err_daily_limit') : data.error ?? t('checkout_error_generic'))
         return
       }
       // A live order arrives with its Handshake; a sandbox order has none and shows its own widget.
-      setOrder(data as OrderSummary)
-      setStep('payment')
+      if (adopt(data)) setStep('payment')
     } catch {
       setPayError(t('checkout_error_generic'))
     } finally {
@@ -168,12 +184,12 @@ function CheckoutContent() {
     if (!user || !offerId || refreshing.current) return
     refreshing.current = true
     try {
-      const { ok, data } = await initiate(await user.getIdToken(), offerId, true, false, variantPoolId)
-      if (ok) setOrder(data as OrderSummary)
+      const { ok, data } = await initiate(await user.getIdToken(), offerId, pinned.current, true, false, variantPoolId)
+      if (ok) adopt(data)
     } finally {
       refreshing.current = false
     }
-  }, [user, offerId, variantPoolId])
+  }, [user, offerId, variantPoolId, adopt])
 
   // Sandbox only: carry on with the unfinished test order.
   const handleResume = () => {
@@ -187,12 +203,12 @@ function CheckoutContent() {
     setPayError(null)
     setRestarting(true)
     try {
-      const { ok, data } = await initiate(await user.getIdToken(), offerId, false, true, variantPoolId)
+      const { ok, data } = await initiate(await user.getIdToken(), offerId, pinned.current, false, true, variantPoolId)
       if (!ok) {
-        setPayError(data.error ?? t('checkout_error_generic'))
+        setPayError(data.code === 'daily_limit' ? t('api_err_daily_limit') : data.error ?? t('checkout_error_generic'))
         return
       }
-      setOrder(data as OrderSummary)
+      if (!adopt(data)) return
       setShowResume(false)
       setStep('summary')
     } catch {

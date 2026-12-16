@@ -1,5 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
-import { Firestore, type Transaction } from 'firebase-admin/firestore'
+import { Firestore, Timestamp, type Transaction } from 'firebase-admin/firestore'
+import { resolveCheckoutSlot } from '@/lib/payments/checkoutSlot'
+import { checkRaayonitVelocity, DailyLimitError, RAAYONIT_DAILY_LIMIT } from '@/lib/payments/raayonitVelocity'
 import { claimOfferForOrder } from '@/lib/payments/claimOfferForOrder'
 import { initiateOrder } from '@/lib/payments/initiateOrder'
 import { business, event, offer, pending, terminal } from '../helpers/paymentFixtures'
@@ -198,5 +200,37 @@ describe('verified settlement against the emulator', () => {
     for (let i = 0; i < MAX_HANDSHAKES_PER_ORDER; i++) await takeHandshake(db, 'user_offer')
     await expect(takeHandshake(db, 'user_offer')).rejects.toMatchObject({ status: 429 })
     expect((await db.doc('orders/user_offer/internal/handshakes').get()).get('count')).toBe(MAX_HANDSHAKES_PER_ORDER)
+  })
+})
+
+// The multi-chain Raayonit voucher can be bought repeatedly: the two properties that only hold if Firestore serialises the transactions.
+describe('repeatable Raayonit checkout', () => {
+  const raayonit = { fulfillmentType: 'raayonit_pool', perkScope: 'multi_chain', poolId: 'p200' }
+  const clearSlots = async () => {
+    const snap = await db.collection('checkoutSlots').get()
+    await Promise.all(snap.docs.map((doc) => doc.ref.delete()))
+  }
+  beforeEach(async () => {
+    await clearSlots()
+    await db.doc('offers/offer').set({ ...offer, ...raayonit })
+  })
+  it('hands simultaneous first visits one order id', async () => {
+    const answers = await Promise.all(Array.from({ length: 4 }, () => resolveCheckoutSlot(db, {
+      uid: 'repeat', offerId: 'offer', variantPoolId: null, terminal, pinnedOrderId: null, settle: async () => 'pending',
+    })))
+    expect(new Set(answers.map((a) => a?.orderId)).size).toBe(1)
+  })
+  it('lets only one of two simultaneous Pay attempts take the last place under the daily limit', async () => {
+    const paid = Array.from({ length: RAAYONIT_DAILY_LIMIT - 1 }, (_, i) => `paid${i}`)
+    await Promise.all(paid.map((id) => db.doc(`orders/${id}`).set({ userId: 'repeat', status: 'paid', paidAt: Timestamp.now() })))
+    await db.doc('checkoutSlots/repeat').set({ userId: 'repeat', attempts: paid.map((orderId) => ({ orderId, at: Date.now() })) })
+    const attempt = (orderId: string) => db.runTransaction(async (tx) => {
+      const record = await checkRaayonitVelocity(db, tx, 'repeat', orderId)
+      record()
+      tx.set(db.doc(`orders/${orderId}`), { userId: 'repeat', status: 'pending' })
+    })
+    const results = await Promise.allSettled([attempt('tabA'), attempt('tabB')])
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1)
+    expect((results.find((r) => r.status === 'rejected') as PromiseRejectedResult).reason).toBeInstanceOf(DailyLimitError)
   })
 })

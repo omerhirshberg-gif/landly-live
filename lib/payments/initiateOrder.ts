@@ -17,6 +17,7 @@ import { countMemberHolds, MAX_HOLDS_PER_MEMBER, releaseReservation, reserveForC
 import { mergeOrderInternal, orderInternalRef } from './orderInternal'
 import { ensureSandboxDemoStock } from './sandboxDemoStock'
 import { resolveLedgerProduct, type LedgerProduct } from '../inventory/ledger/prepareSale'
+import { checkRaayonitVelocity } from './raayonitVelocity'
 
 /** How long an archived (superseded) sandbox order is kept before the TTL policy removes it. */
 export const SUPERSEDED_ORDER_TTL_DAYS = 180
@@ -70,12 +71,17 @@ export async function initiateOrder(
   uid: string,
   offerId: string,
   terminal: string,
-  { acceptTerms = false, sandbox, variantPoolId = null }: { acceptTerms?: boolean; sandbox?: { restart: boolean }; variantPoolId?: string | null } = {}
+  { acceptTerms = false, sandbox, variantPoolId = null, slot = null }: {
+    acceptTerms?: boolean; sandbox?: { restart: boolean }; variantPoolId?: string | null
+    /** The order a repeatable voucher's checkout works on (lib/payments/checkoutSlot.ts). Without it: one order per member, offer and value. */
+    slot?: { orderId: string; purchaseId: string | null } | null
+  } = {}
 ) {
-  if (!isDocumentId(uid) || !isDocumentId(offerId) || !isDocumentId(orderIdFor(uid, offerId, variantPoolId)) || (variantPoolId !== null && !isDocumentId(variantPoolId))) {
+  const orderId = slot?.orderId ?? orderIdFor(uid, offerId, variantPoolId)
+  if (!isDocumentId(uid) || !isDocumentId(offerId) || !isDocumentId(orderId) || (variantPoolId !== null && !isDocumentId(variantPoolId))) {
     throw new PaymentError('Invalid offer or user ID.', 400)
   }
-  const orderRef = db.collection('orders').doc(orderIdFor(uid, offerId, variantPoolId))
+  const orderRef = db.collection('orders').doc(orderId)
   const voucherRef = db.collection('vouchers').doc(orderRef.id)
   const offerRef = db.collection('offers').doc(offerId)
 
@@ -110,12 +116,14 @@ export async function initiateOrder(
     const offerSnap = { exists: offerPreview !== undefined, data: () => offerPreview }
     const [orderSnap, voucherSnap, customerBusinessSnap, internalSnap, legacyVoucherSnap] = await Promise.all([
       tx.get(orderRef), tx.get(voucherRef), tx.get(db.collection('businesses').doc(uid)), tx.get(internalRef),
-      variantPoolId ? tx.get(db.collection('vouchers').doc(orderIdFor(uid, offerId))) : Promise.resolve(null),
+      variantPoolId && !slot ? tx.get(db.collection('vouchers').doc(orderIdFor(uid, offerId))) : Promise.resolve(null),
     ])
     if (customerBusinessSnap.exists) throw new PaymentError('Business accounts cannot purchase customer offers.', 403)
     if (voucherSnap.exists) throw new PaymentError("You've already claimed this offer.")
     // A legacy `${uid}_${offerId}` voucher already covers the offer's default pool.
     if (variantPoolId && legacyVoucherSnap?.exists && offerSnap.data()?.poolId === variantPoolId) throw new PaymentError("You've already claimed this offer.")
+    // Every read of the guard happens here; its write (recording a Pay attempt) follows the last read of whichever branch runs.
+    const recordAttempt = offerPreview?.fulfillmentType === 'raayonit_pool' ? await checkRaayonitVelocity(db, tx, uid, orderRef.id) : null
     const existing = orderSnap.exists ? orderSnap.data()! : null
     const superseded = existing && sandbox && isUnpaid(existing, uid, offerId)
       && (sandbox.restart || !isResumable(existing, uid, offerId, terminal))
@@ -131,6 +139,7 @@ export async function initiateOrder(
       // Orders created before validity/terms were frozen read them from the offer.
       const legacyOffer = offerSnap.exists ? offerSnap.data()! : {}
       const termsAccepted = order.termsAcceptedAt instanceof Timestamp
+      if (acceptTerms) recordAttempt?.()
       if (acceptTerms && !termsAccepted) tx.update(orderRef, { termsAcceptedAt: Timestamp.now(), termsVersion: TERMS_VERSION })
       // A reload after the 15 minutes may hold a different code now: the order follows it.
       // Held on the server-only internal document. A legacy order (fields still on the order itself) is carried over whole,
@@ -202,6 +211,7 @@ export async function initiateOrder(
     const now = Timestamp.now()
     const newOrder = {
       userId: uid, offerId,
+      ...(slot?.purchaseId ? { purchaseId: slot.purchaseId } : {}),
       ...(hasBusiness ? { businessId: offer.businessId, ...frozenNationwide(offer) } : frozenPerkScope(offer)),
       businessName: offer.businessName ?? '', offerTitle: offer.title ?? '',
       amount, amountAgorot, originalPrice, currency: 'ILS', terminal,
@@ -225,6 +235,7 @@ export async function initiateOrder(
       commissionRate: terms?.commissionRate ?? null, paymentTerms: terms?.paymentTerms ?? null,
       reservedVoucherId: reservation ? reservation.voucherId : null, businessGeo: offer.geo ?? null,
     }
+    if (acceptTerms) recordAttempt?.()
     if (superseded) {
       tx.create(db.collection('supersededOrders').doc(`${orderRef.id}_${now.toMillis()}`), {
         ...superseded, orderId: orderRef.id, status: 'superseded', previousStatus: superseded.status, supersededAt: now,

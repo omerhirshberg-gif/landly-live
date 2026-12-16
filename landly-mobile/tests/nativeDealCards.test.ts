@@ -176,26 +176,23 @@ describe('native perk card layout', () => {
 describe('the perk page’s logo badge', () => {
   const page = () => read('app/offer/[offerId].tsx')
 
-  it('picks the badge’s logo as the cards do, from the same image hook', () => {
+  it('takes its picture and the corner logo from the shared hero rule, never a category panel', () => {
     const offer = page()
-    expect(offer).toContain("const image = useDealImage(offer?.imageUrl ?? '', raayonitImageOpts(offer))")
-    expect(offer).toContain("logoUri={badgeLogoUri(secureImageUrl(offer.businessLogoUrl ?? ''), image.uri, image.role)}")
-    expect(offer).not.toContain('initial=')
-    // One picture with the cards: DealMedia draws only a photo, a logo in the offer's image goes to the badge.
-    expect(offer).toContain("<DealMedia image={image} category={offer.category} logo={heroLogoSource(offer)} logoSmall={heroLogoIsFallback(offer)} corners={panes ? 'all' : 'none'} containRatio={4 / 5} containMaxHeight={380}>")
-    expect(offer).not.toContain('<PerkImage')
-    expect(offer).not.toContain('resizeMode')
+    expect(offer).toContain('<OfferPageLayout')
+    expect(offer).not.toMatch(/<DealMedia|<PerkImage|CategoryPanel|initial=/)
+    const hero = read('components/OfferHero.tsx')
+    expect(hero).toContain("from '@shared/offers/heroMedia'")
+    expect(hero).toContain('badgeLogo: heroBadgeLogo(offer, media)')
+    expect(hero).not.toMatch(/<DealMedia|<PerkImage|CategoryPanel/)
   })
 
-  it('floats the logo on the sheet’s edge on a phone and on the picture in two panes, so Hebrew mirrors it', () => {
-    const offer = page()
-    expect(offer).toContain('height={panes ? 64 : 56}')
-    expect(offer).toContain('large')
-    expect(offer).toContain('{!panes && logo}')
-    expect(offer).toContain('{panes && logo}')
-    expect(offer).toMatch(/sheet: \{\s+zIndex: 2,\s+marginTop: -20/)
-    expect(offer).toContain("<Accordion title={t('offer_how_title')} defaultOpen>")
-    expect(offer).not.toMatch(/\b(left|right|marginLeft|marginRight|borderTopLeftRadius|borderTopRightRadius)\s*:/)
+  it('floats the logo on the sheet’s edge below 1024pt and on the picture when wide, so Hebrew mirrors it', () => {
+    const hero = read('components/OfferHero.tsx')
+    expect(hero).toContain('{wide && badge && <Corner at="bottom-start"')
+    expect(hero).toContain('{badge && <Corner at="top-start" top={width < 400 ? -36 : -44} start={20}>{badge}</Corner>}')
+    expect(hero).toContain('marginTop: -SHEET_OVERLAP')
+    expect(page()).toContain("<Accordion title={t('offer_how_title')} defaultOpen>")
+    expect(hero).not.toMatch(/\b(marginLeft|marginRight|borderTopLeftRadius|borderTopRightRadius)\s*:/)
   })
 
   it('heads the screen once, shows the description only if it adds something, and keeps the price on one baseline', () => {

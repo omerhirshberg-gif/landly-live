@@ -1,8 +1,7 @@
 'use client'
 
-import { Accessibility, FileText, Globe, Headset, ShieldCheck, ShieldUser, Trash2 } from 'lucide-react'
+import { Accessibility, Bell, FileText, Globe, Headset, Receipt, ShieldCheck, ShieldUser, Trash2 } from 'lucide-react'
 import SettingsPageShell from '@/components/settings/SettingsPageShell'
-import MarketingToggle from '@/components/settings/MarketingToggle'
 import SettingsRow, { SettingsGroup } from '@/components/settings/SettingsRow'
 import { fromSettingsHref } from '@/components/settings/BackToSettings'
 import { useLang } from '@/lib/i18n/useLang'
@@ -12,10 +11,11 @@ import { useMemberProfile } from '@/lib/firebase/useMemberProfile'
 import { useOnboardingGuard } from '@/components/auth/useOnboardingGuard'
 import { originLabel } from '@/lib/profile/countryOfOrigin'
 import { APP_VERSION } from '@/lib/config'
+import { TERMS_CANCELLATION_ID } from '@/lib/legal/termsSections'
 
 // Settings, reached from the drawer's Settings link and the avatar menu.
 // Everyone gets Language & Region and Help & legal (Support, Terms,
-// Privacy, the version); signed-in members also get Privacy & Security and
+// Privacy, the version); signed-in members also get Notifications, Privacy & Security and
 // the Danger zone's Delete Account request. Every row opens its own page
 // (/settings/language-region, /settings/privacy-security,
 // /settings/delete-account), never a sheet or dialog. No Sign Out here: it
@@ -42,6 +42,7 @@ export default function SettingsPage() {
           subtitle={origin ? `${currentLang} · ${origin}` : currentLang}
           href="/settings/language-region"
         />
+        {user && <SettingsRow icon={Bell} title={t('notif_title')} subtitle={t('notif_row_sub')} href="/settings/notifications" />}
       </SettingsGroup>
 
       {user && (
@@ -50,17 +51,12 @@ export default function SettingsPage() {
         </SettingsGroup>
       )}
 
-      {user && (
-        <SettingsGroup id="settings-marketing" title={t('settings_marketing_group')}>
-          <MarketingToggle user={user} optIn={profile ? profile.marketingOptIn : null} />
-        </SettingsGroup>
-      )}
-
       <SettingsGroup id="settings-help" title={t('settings_group_help')}>
         <SettingsRow icon={Headset} title={t('nav_support_title')} subtitle={t('nav_support_sub')} href={fromSettingsHref('/support')} />
         <SettingsRow icon={FileText} title={t('nav_terms_link')} href={fromSettingsHref('/terms')} />
         <SettingsRow icon={ShieldUser} title={t('nav_privacy_link')} href={fromSettingsHref('/privacy')} />
         <SettingsRow icon={Accessibility} title={t('nav_accessibility')} href={fromSettingsHref('/accessibility')} />
+        <SettingsRow icon={Receipt} title={t('legal_cancel_link')} href={`${fromSettingsHref('/terms')}#${TERMS_CANCELLATION_ID}`} />
       </SettingsGroup>
 
       {user && (

@@ -25,11 +25,14 @@ export default function GlassHeartButton({
   onToggle,
   label,
   style,
+  size = SIZE,
 }: {
   saved: boolean
   onToggle: () => void
   label: string
   style?: object
+  /** The circle's diameter; the touch target stays 48pt. */
+  size?: number
 }) {
   const reduced = useReducedMotion()
   const scale = useSharedValue(1)
@@ -56,8 +59,8 @@ export default function GlassHeartButton({
       onPressOut={() => press(1)}
       style={[styles.target, style]}
     >
-      <Animated.View style={[styles.shadow, scaleStyle]}>
-        <View style={styles.surface}>
+      <Animated.View style={[styles.shadow, { width: size, height: size, borderRadius: size / 2 }, scaleStyle]}>
+        <View style={[styles.surface, { borderRadius: size / 2 }]}>
           {isIos && (
             <GlassFallback>
               <BlurView tint="systemChromeMaterial" intensity={80} style={StyleSheet.absoluteFill} />

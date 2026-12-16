@@ -197,16 +197,17 @@ describe('native navigation buttons', () => {
 })
 
 describe('native offer screen heart', () => {
-  it('is the glass heart floating over the framed picture, with the discount ribbon on the picture and only the saving in the price row', () => {
+  it('is the glass heart floating over the hero, with the discount ribbon on the picture and only the saving in the price row', () => {
     const screen = read('app/offer/[offerId].tsx')
+    const layout = read('components/OfferHero.tsx')
     const heart = read('components/GlassHeartButton.tsx')
-    expect(screen).toContain('<GlassHeartButton')
+    expect(layout).toContain('<GlassHeartButton size={CONTROL}')
+    expect(layout).toContain('<GlassShareButton size={CONTROL}')
     expect(heart).toContain('<BlurView tint="systemChromeMaterial"')
     expect(heart).toContain('borderWidth: hairline')
     expect(heart).toContain("borderColor: 'rgba(255, 255, 255, 0.6)'")
     expect(heart).toContain('color={saved ? colors.heart : colors.heading}')
-    expect(screen.indexOf('styles.ribbon')).toBeLessThan(screen.indexOf('styles.priceRow'))
-    expect(screen).toContain('<Corner at="bottom-end" bottom={panes ? 6 : 26} end={6}>')
+    expect(screen).toMatch(/badges=\{[\s\S]*?styles\.ribbon[\s\S]*?details=\{details\}/)
   })
 })
 

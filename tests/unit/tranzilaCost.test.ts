@@ -94,10 +94,11 @@ describe('report: fixed lines and combined totals', () => {
     counters.resend.emailsSent = 3_500
     const report = buildUsageReport({ ...base, counters, subscriptions: [{ id: 'vercelPro', label: 'Vercel Pro', amount: 20, currency: 'USD', active: false }] })
     const resend = report.fixed.lines.find((l) => l.id === 'resend')!
-    expect(resend).toMatchObject({ used: 3_500, freeAllowance: 3_000, status: 'over', netIls: 0 })
-    expect(report.fixed.netIls).toBe(0)
-    expect(report.outlay.total.netIls).toBeCloseTo(report.outlay.metered.netIls, 10)
-    expect(report.outlay.metered.netIls).toBeGreaterThan(0)
+    expect(resend).toMatchObject({ used: 3_500, freeAllowance: 3_000, status: 'over' })
+    expect(resend.netIls).toBeGreaterThan(0)
+    expect(report.fixed.netIls).toBeCloseTo(resend.netIls, 10)
+    expect(report.outlay.metered.netIls).toBe(0)
+    expect(report.outlay.total.netIls).toBeCloseTo(resend.netIls, 10)
   })
   it('adds Tranzila\'s fee, with 18% VAT, once it is connected and the fee constants are non-zero', () => {
     vi.resetModules()

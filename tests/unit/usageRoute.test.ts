@@ -86,7 +86,7 @@ describe('GET /api/admin/usage', () => {
     expect(mocks.docIds).toHaveLength(11)
     expect(r.totals.otpSent).toBe(30)
     expect(r.totals.netIls).toBeCloseTo(15 * 0.02 + 10 * 0.075, 6) // the first 5 SMS are 019's free bonus credits
-    expect(r.groups.map((g) => g.vendor)).toEqual(['google', 'gateway019', 'meta', 'resend'])
+    expect(r.groups.map((g) => g.vendor)).toEqual(['google', 'gateway019', 'meta'])
     expect(reportLines(r).find((l) => l.skuId === 'translation')!.used).toBe(1200)
   })
 

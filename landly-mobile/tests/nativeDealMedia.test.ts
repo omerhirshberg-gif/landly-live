@@ -51,12 +51,10 @@ describe('native DealMedia', () => {
     expect(media.match(/onError=\{onError\}/g)).toHaveLength(1)
   })
 
-  it('lets the offer screen reshape the frame for a whole photo, and leaves the cards on their ratio', () => {
+  it('can reshape the frame for a whole photo, and leaves the cards on their ratio', () => {
     expect(media).toContain('const frameRatio = tall ? containRatio! : ratio')
     expect(media).toContain('const frameMax = tall ? containMaxHeight : maxHeight')
     expect(media).toContain('Math.min(width / frameRatio, frameMax ?? Infinity)')
-    const offer = read('landly-mobile/src/app/offer/[offerId].tsx')
-    expect(offer).toContain('containRatio={4 / 5} containMaxHeight={380}')
     expect(read('landly-mobile/src/components/OfferCard.tsx')).not.toContain('containRatio')
   })
 
