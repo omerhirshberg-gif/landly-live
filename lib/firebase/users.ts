@@ -220,9 +220,6 @@ export async function updateUserProfileDetails(
 }
 
 /** The account-wide push choice. A browser's own permission is separate (lib/push/pushPreference.ts). */
-export async function updateUserNotificationsOptIn(uid: string, notificationsOptIn: boolean) {
-  await updateDoc(doc(db, 'users', uid), { notificationsOptIn })
-}
 
 export async function updateUserLanguage(uid: string, preferredLanguage: string) {
   await updateDoc(doc(db, 'users', uid), { preferredLanguage })

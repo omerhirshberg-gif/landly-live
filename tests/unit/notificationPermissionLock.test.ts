@@ -2,10 +2,9 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-// The OS / browser notification prompt appears only from a tap, on the website
-// onboarding's "Enable Notifications" button or the switch on /settings/notifications:
-// never on launch, sign-in or when a step or page mounts. The native app has no push in v1, so it never asks at all:
-// its wizard skips the notifications card and there is no expo-notifications.
+// The OS / browser notification prompt appears only from a tap: the onboarding's "Enable Notifications" button or the
+// push switch in Settings > Notifications, on the website and in the app. Never on launch, sign-in, a token refresh or
+// when a step or page mounts.
 
 const ROOT = path.resolve(__dirname, '../..')
 const SOURCE_DIRS = ['app', 'components', 'lib', 'landly-mobile/src']
@@ -27,56 +26,66 @@ const read = (file: string) => readFileSync(file, 'utf8')
 // Comments don't count: strip them before looking for calls.
 const code = (file: string) => read(file).replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1')
 
-const PERMISSION_MODULES = ['components/auth/onboarding/notificationPermission.ts']
-const WIZARDS = ['components/auth/onboarding/OnboardingWizard.tsx']
-const PUSH_TOGGLE = 'components/settings/PushToggle.tsx'
+const PERMISSION_MODULES = ['components/auth/onboarding/notificationPermission.ts', 'landly-mobile/src/lib/push/notificationPermission.ts']
+const WIZARDS = ['components/auth/onboarding/OnboardingWizard.tsx', 'landly-mobile/src/auth/onboarding/OnboardingWizard.tsx']
+const WEB_TOGGLE = 'components/settings/PushToggle.tsx'
+const NATIVE_TOGGLE = 'landly-mobile/src/components/PushToggle.tsx'
+const NATIVE_DEVICE = 'landly-mobile/src/lib/push/pushDevice.ts'
+
+const src = (file: string) => code(path.join(ROOT, file))
+const effects = (text: string) => text.match(/useEffect\([\s\S]*?\n  \}, \[[^\]]*\]\)/g) ?? []
+const handler = (text: string, name: string) => text.match(new RegExp(`const ${name} = async \\(\\) => \\{[\\s\\S]*?\\n  \\}\\n`))?.[0] ?? ''
 
 describe('notification permission is asked only on tap', () => {
-  it('requests the permission only inside the notificationPermission modules', () => {
+  it('touches the system prompt only inside the two notificationPermission modules', () => {
     const offenders = files.filter((file) => /requestPermissionsAsync|Notification\.requestPermission\s*\(/.test(code(file))).map(rel)
     expect(offenders.sort()).toEqual([...PERMISSION_MODULES].sort())
   })
 
-  it('imports that module only from the onboarding wizard and the settings switch', () => {
-    const importers = files
-      .filter((file) => !PERMISSION_MODULES.includes(rel(file)) && /notificationPermission['"]/.test(code(file)))
+  it('only the wizards and the switches can reach a function that prompts', () => {
+    const callers = files
+      .filter((file) => !PERMISSION_MODULES.includes(rel(file)) && /\b(?:requestNotificationPermission|enablePush\(|enableWebPush\()/.test(code(file)))
       .map(rel)
-    expect(importers.sort()).toEqual([...WIZARDS, PUSH_TOGGLE].sort())
+      .filter((file) => file !== 'lib/push/webPush.ts')
+    expect(callers.sort()).toEqual([...WIZARDS, WEB_TOGGLE, NATIVE_TOGGLE, NATIVE_DEVICE].sort())
   })
 
-  it.each(WIZARDS)('%s calls it once, inside the Enable handler, never in an effect', (wizard) => {
-    const src = code(path.join(ROOT, wizard))
-    expect(src.match(/requestNotificationPermission\(/g)).toHaveLength(1)
-    const handler = src.match(/const handleEnable = async \(\) => \{[\s\S]*?\n  \}\n/)?.[0] ?? ''
-    expect(handler).toContain('requestNotificationPermission()')
-    // "Maybe later" asks nothing.
-    const later = src.match(/const handleLater = async \(\) => \{[\s\S]*?\n  \}\n/)?.[0] ?? ''
-    expect(later).not.toContain('requestNotificationPermission')
-    for (const effect of src.match(/useEffect\([\s\S]*?\n  \}, \[[^\]]*\]\)/g) ?? []) {
-      expect(effect).not.toContain('requestNotificationPermission')
+  it.each(WIZARDS)('%s prompts only from the Enable handler, never in an effect or from Maybe later', (wizard) => {
+    const text = src(wizard)
+    expect(text.match(/enable(?:Web)?Push\(/g)).toHaveLength(1)
+    expect(handler(text, 'handleEnable')).toMatch(/enable(?:Web)?Push\(/)
+    for (const effect of effects(text)) expect(effect).not.toMatch(/enable(?:Web)?Push|requestNotificationPermission/)
+    expect(text.match(/const handleLater[\s\S]*?\n  \}\n/)?.[0]).not.toMatch(/enable(?:Web)?Push|requestNotificationPermission/)
+  })
+
+  it.each([WEB_TOGGLE, NATIVE_TOGGLE])('%s prompts only inside its tap handler', (toggle) => {
+    const text = src(toggle)
+    expect(text.match(/enable(?:Web)?Push\(/g)).toHaveLength(1)
+    expect(handler(text, 'toggle')).toMatch(/enable(?:Web)?Push\(/)
+    for (const effect of effects(text)) expect(effect).not.toMatch(/enable(?:Web)?Push|requestNotificationPermission/)
+    expect(text.match(/toggle\(\)/g)).toHaveLength(1)
+  })
+
+  it('on the web nothing is awaited before the prompt, or Safari and Firefox would drop the user gesture', () => {
+    const fn = src('lib/push/webPush.ts').match(/export async function enableWebPush[\s\S]*?\n\}\n/)?.[0] ?? ''
+    expect(fn.match(/await/)?.index).toBe(fn.indexOf('await ask()'))
+    const toggle = handler(src(WEB_TOGGLE), 'toggle')
+    const before = toggle.slice(0, toggle.indexOf('enableWebPush('))
+    // The only await ahead of it is on the other branch (turning the switch off).
+    expect(before.match(/await/g)).toEqual(['await', 'await'])
+    expect(before).toContain('if (on) {')
+  })
+
+  it('a token refresh never prompts', () => {
+    for (const [file, name] of [['lib/push/webPush.ts', 'refreshWebPush'], [NATIVE_DEVICE, 'refreshPush']] as const) {
+      const fn = src(file).match(new RegExp(`export async function ${name}[\\s\\S]*?\\n\\}\\n`))?.[0] ?? ''
+      expect(fn).not.toBe('')
+      expect(fn).not.toMatch(/requestNotificationPermission|\bask\(/)
     }
   })
 
-  it('the settings switch asks only inside its tap handler, and saves only there', () => {
-    const src = code(path.join(ROOT, PUSH_TOGGLE))
-    expect(src.match(/requestNotificationPermission\(/g)).toHaveLength(1)
-    expect(src.match(/updateUserNotificationsOptIn\(/g)).toHaveLength(1)
-    const handler = src.match(/const toggle = async \(\) => \{[\s\S]*?\n  \}\n/)?.[0] ?? ''
-    expect(handler).toContain('requestNotificationPermission()')
-    expect(handler).toContain('updateUserNotificationsOptIn(')
-    // Nothing is awaited before the prompt, or Safari and Firefox would drop the user gesture.
-    expect(handler.slice(0, handler.indexOf('requestNotificationPermission()')).match(/await/g)).toHaveLength(1)
-    expect(src).toContain('onClick={() => void toggle()}')
-    expect(src.match(/toggle\(\)/g)).toHaveLength(1)
-  })
-
-  it('wires the website Enable and Maybe-later buttons to those handlers', () => {
-    expect(read(path.join(ROOT, 'components/auth/onboarding/OnboardingWizard.tsx'))).toContain('onEnable={handleEnable} onLater={handleLater}')
-  })
-
-  it('the native app has no notification permission prompt in v1', () => {
-    expect(files.filter((file) => rel(file).startsWith('landly-mobile/') && /expo-notifications|requestPermissionsAsync|notificationPermission/.test(code(file))).map(rel)).toEqual([])
-    expect(read(path.join(ROOT, 'landly-mobile/package.json'))).not.toContain('expo-notifications')
-    expect(read(path.join(ROOT, 'landly-mobile/app.json'))).not.toContain('expo-notifications')
+  it('wires the Enable and Maybe-later buttons to those handlers', () => {
+    expect(read(path.join(ROOT, WIZARDS[0]!))).toContain('onEnable={handleEnable} onLater={handleLater}')
+    expect(read(path.join(ROOT, WIZARDS[1]!))).toContain('onEnable={() => void handleEnable()} onLater={handleLater}')
   })
 })

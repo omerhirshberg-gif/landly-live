@@ -1,4 +1,5 @@
 import 'server-only'
+import { PUSH_TOKEN_OWNERS } from '@/lib/push/pushTokens'
 import { CHECKOUT_SLOTS } from '@/lib/payments/checkoutSlot'
 import { createHash } from 'node:crypto'
 import { FieldValue, Timestamp, type Firestore } from 'firebase-admin/firestore'
@@ -218,6 +219,9 @@ export async function deleteUserPermanently(
     if ((err as { code?: string })?.code !== 'auth/user-not-found') throw err
   }
   await db.recursiveDelete(userRef)
+  // Who owned each push token lives outside the profile.
+  const pushOwners = await db.collection(PUSH_TOKEN_OWNERS).where('uid', '==', uid).get()
+  for (const doc of pushOwners.docs) await doc.ref.delete()
 
   // 9. The member's deletion request, if any, is done; what identified them in it goes.
   const requestRef = db.collection(DELETION_REQUESTS).doc(uid)

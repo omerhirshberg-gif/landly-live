@@ -1,3 +1,4 @@
+import { unregisterPushBeforeSignOut } from '../lib/push/pushDevice'
 import { createContext, memo, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { AppState, Pressable, StyleSheet, View, type AppStateStatus, type ViewStyle } from 'react-native'
 import Animated, { Easing, Extrapolation, interpolate, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated'
@@ -198,7 +199,9 @@ export function AppLockProvider({ children }: { children: ReactNode }) {
       }
       if (launchSession && entryExpired(lastEntry, Date.now())) {
         setPrefillEmail(auth.currentUser?.email ?? null)
-        signOut(auth).catch(proceed)
+        unregisterPushBeforeSignOut(auth.currentUser)
+          .then(() => signOut(auth))
+          .catch(proceed)
         return
       }
       proceed()
@@ -270,6 +273,7 @@ export function AppLockProvider({ children }: { children: ReactNode }) {
     setPrefillEmail(auth.currentUser?.email ?? null)
     setLocked(false)
     setTries(0)
+    await unregisterPushBeforeSignOut(auth.currentUser)
     await signOut(auth).catch(() => {})
   }, [])
 

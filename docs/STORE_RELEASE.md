@@ -1,6 +1,6 @@
 # Store release (iOS App Store, Google Play)
 
-The native app is `landly-mobile/` (Expo SDK 57, EAS managed credentials). iPhone only in v1; push notifications are out of scope for v1. Google Wallet (website and Android) is covered below.
+The native app is `landly-mobile/` (Expo SDK 57, EAS managed credentials). iPhone only in v1. Push notifications arrive with 1.1.0 and need the setup in `docs/push-notifications.md` before building. Google Wallet (website and Android) is covered below.
 
 ## Identifiers and where they live (never in the repo)
 

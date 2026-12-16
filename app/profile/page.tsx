@@ -9,6 +9,7 @@ import ProfileSection from '@/components/profile/ProfileSection'
 import SignOutRow from '@/components/profile/SignOutRow'
 import { auth } from '@/lib/firebase/config'
 import { endWebSession } from '@/lib/account/webSession'
+import { unregisterWebPushBeforeSignOut } from '@/lib/push/webPush'
 import { useLang } from '@/lib/i18n/useLang'
 import { useAuth } from '@/lib/firebase/useAuth'
 import { useOnboardingGuard } from '@/components/auth/useOnboardingGuard'
@@ -53,6 +54,7 @@ export default function ProfilePage() {
               <SignOutRow
                 onSignOut={async () => {
                   // This browser leaves the member's device list (Privacy & Security › Sessions).
+                  await unregisterWebPushBeforeSignOut(user)
                   await endWebSession(user.uid)
                   await signOut(auth)
                   router.push('/')

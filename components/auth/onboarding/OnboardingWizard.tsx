@@ -45,6 +45,9 @@ import StepHeader from './StepHeader'
 import StepIntro from './StepIntro'
 import WelcomeStep from './WelcomeStep'
 import { requestNotificationPermission } from './notificationPermission'
+import { fetchPushEnabled } from '@/lib/push/pushClient'
+import { pushRowState, type PushRowState } from '@/lib/push/pushPreference'
+import { browserPushPermission, browserPushSupport, enableWebPush, isWebPushRegistered } from '@/lib/push/webPush'
 import { ONBOARDING_VARS } from './onboardingVars'
 
 type WizardData = Omit<OnboardingDraft, 'step'>
@@ -137,6 +140,19 @@ export default function OnboardingWizard({
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState<'enable' | 'later' | 'explore' | null>(null)
   const [phoneBusy, setPhoneBusy] = useState(false)
+  // The notifications card exists only where push does (LANDLY_PUSH_ENABLED, and a browser that can); asked for up
+  // front, so the phone card knows what follows it.
+  const [push, setPush] = useState<PushRowState>('hidden')
+  const [pushFailed, setPushFailed] = useState(false)
+  useEffect(() => {
+    let current = true
+    void fetchPushEnabled().then((enabled) => {
+      if (current) setPush(pushRowState({ enabled, support: browserPushSupport(), permission: browserPushPermission(), registered: isWebPushRegistered(uid) }))
+    })
+    return () => {
+      current = false
+    }
+  }, [uid])
   // The 6-digit code dialog for the number being verified (Continue on the phone card).
   const [otp, setOtp] = useState<{ target: OtpTarget; resendIn: number } | null>(null)
   const live = useLiveUserDocument(uid)
@@ -208,6 +224,12 @@ export default function OnboardingWizard({
 
   const advance = () => {
     const target = nextStep(step)
+    // Push is off for this deployment, or this browser has none: there is no card to show.
+    if (target === 'notifications' && push === 'hidden') {
+      setBusy('later')
+      void finish(false)
+      return
+    }
     if (target) goTo(target, 1)
   }
 
@@ -346,8 +368,19 @@ export default function OnboardingWizard({
   }
 
   const handleEnable = async () => {
+    const user = auth.currentUser
+    if (!user) return
     setBusy('enable')
-    await finish(await requestNotificationPermission())
+    setPushFailed(false)
+    const result = push === 'on' ? 'on' : await enableWebPush(user, lang, requestNotificationPermission)
+    if (result === 'on') {
+      setPush('on')
+      await finish(true)
+      return
+    }
+    if (result === 'blocked') setPush('blocked')
+    setPushFailed(result === 'error')
+    setBusy(null)
   }
 
   const handleLater = async () => {
@@ -373,7 +406,7 @@ export default function OnboardingWizard({
         {current && error ? <Notice>{error}</Notice> : null}
 
         {s === 'notifications' ? (
-          <NotificationsStep busy={busy === 'enable' || busy === 'later' ? busy : null} onEnable={handleEnable} onLater={handleLater} />
+          <NotificationsStep state={push} busy={busy === 'enable' || busy === 'later' ? busy : null} failed={pushFailed} onEnable={handleEnable} onLater={handleLater} />
         ) : (
           <form noValidate onSubmit={handleContinue}>
             {s === 'language' && <LanguageStep labelledBy={id} selected={pendingLang ?? lang} onSelect={chooseLanguage} />}

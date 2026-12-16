@@ -18,6 +18,7 @@ import { normalizeImageUrl } from '@/lib/offers/imageUrl'
 import { parseOfferTranslations } from '@/lib/offers/offerText'
 import { normalizeDisplayOrderNumber } from './orderNumber'
 import { isDocumentId } from './paymentValidation'
+import { notifyVoucherReady } from '@/lib/push/events.server'
 
 /** Where local dev writes order emails it can't send (no Resend credentials). */
 export const EMAIL_PREVIEW_DIR = join(tmpdir(), 'landly-email-previews')
@@ -30,10 +31,12 @@ export const EMAIL_PREVIEW_DIR = join(tmpdir(), 'landly-email-previews')
 // never fail the response: outside a request scope (where `after` throws) the
 // send just starts in the background.
 export function scheduleOrderConfirmation(db: Firestore, orderId: string): void {
+  // The "voucher ready" push goes with the email, and neither waits for or fails the other.
+  const notify = () => Promise.all([sendOrderConfirmation(db, orderId), notifyVoucherReady(db, orderId)]).then(() => undefined)
   try {
-    after(() => sendOrderConfirmation(db, orderId))
+    after(notify)
   } catch {
-    void sendOrderConfirmation(db, orderId)
+    void notify()
   }
 }
 

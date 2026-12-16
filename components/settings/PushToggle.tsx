@@ -4,58 +4,73 @@ import { useEffect, useRef, useState } from 'react'
 import { Bell } from 'lucide-react'
 import type { User } from 'firebase/auth'
 import IconFrame from '@/components/ui/IconFrame'
-import { readNotificationPermission, requestNotificationPermission } from '@/components/auth/onboarding/notificationPermission'
-import { invalidateMemberProfile } from '@/lib/firebase/useMemberProfile'
-import { updateUserNotificationsOptIn } from '@/lib/firebase/users'
-import { pushSwitchState, type PushPermission } from '@/lib/push/pushPreference'
+import PushInstallSteps from '@/components/push/PushInstallSteps'
+import { requestNotificationPermission } from '@/components/auth/onboarding/notificationPermission'
+import { fetchPushEnabled } from '@/lib/push/pushClient'
+import { pushRowState, type PushPermission, type PushSupport } from '@/lib/push/pushPreference'
+import { browserPushPermission, browserPushSupport, disableWebPush, enableWebPush, isWebPushRegistered } from '@/lib/push/webPush'
 import { useLang } from '@/lib/i18n/useLang'
 
-// The browser notifications switch on /settings/notifications (website only for now; the app has no push in v1).
-// Nothing is asked or saved until the member taps it.
-export default function PushToggle({ user, optIn }: { user: User; optIn: boolean | null }) {
-  const { t } = useLang()
-  // null until mounted: the server render has no browser to ask.
-  const [permission, setPermission] = useState<PushPermission | null>(null)
-  const [chosen, setChosen] = useState<boolean | null>(null)
+// The push switch on /settings/notifications (app: landly-mobile/src/components/PushToggle.tsx), for this browser only.
+// Hidden while the deployment has push off and in browsers that can't do it. Nothing is asked until the member taps it.
+export default function PushToggle({ user }: { user: User }) {
+  const { t, lang } = useLang()
+  const [enabled, setEnabled] = useState<boolean | null>(null)
+  const [device, setDevice] = useState<{ support: PushSupport; permission: PushPermission }>({ support: 'unsupported', permission: 'unsupported' })
+  const [registered, setRegistered] = useState(false)
   const [saving, setSaving] = useState(false)
   const [failed, setFailed] = useState(false)
   const inFlight = useRef(false)
 
-  // Read again on return: the member may have changed it in the browser's settings meanwhile.
   useEffect(() => {
+    let live = true
     const read = () => {
-      if (document.visibilityState === 'visible') setPermission(readNotificationPermission())
+      if (document.visibilityState !== 'visible') return
+      setDevice({ support: browserPushSupport(), permission: browserPushPermission() })
+      setRegistered(isWebPushRegistered(user.uid))
     }
-    setPermission(readNotificationPermission())
+    read()
+    void fetchPushEnabled().then((value) => live && setEnabled(value))
+    // Read again on return: the member may have changed it in the browser's settings meanwhile.
     document.addEventListener('visibilitychange', read)
-    return () => document.removeEventListener('visibilitychange', read)
-  }, [])
+    return () => {
+      live = false
+      document.removeEventListener('visibilitychange', read)
+    }
+  }, [user.uid])
 
-  const state = permission === null ? null : pushSwitchState(chosen ?? optIn ?? false, permission)
-  const on = state?.on ?? false
-  const disabled = saving || optIn === null || !state || state.tap === 'none'
+  const state = pushRowState({ enabled, ...device, registered })
+  if (state === 'hidden') return null
+
+  if (state === 'install') {
+    return (
+      <div className="flex gap-3 px-4 py-3 text-ink">
+        <IconFrame icon={Bell} size="sm" tone="ink" />
+        <div className="min-w-0 flex-1">
+          <p className="text-copy font-semibold">{t('notif_push_title')}</p>
+          <PushInstallSteps className="mt-0.5" />
+        </div>
+      </div>
+    )
+  }
+
+  const on = state === 'on'
+  const disabled = saving || state === 'blocked'
 
   const toggle = async () => {
-    if (inFlight.current || !state || state.tap === 'none') return
+    if (inFlight.current || state === 'blocked') return
     inFlight.current = true
     setSaving(true)
     setFailed(false)
     try {
-      if (state.tap === 'request') {
-        // First await in the handler: Safari and Firefox only show the prompt during the tap itself.
-        const granted = await requestNotificationPermission()
-        setPermission(readNotificationPermission())
-        if (!granted) return
-      }
-      const next = state.tap !== 'disable'
-      const before = chosen
-      setChosen(next)
-      try {
-        await updateUserNotificationsOptIn(user.uid, next)
-        invalidateMemberProfile(user.uid)
-      } catch {
-        setChosen(before)
-        setFailed(true)
+      if (on) {
+        if (await disableWebPush(user)) setRegistered(false)
+        else setFailed(true)
+      } else {
+        const result = await enableWebPush(user, lang, requestNotificationPermission)
+        setDevice((current) => ({ ...current, permission: browserPushPermission() }))
+        setRegistered(result === 'on')
+        setFailed(result === 'error')
       }
     } finally {
       inFlight.current = false
@@ -63,15 +78,13 @@ export default function PushToggle({ user, optIn }: { user: User; optIn: boolean
     }
   }
 
-  const notice = state?.notice === 'blocked' ? t('notif_push_blocked') : state?.notice === 'unsupported' ? t('notif_push_unsupported') : null
-
   return (
     <div>
       <button
         type="button"
         role="switch"
         aria-checked={on}
-        aria-describedby={notice ? 'push-notice' : undefined}
+        aria-describedby={state === 'blocked' ? 'push-notice' : undefined}
         disabled={disabled}
         onClick={() => void toggle()}
         className="tap-target flex w-full items-center gap-3 min-h-[56px] px-4 py-3 text-start text-ink transition-colors [@media(hover:hover)]:hover:bg-slate-50 active:bg-slate-100 focus-visible:outline-none focus-visible:bg-slate-50 disabled:opacity-60"
@@ -85,7 +98,7 @@ export default function PushToggle({ user, optIn }: { user: User; optIn: boolean
           <span className="h-6 w-6 rounded-full bg-white shadow-sm" />
         </span>
       </button>
-      {notice && <p id="push-notice" className="px-4 pb-3 text-meta text-slate-600">{notice}</p>}
+      {state === 'blocked' && <p id="push-notice" className="px-4 pb-3 text-meta text-slate-600">{t('notif_push_blocked')}</p>}
       {failed && <p role="alert" className="px-4 pb-3 text-meta font-semibold text-red-700">{t('notif_push_error')}</p>}
     </div>
   )

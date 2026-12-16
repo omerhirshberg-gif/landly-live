@@ -42,9 +42,9 @@ describe('purchase availability', () => {
 
 describe('native app store config', () => {
   const app = json('landly-mobile/app.json').expo
-  it('is iPhone only, with no push and the app languages', () => {
+  it('is iPhone only, with push and the app languages', () => {
     expect(app.ios.supportsTablet).toBe(false)
-    expect(app.plugins).not.toContain('expo-notifications')
+    expect(app.plugins.some((plugin: unknown) => Array.isArray(plugin) && plugin[0] === 'expo-notifications')).toBe(true)
     expect(app.ios.infoPlist.CFBundleLocalizations).toEqual(['en', 'he', 'ru', 'fr', 'es'])
     expect(app.ios.infoPlist.ITSAppUsesNonExemptEncryption).toBe(false)
     expect(Object.keys(app.locales).sort()).toEqual(['en', 'es', 'fr', 'he', 'ru'])

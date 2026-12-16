@@ -100,19 +100,23 @@ service cloud.firestore {
     }
 
     // Push notification tokens, one document per device (lib/push/pushTokens.ts).
-    // Architecture only for now: nothing writes these yet. The member manages
-    // their own (verified, customers only); the document id is the token's
-    // hash so re-registering a device overwrites rather than duplicates.
-    // Sending happens server side (Admin SDK), never from a client.
+    // Written only by /api/push/tokens through the Admin SDK: a token must have
+    // one owner at a time (pushTokenOwners below), which rules cannot check, or
+    // a phone that changes hands would keep getting the last member's
+    // notifications. The member may list and remove their own.
     match /users/{userId}/pushTokens/{tokenId} {
       allow read, delete: if isCustomer() && request.auth.uid == userId && isVerified() && authFresh();
-      allow create, update: if isCustomer() && request.auth.uid == userId && isVerified() && authFresh()
-        && request.resource.data.keys().hasOnly(['token', 'platform', 'provider', 'lang', 'createdAt', 'updatedAt'])
-        && request.resource.data.token is string && request.resource.data.token.size() <= 4096
-        && request.resource.data.platform in ['ios', 'android', 'web']
-        && request.resource.data.provider in ['expo', 'fcm']
-        && request.resource.data.lang is string && request.resource.data.lang.size() <= 8
-        && request.resource.data.updatedAt == request.time;
+      allow create, update: if false;
+    }
+
+    // Who each push token belongs to, and which events were already pushed
+    // (lib/push/*.server.ts). Server only.
+    match /pushTokenOwners/{tokenHash} {
+      allow read, write: if false;
+    }
+
+    match /pushDeliveries/{deliveryKey} {
+      allow read, write: if false;
     }
 
     // The devices a member is signed in on (lib/account/sessionList.ts), one

@@ -1,5 +1,6 @@
 'use client'
 
+import { forgetWebPush } from '@/lib/push/webPush'
 import { useEffect, useState } from 'react'
 import { signOut, type User } from 'firebase/auth'
 import { LogOut, Monitor, Smartphone } from 'lucide-react'
@@ -38,6 +39,7 @@ export default function SessionsCard({ user }: { user: User }) {
     // An already-revoked session has nothing left to end here either.
     if (outcome === 'done' || outcome === 'unauthorized') {
       forgetWebSessionBeat()
+      forgetWebPush(user.uid)
       await signOut(auth).catch(() => {})
       return
     }

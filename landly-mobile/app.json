@@ -3,7 +3,7 @@
     "name": "GoLandly",
     "slug": "landly-live",
     "scheme": "landly",
-    "version": "1.0.1",
+    "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -84,6 +84,13 @@
       "expo-web-browser",
       "expo-image",
       "expo-apple-authentication",
+      [
+        "expo-notifications",
+        {
+          "color": "#0038B8",
+          "defaultChannel": "vouchers"
+        }
+      ],
       "./plugins/withSceneLifecycle",
       "./plugins/withDevLocalNetwork",
       [

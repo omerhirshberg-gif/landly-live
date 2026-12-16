@@ -8,8 +8,8 @@ import { useSettingsMember } from '@/components/settings/useSettingsMember'
 import { useMemberProfile } from '@/lib/firebase/useMemberProfile'
 import { useLang } from '@/lib/i18n/useLang'
 
-// Notifications, its own page under /settings (app: landly-mobile/src/app/settings/notifications.tsx): browser
-// notifications, then marketing emails. The two choices are independent.
+// Notifications, its own page under /settings (app: landly-mobile/src/app/settings/notifications.tsx): push on this
+// device, then marketing emails. The two choices are independent.
 export default function NotificationsPage() {
   const { t } = useLang()
   const user = useSettingsMember()
@@ -19,7 +19,7 @@ export default function NotificationsPage() {
     <SettingsPageShell title={t('notif_title')}>
       {user ? (
         <SettingsGroup id="settings-notifications">
-          <PushToggle key={`push-${user.uid}`} user={user} optIn={profile ? profile.notificationsOptIn : null} />
+          <PushToggle key={`push-${user.uid}`} user={user} />
           <MarketingToggle key={`marketing-${user.uid}`} user={user} optIn={profile ? profile.marketingOptIn : null} />
         </SettingsGroup>
       ) : (

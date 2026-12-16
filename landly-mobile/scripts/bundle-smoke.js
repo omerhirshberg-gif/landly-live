@@ -21,6 +21,8 @@ function stub(label) {
       if (key === 'replace' && /url/i.test(label)) return (a, b) => 'http://smoke.invalid/index.bundle'
       if (key === Symbol.toPrimitive) return (hint) => (hint === 'number' ? 0 : /url/i.test(label) ? 'http://smoke.invalid/index.bundle' : /manifest|json|config|constants|settings/i.test(label) ? '{}' : 'http://smoke.invalid/')
       if (key === 'then') return undefined
+      // expo-notifications reads this AsyncFunction at import time and chains .then on it; on a device it is a Promise.
+      if (key === 'getRegistrationInfoAsync') return () => Promise.resolve(null)
       if (key === Symbol.iterator) return function* () {}
       if (key === 'toString') return () => `[stub ${label}]`
       if (key === 'prototype') return target.prototype

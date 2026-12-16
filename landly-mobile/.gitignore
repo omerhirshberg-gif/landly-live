@@ -30,6 +30,9 @@ yarn-error.*
 .DS_Store
 *.pem
 
+# Firebase Android config, one per environment (EAS file variable GOOGLE_SERVICES_JSON)
+google-services.json
+
 # local env files
 .env*.local
 

@@ -3,7 +3,7 @@
 import { readFileSync, existsSync } from 'node:fs'
 import { createRequire } from 'node:module'
 
-const { guardProblems, PROFILE_PROJECT } = createRequire(import.meta.url)('../landly-mobile/config/buildGuard.js')
+const { googleServicesProblems, guardProblems, PROFILE_PROJECT } = createRequire(import.meta.url)('../landly-mobile/config/buildGuard.js')
 
 const read = (p) => JSON.parse(readFileSync(p, 'utf8'))
 const app = read('landly-mobile/app.json').expo
@@ -11,7 +11,8 @@ const eas = read('landly-mobile/eas.json')
 const checks = [
   ['iPhone only', app.ios.supportsTablet === false],
   ['bundle id and package match', app.ios.bundleIdentifier === app.android.package],
-  ['no push plugin', !app.plugins.includes('expo-notifications')],
+  ['push plugin', app.plugins.some((p) => Array.isArray(p) && p[0] === 'expo-notifications')],
+  ['guard rejects a PROD google-services.json in testflight', googleServicesProblems({ profile: 'testflight', platform: 'android', onBuilder: true, path: 'x', readFile: () => JSON.stringify({ project_info: { project_id: PROFILE_PROJECT.production } }) }).length > 0],
   ['5 localizations', ['en', 'he', 'ru', 'fr', 'es'].every((l) => app.ios.infoPlist.CFBundleLocalizations.includes(l) && existsSync(`landly-mobile/locales/${l}.json`))],
   ['export compliance declared', app.ios.infoPlist.ITSAppUsesNonExemptEncryption === false],
   ['associated domain', (app.ios.associatedDomains ?? []).includes('applinks:www.golandly.com')],

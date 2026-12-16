@@ -18,6 +18,7 @@ import { VouchersProvider } from '@shared/firebase/VouchersProvider'
 import { useAuth } from '@shared/firebase/useAuth'
 import { AppLockOverlay, AppLockProvider, useAppLock } from '../auth/AppLock'
 import { useDeviceSession } from '../lib/deviceSession'
+import { usePushNotifications } from '../lib/push/usePushNotifications'
 import { rootSignedIn, SignInGateProvider, useSignInGate } from '../auth/SignInGate'
 import { AvatarPeekProvider } from '../components/AvatarViewer'
 import DevEnvironmentBadge from '../components/DevEnvironmentBadge'
@@ -167,6 +168,9 @@ function RootNavigator() {
   // glide never starts on the frames that create it (SplashScreen.tsx). It
   // draws nothing until it locks or covers, so `ready` alone is enough.
   const lockUp = ready
+
+  // Push: keeps this phone's token fresh, and opens a tapped notification's voucher once the app lock has opened.
+  usePushNotifications({ user, signedIn, stackUp, locked: locked || !lockKnown })
 
   // Unlocking: from UNLOCK.revealDelayMs the screens rise UNLOCK.risePx and
   // fade in, landing as the lock screen finishes dissolving (AppLock.tsx).

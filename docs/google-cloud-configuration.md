@@ -21,7 +21,7 @@ Cloud Console → APIs & Services → Library:
 - **Geocoding API** ("Perks near Tel Aviv", `app/api/geo/reverse`)
 - **Cloud Storage for Firebase** (already on: avatars, now offer banners)
 
-Later, for push (schema only today, `lib/push/pushTokens.ts`):
+For push notifications (`docs/push-notifications.md`):
 **Firebase Cloud Messaging API (V1)**.
 
 ## 2. IAM
@@ -58,9 +58,8 @@ Vercel → Settings → Environment Variables. Use **Preview** for DEV values an
 Nothing new is needed in the Expo app: it calls `/api/geo/reverse` on
 `API_BASE_URL` like its other API calls.
 
-Reserved for the push branch (not read by any code yet):
-`NEXT_PUBLIC_FIREBASE_VAPID_KEY` (web push), and `extra.eas.projectId` in
-`landly-mobile/app.json` (Expo push tokens).
+Push notifications read `NEXT_PUBLIC_FIREBASE_VAPID_KEY`, `LANDLY_PUSH_ENABLED`
+and optionally `EXPO_ACCESS_TOKEN`: see `docs/push-notifications.md`.
 
 Check what each build would use (never prints secrets):
 
@@ -96,8 +95,8 @@ firebase deploy --only firestore:rules,storage -P default
 - `storage.rules`: `banners/{file}` is public-read and has no client writes
   (uploads go through `/api/admin/uploads` with the Admin SDK).
 - `firestore.rules`: `geoCache/{cell}` and `apiUsageStats/{month}` are
-  server-only; `users/{uid}/pushTokens/{id}` is owner-managed (schema for the
-  push branch).
+  server-only; `users/{uid}/pushTokens/{id}` is written only by the server
+  (`/api/push/tokens`), as are `pushTokenOwners` and `pushDeliveries`.
 - **TTL policy** for the reverse-geocode cache: Firestore → TTL → collection
   group `geoCache`, field `expiresAt`. Without it, expired entries are simply
   refreshed on their next read.

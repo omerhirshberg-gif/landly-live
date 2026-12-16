@@ -1,3 +1,4 @@
+import { unregisterPushBeforeSignOut } from '../../lib/push/pushDevice'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { signOut, type User } from 'firebase/auth'
@@ -62,6 +63,7 @@ export default function ProfileScreen() {
   const signOutButton = (
     <SignOutRow
       onPress={async () => {
+        await unregisterPushBeforeSignOut(user)
         if (user) await endDeviceSession(user.uid)
         await signOut(auth)
       }}
