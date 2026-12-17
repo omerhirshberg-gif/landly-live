@@ -31,12 +31,16 @@ const read = (path: string) => readFileSync(path, 'utf8')
 const LANGS = ['en', 'he', 'ru', 'fr', 'es'] as const
 
 describe('/settings/notifications', () => {
-  // The push row needs the browser and /api/push/tokens, so the server render has only the email switch.
-  it.each(LANGS)('server-renders the marketing switch and holds the push row back until the client knows (%s)', (lang) => {
+  // The server knows nothing about the browser or the deployment's answer: it renders the push row in its checking
+  // state, so the email switch is already in its final place.
+  it.each(LANGS)('server-renders the push row as a disabled placeholder above the marketing switch (%s)', (lang) => {
     const html = render(lang)
     const t = translations[lang]
-    expect(html.match(/role="switch"/g)).toHaveLength(1)
-    expect(html).not.toContain(`>${esc(t.notif_push_title)}<`)
+    expect(html.match(/role="switch"/g)).toHaveLength(2)
+    const push = html.match(/<button[^>]*aria-busy="true"[^>]*>/)?.[0]
+    expect(push).toContain('disabled=""')
+    expect(html.indexOf(esc(t.notif_push_sub))).toBeGreaterThan(-1)
+    expect(html.indexOf(esc(t.notif_push_sub))).toBeLessThan(html.indexOf(esc(t.settings_marketing_sub)))
     expect(html).toContain(esc(t.settings_marketing_sub))
     expect(html).not.toContain('<dialog')
   })

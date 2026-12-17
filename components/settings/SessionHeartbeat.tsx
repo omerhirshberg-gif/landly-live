@@ -6,6 +6,7 @@ import { useAuth } from '@/lib/firebase/useAuth'
 import { useInAdminPortal } from '@/lib/admin/adminPortalFlag'
 import { beatWebSession } from '@/lib/account/webSession'
 import { refreshWebPush } from '@/lib/push/webPush'
+import { warmWebPushSnapshot } from '@/lib/push/webPushSnapshot'
 import { useLang } from '@/lib/i18n/useLang'
 
 // Keeps this browser's row in Privacy & Security › Sessions fresh while a
@@ -35,6 +36,8 @@ export default function SessionHeartbeat() {
   const member = uid ? user : null
   useEffect(() => {
     if (!member) return
+    // Also learns whether push is offered, so /settings/notifications knows the shape of its row before it is opened.
+    void warmWebPushSnapshot()
     void refreshWebPush(member, lang)
   }, [member, lang])
 
