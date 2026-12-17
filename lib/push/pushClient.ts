@@ -17,17 +17,23 @@ async function withTimeout<T>(work: (signal: AbortSignal) => Promise<T>): Promis
   }
 }
 
-/** Whether this deployment offers push. False on any failure: a row that may not work is not shown. */
-export async function fetchPushEnabled(base = ''): Promise<boolean> {
+/** Whether this deployment offers push, or null when it couldn't be asked: only a real answer is worth remembering. */
+export async function fetchPushFlag(base = ''): Promise<boolean | null> {
   try {
     return await withTimeout(async (signal) => {
       const response = await fetch(url(base), { signal, cache: 'no-store' })
-      if (!response.ok) return false
-      return ((await response.json()) as { enabled?: unknown }).enabled === true
+      if (!response.ok) return null
+      const { enabled } = (await response.json()) as { enabled?: unknown }
+      return typeof enabled === 'boolean' ? enabled : null
     })
   } catch {
-    return false
+    return null
   }
+}
+
+/** Whether this deployment offers push. False on any failure: a row that may not work is not shown. */
+export async function fetchPushEnabled(base = ''): Promise<boolean> {
+  return (await fetchPushFlag(base)) === true
 }
 
 async function send(method: 'POST' | 'DELETE', getIdToken: () => Promise<string>, body: object, base: string): Promise<boolean> {
