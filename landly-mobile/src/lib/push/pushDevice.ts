@@ -1,5 +1,4 @@
 import { Platform } from 'react-native'
-import AsyncStorage from '@react-native-async-storage/async-storage'
 import Constants from 'expo-constants'
 import type { User } from 'firebase/auth'
 import type { Lang, TranslationKey } from '@shared/i18n/translations'
@@ -8,19 +7,12 @@ import type { PushEnableResult } from '@shared/push/pushPreference'
 import { deviceSessionId } from '../deviceSession'
 import { API_BASE_URL } from '../env'
 import { ensureNotificationChannel, notificationsModule, readNotificationPermission, requestNotificationPermission } from './notificationPermission'
+import { isPushRegistered, rememberPushRegistered as remember } from './pushSnapshot'
+
+export { isPushRegistered }
 
 // This phone's push registration for the signed-in member. Whether it is on is remembered per member on the device;
 // the token itself lives on the server (/api/push/tokens), keyed by this install's session id.
-
-const key = (uid: string) => `landly.push.on.${uid}`
-
-export async function isPushRegistered(uid: string): Promise<boolean> {
-  return (await AsyncStorage.getItem(key(uid)).catch(() => null)) === '1'
-}
-
-async function remember(uid: string, on: boolean): Promise<void> {
-  await (on ? AsyncStorage.setItem(key(uid), '1') : AsyncStorage.removeItem(key(uid))).catch(() => undefined)
-}
 
 /** iOS: an Expo push token. Android: the FCM token itself, which the server sends to with its own project's credentials. */
 async function currentToken(): Promise<string | null> {

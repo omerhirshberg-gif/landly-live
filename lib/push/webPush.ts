@@ -5,6 +5,9 @@ import { webSessionId } from '@/lib/account/webSession'
 import type { Lang } from '@/lib/i18n/translations'
 import { atMost, registerPushDevice, unregisterPushDevice } from './pushClient'
 import type { PushEnableResult, PushPermission, PushSupport } from './pushPreference'
+import { isWebPushRegistered, rememberWebPushRegistered as remember } from './webPushSnapshot'
+
+export { isWebPushRegistered }
 
 // This browser's push registration for the signed-in member (the app's counterpart: landly-mobile/src/lib/push/).
 // firebase/messaging is loaded only when a token is actually needed, so no page pays for it.
@@ -52,23 +55,6 @@ export function browserPushSupport(): PushSupport {
 export function browserPushPermission(): PushPermission {
   if (typeof window === 'undefined' || !('Notification' in window)) return 'unsupported'
   return Notification.permission
-}
-
-const key = (uid: string) => `landly.push.on.${uid}`
-
-export function isWebPushRegistered(uid: string): boolean {
-  try {
-    return localStorage.getItem(key(uid)) === '1'
-  } catch {
-    return false
-  }
-}
-
-function remember(uid: string, on: boolean) {
-  try {
-    if (on) localStorage.setItem(key(uid), '1')
-    else localStorage.removeItem(key(uid))
-  } catch {}
 }
 
 async function activeRegistration(): Promise<ServiceWorkerRegistration> {

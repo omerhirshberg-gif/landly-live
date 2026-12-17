@@ -7,6 +7,7 @@ import { isPushPath } from '@shared/push/messages'
 import { useLang } from '../../i18n/LangProvider'
 import { notificationsModule } from './notificationPermission'
 import { refreshPush } from './pushDevice'
+import { warmPushSnapshot } from './pushSnapshot'
 
 /** The app route a notification's path opens, or null for anything that isn't one of the member's voucher pages. */
 export function appRouteForPush(path: unknown): string | null {
@@ -64,6 +65,17 @@ export function usePushNotifications({ user, signedIn, stackUp, locked }: { user
   }, [signedIn])
 
   const member = signedIn ? user : null
+  const uid = member?.uid ?? null
+  useEffect(() => {
+    // So Settings > Notifications knows the shape of its push row before it is opened.
+    if (!uid) return
+    warmPushSnapshot(uid)
+    const sub = AppState.addEventListener('change', (next) => {
+      if (next === 'active') warmPushSnapshot(uid)
+    })
+    return () => sub.remove()
+  }, [uid])
+
   useEffect(() => {
     const N = notificationsModule()
     if (!N || !member) return
