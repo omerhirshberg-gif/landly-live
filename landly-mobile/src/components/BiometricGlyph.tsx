@@ -42,10 +42,13 @@ export default function BiometricGlyph({
   kind,
   pulsing,
   breathing = true,
+  tone = 'brand',
   onPress,
   label,
 }: {
   kind: BiometricKind
+  /** 'onDark': the app lock's blue band, a translucent frosted-white hub with white rings and glyph. */
+  tone?: 'brand' | 'onDark'
   pulsing: boolean
   /** The outer ring's slow breath; held still while the app's screens mount under the lock. */
   breathing?: boolean
@@ -94,6 +97,8 @@ export default function BiometricGlyph({
   }))
 
   const face = kind === 'faceId' || kind === 'face'
+  const dark = tone === 'onDark'
+  const light = dark ? { color: '#FFFFFF', main: 0.16, high: 0.1 } : { color: '#0038b8', main: 0.14, high: 0.093 }
 
   return (
     <View style={styles.wrap}>
@@ -101,22 +106,22 @@ export default function BiometricGlyph({
         <Svg width={GLOW} height={GLOW} style={StyleSheet.absoluteFill}>
           <Defs>
             <RadialGradient id="landlyHubGlow" cx="50%" cy="50%" r="50%">
-              <Stop offset="0" stopColor="#0038b8" stopOpacity={0.14} />
-              <Stop offset="1" stopColor="#0038b8" stopOpacity={0} />
+              <Stop offset="0" stopColor={light.color} stopOpacity={light.main} />
+              <Stop offset="1" stopColor={light.color} stopOpacity={0} />
             </RadialGradient>
             {/* 8% at rest, a little above centre. */}
             <RadialGradient id="landlyHubGlowHigh" cx="50%" cy="50%" r="50%">
-              <Stop offset="0" stopColor="#0066ff" stopOpacity={0.093} />
-              <Stop offset="1" stopColor="#0066ff" stopOpacity={0} />
+              <Stop offset="0" stopColor={dark ? '#FFFFFF' : '#0066ff'} stopOpacity={light.high} />
+              <Stop offset="1" stopColor={dark ? '#FFFFFF' : '#0066ff'} stopOpacity={0} />
             </RadialGradient>
           </Defs>
           <Rect width={GLOW} height={GLOW} fill="url(#landlyHubGlow)" />
           <Rect x={(GLOW - GLOW_HIGH) / 2} y={(GLOW - GLOW_HIGH) / 2 - 16} width={GLOW_HIGH} height={GLOW_HIGH} fill="url(#landlyHubGlowHigh)" />
         </Svg>
       </Animated.View>
-      <Animated.View pointerEvents="none" style={[styles.outerRing, breathStyle]} />
-      <View pointerEvents="none" style={styles.innerRing} />
-      <Animated.View pointerEvents="none" style={[styles.ring, ringStyle]} />
+      <Animated.View pointerEvents="none" style={[styles.outerRing, dark && styles.outerRingDark, breathStyle]} />
+      <View pointerEvents="none" style={[styles.innerRing, dark && styles.innerRingDark]} />
+      <Animated.View pointerEvents="none" style={[styles.ring, dark && styles.ringDark, ringStyle]} />
       <Pressable
         onPress={() => {
           impact()
@@ -125,8 +130,9 @@ export default function BiometricGlyph({
         accessibilityRole="button"
         accessibilityLabel={label}
         hitSlop={8}
-        style={({ pressed }) => [styles.tile, pressed && styles.tilePressed]}
+        style={({ pressed }) => [styles.tile, dark && styles.tileDark, pressed && styles.tilePressed]}
       >
+        {!dark && (
         <Svg width={TILE} height={TILE} style={StyleSheet.absoluteFill} pointerEvents="none">
           <Defs>
             <RadialGradient id="landlyGlyphLight" cx="50%" cy="42%" r="58%">
@@ -136,7 +142,8 @@ export default function BiometricGlyph({
           </Defs>
           <Rect width={TILE} height={TILE} fill="url(#landlyGlyphLight)" />
         </Svg>
-        <LineIcon name={face ? 'faceId' : 'fingerprint'} size={GLYPH} color={colors.brand} strokeWidth={1.5} />
+        )}
+        <LineIcon name={face ? 'faceId' : 'fingerprint'} size={GLYPH} color={dark ? '#FFFFFF' : colors.brand} strokeWidth={1.5} />
       </Pressable>
     </View>
   )
@@ -164,4 +171,9 @@ const styles = StyleSheet.create({
     ...webOnly({ cursor: 'pointer' }),
   },
   tilePressed: { opacity: 0.85, transform: [{ scale: 0.96 }] },
+  // On the blue band: frosted white, hairline rings (no blur filter in React Native; translucency reads as frost on the gradient).
+  tileDark: { backgroundColor: 'rgba(255, 255, 255, 0.14)', borderColor: 'rgba(255, 255, 255, 0.28)' },
+  outerRingDark: { borderColor: 'rgba(255, 255, 255, 0.10)', backgroundColor: 'rgba(255, 255, 255, 0.03)' },
+  innerRingDark: { borderColor: 'rgba(255, 255, 255, 0.18)', backgroundColor: 'rgba(255, 255, 255, 0.05)' },
+  ringDark: { borderColor: '#FFFFFF' },
 })

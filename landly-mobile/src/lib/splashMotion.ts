@@ -44,9 +44,11 @@ export const BACKDROP_OUT = [0.15, 0.7] as const
 /** The slogan is gone by this share of the glide (the lock's header has none). */
 export const SLOGAN_OUT = 0.3
 
-// The lock screen's layout (AppLock.tsx): the lockup sits at the top of a
-// centred column, `insets.top + 36` down, inside a 24pt gutter.
-export const LOCK_TOP_GAP = 36
+// The entry screens' shared header (AppLock.tsx and the login screen): the
+// compact lockup sits at the top of a centred column, `insets.top + 12` down
+// (theme.ts canvas.headerTop), inside a 24pt gutter. One spot for both, so
+// the splash logo glides onto the same place whichever screen is under it.
+export const LOCK_TOP_GAP = 12
 export const LOCK_GUTTER = 24
 
 /**

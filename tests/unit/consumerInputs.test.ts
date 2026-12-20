@@ -30,11 +30,13 @@ describe('consumer inputs', () => {
     expect(native).toContain('borderRadius: 12')
   })
 
-  it('shows a visible label on every sign-in and sign-up field', () => {
+  // The compact entry screens: the field's name is the hint inside the box (and its accessible name); only the
+  // create / confirm password pair, which look alike once typed in, keeps a visible label above.
+  it('keeps a visible label on the create / confirm password pairs only', () => {
     const withLabel = [
-      ['components/auth/entrance/AuthScreen.tsx', 7],
+      ['components/auth/entrance/AuthScreen.tsx', 2],
       ['app/reset-password/page.tsx', 2],
-      ['landly-mobile/src/app/(auth)/login.tsx', 7],
+      ['landly-mobile/src/app/(auth)/login.tsx', 2],
       ['landly-mobile/src/components/ChangePassword.tsx', 2],
     ] as const
     for (const [file, count] of withLabel) expect(read(file).match(/^\s*showLabel$/gm)?.length, file).toBe(count)

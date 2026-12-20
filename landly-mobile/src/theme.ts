@@ -55,6 +55,24 @@ export const colors = {
   dotInactive: '#cbd5e1', // slate-300
 }
 
+// The entry screens' shared brand canvas (Splash, Sign in / Sign up, App lock;
+// components/BrandCanvas.tsx; web: components/auth/entrance/entrance.module.css
+// .root): a royal-blue gradient with a soft radial light behind the logo,
+// white brand marks on it, and white sheets (radius 28) holding the content.
+export const canvas = {
+  top: '#0038B8',
+  mid: '#002A8A',
+  bottom: '#0B1B3D',
+  glow: '#0066FF',
+  glowOpacity: 0.35,
+  ink: '#FFFFFF',
+  inkMuted: 'rgba(255, 255, 255, 0.78)',
+  sheet: '#FFFFFF',
+  sheetRadius: 28,
+  // The splash logo lands here on Sign in and on the lock: insets.top plus this, centred.
+  headerTop: 12,
+}
+
 // The brand-tinted 44pt icon squares at the end of the Perks search row (Near
 // Me, Wishlist). Web: the `action` variant of components/discover/NearMeButton.tsx
 // (border-line bg-brandTint text-brand, brandLight when pressed).

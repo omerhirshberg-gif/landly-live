@@ -17,12 +17,22 @@ export function siteImageFile(raw: string | null | undefined): string | null {
 }
 
 /**
+ * A development machine's host (the dev site's http://localhost:3000, a LAN address, a .local name): a link stored
+ * with one is no picture a phone can fetch, so it never becomes a web link (a bundled brand path in it is resolved
+ * first, by raayonitBrandImages.ts).
+ */
+const DEV_HOST = /^(?:localhost|127(?:\.\d{1,3}){3}|0\.0\.0\.0|\[::1?\]|10(?:\.\d{1,3}){3}|192\.168(?:\.\d{1,3}){2}|172\.(?:1[6-9]|2\d|3[01])(?:\.\d{1,3}){2}|[\w-]+\.local)(?::\d+)?$/i
+
+/**
  * The link as the device can load it: https only (iOS blocks plain http: no ATS exception in app.json), with spaces and
  * non-ASCII characters (Hebrew paths) percent-encoded. A bundled brand image is not a web link: see useDealImage.
+ * A relative path, or a link to a development host (localhost, a LAN address), is no web link: ''.
  */
 export function secureImageUrl(raw: string): string {
   const value = raw.trim()
   if (!value) return ''
+  const host = value.match(/^(?:https?:)?\/\/([^/?#]+)/i)?.[1]?.replace(/^[^@]*@/, '')
+  if (host && DEV_HOST.test(host)) return ''
   let url = ''
   if (/^https:\/\//i.test(value)) url = value
   else if (/^http:\/\//i.test(value)) url = `https://${value.slice('http://'.length)}`

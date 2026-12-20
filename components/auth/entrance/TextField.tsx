@@ -70,6 +70,7 @@ export default function TextField({
       )}
       <div
         ref={boxRef}
+        data-focus-ring=""
         className={`group flex items-center h-12 px-4 rounded-xl border bg-slate-50/80 cursor-text transition-[border-color,background-color,box-shadow] duration-200 focus-within:bg-white focus-within:ring-2 ${
           error ? 'border-red-600 focus-within:ring-red-600/35' : 'border-slate-200 focus-within:border-[#0038B8] focus-within:ring-[#0038B8]/35'
         }`}

@@ -252,6 +252,17 @@ export function bundledBrandImage(url: string | undefined | null): ImageSourcePr
 }
 
 /**
+ * A logo link as MerchantBadge takes it (it resolves our bundled brand paths itself): the https link, or the stored
+ * value when it names one of our bundled images; null otherwise (a relative path or a localhost link that is not
+ * bundled), so the badge falls back instead of loading something a device cannot fetch.
+ */
+export function badgeLogoLink(url: string | undefined | null): string | null {
+  const raw = (url ?? '').trim()
+  if (!raw) return null
+  return secureImageUrl(raw) || (bundledBrandImage(raw) ? raw : null)
+}
+
+/**
  * What an offer's imageUrl / businessLogoUrl loads as: the bundled image for one of ours (whatever host it was stored with, `localhost`
  * included, or a root-relative path), else the https link; null when it is neither, so the caller shows its fallback mark.
  */

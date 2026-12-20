@@ -30,6 +30,7 @@ export function useDealImage(rawUri: string, opts?: { raayonit?: boolean; graphi
   // http://localhost origin) is not something a device can fetch. Anything else is a web link, https and percent-encoded.
   const bundled = bundledBrandImage(rawUri)
   const siteFile = bundled ? siteImageFile(rawUri) : null
+  // For a bundled image `uri` is only the cache and failure key (a root-relative path, never fetched): `source` is the asset.
   const uri = bundled ? (siteFile ? `/images/raayonit/${siteFile}` : `/images/raayonit-brands/${brandImageFile(rawUri)}`) : secureImageUrl(rawUri)
   const source: ImageSourcePropType | null = bundled ?? (uri ? { uri } : null)
   const [loadedState, setLoaded] = useState<{ uri: string; width: number; height: number } | null>(null)

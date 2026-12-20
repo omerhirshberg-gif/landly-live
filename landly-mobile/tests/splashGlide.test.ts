@@ -8,7 +8,9 @@ const LOCKUP = { width: 120, height: 150 }
 describe('lockupTarget', () => {
   it('centres the lockup under the top inset, as the lock screen lays it out', () => {
     const box = lockupTarget({ width: 393 }, { top: 59, left: 0, right: 0 }, LOCKUP)
-    expect(box).toEqual({ x: (393 - 120) / 2, y: 59 + 36, width: 120, height: 150 })
+    expect(box).toEqual({ x: (393 - 120) / 2, y: 59 + LOCK_TOP_GAP, width: 120, height: 150 })
+    // The login header's spot too (theme.ts canvas.headerTop), so both glides land in one place.
+    expect(LOCK_TOP_GAP).toBe(12)
   })
 
   it('centres between uneven side insets (landscape notch, foldables)', () => {
@@ -75,7 +77,7 @@ describe('the splash glide', () => {
     expect(login).toContain("const [appleAvailable, setAppleAvailable] = useState(Platform.OS === 'ios')")
     // The hero, the card under it and the screen's frame all re-measure; an unchanged spot is dropped.
     expect(login).toContain("onLayout={reportHero}\n                style={[styles.header, phase !== 'done' && styles.hidden]}")
-    expect(login).toContain('riseStyle]} onLayout={reportHero}>')
+    expect(login).toMatch(/riseStyle\]\}\s*onLayout=\{reportHero\}\s*>/)
     expect(login).toContain("behavior={Platform.OS === 'ios' ? 'padding' : undefined} onLayout={reportHero}>")
     expect(login).toContain('if (key === lastHeroRect.current) return')
   })

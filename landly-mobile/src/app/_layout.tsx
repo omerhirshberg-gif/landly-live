@@ -112,7 +112,7 @@ export default function RootLayout() {
 function RootNavigator() {
   const { user, loading, onboardingComplete } = useAuth()
   const { checking, onboarding } = useSignInGate()
-  const { known: lockKnown, locked } = useAppLock()
+  const { known: lockKnown, locked, covered } = useAppLock()
   const { isRtl, ready: langReady } = useLang()
 
   // signInCustomer already signs unverified accounts back out; checking
@@ -213,7 +213,8 @@ function RootNavigator() {
 
   return (
     <View style={[styles.root, { direction: isRtl ? 'rtl' : 'ltr' }]}>
-      <StatusBar style="dark" />
+      {/* Light content over the entry screens' blue canvas (splash, sign-in and onboarding, the lock and its privacy cover); dark over the app. */}
+      <StatusBar style={!splashDone || !signedIn || locked || covered ? 'light' : 'dark'} />
       {/* Every pushed screen can be swiped back; the page-flip screens below add the full-screen drag. */}
       <Animated.View style={[styles.root, riseStyle]}>
         {stackUp && (

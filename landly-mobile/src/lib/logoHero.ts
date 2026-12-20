@@ -1,8 +1,7 @@
 import type { ImageSourcePropType } from 'react-native'
 import { isRaayonitOffer, logoOnlyHero, raayonitImageOpts } from '@shared/offers/logoOnly'
 export { isRaayonitOffer, raayonitImageOpts }
-import { secureImageUrl } from './imageSource'
-import { bundledBrandImage } from './raayonitBrandImages'
+import { brandImageSource } from './raayonitBrandImages'
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const ISSUER_LOGO = require('../../assets/images/raayonit-logo.png') as ImageSourcePropType
@@ -16,5 +15,5 @@ export function heroLogoSource(offer: Parameters<typeof logoOnlyHero>[0] | null 
   if (!hero) return null
   if (hero.kind === 'issuer') return ISSUER_LOGO
   // A Raayonit brand's own image ships inside the app; anything else loads from its link.
-  return bundledBrandImage(hero.logoUrl) ?? { uri: secureImageUrl(hero.logoUrl) }
+  return brandImageSource(hero.logoUrl) ?? ISSUER_LOGO
 }

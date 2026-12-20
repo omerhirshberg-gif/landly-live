@@ -2,20 +2,28 @@ import { NextResponse } from 'next/server'
 import { requireAdminAuth } from '@/lib/admin/adminAuth'
 import { MAX_UPLOAD_BYTES, uploadImageType } from '@/lib/storage/bannerPath'
 import { uploadBanner, uploadLogo } from '@/lib/storage/banners'
+import { declaresOversizedBody, InvalidImageError, reencodeUpload } from '@/lib/storage/sanitizeUpload'
 
 // Offer banner and business logo uploads from the admin
-// (components/admin/ImageUploadField.tsx). The browser has already cropped
-// a banner to 16:9 (≤2400px) and re-encoded it as JPEG, or fitted a logo
-// whole into a ≤1024px square as a lossless PNG (a JPEG for a photo-like
-// one over the cap; an SVG is drawn into it, never sent), so this only
-// checks the bytes are one of those, and small, before storing them at
-// banners/{uuid}.jpg or (kind=logo) logos/{uuid}.png|jpg. The returned URL
-// goes into the offer's imageUrl or the business's logoUrl on save; the
-// routes delete it again when it's replaced or its offer or business goes.
+// (components/admin/ImageUploadField.tsx). The browser has already re-encoded
+// a banner as a JPEG (≤2400px, whole in its own shape, or cropped to 16:9 when
+// the admin chose that), or fitted a logo whole into a ≤1024px canvas as a
+// lossless PNG (a JPEG for a photo-like one over the cap; an SVG is drawn into
+// it, never sent). This refuses a body declared over the cap before parsing
+// it, checks the bytes start as one of those types and are small, then decodes
+// them in full and stores only its own re-encode (lib/storage/sanitizeUpload.ts:
+// a file that merely starts like an image is refused) at banners/{uuid}.jpg or
+// (kind=logo) logos/{uuid}.png|jpg. The returned URL goes into the offer's
+// imageUrl or the business's logoUrl on save; the routes delete it again when
+// it's replaced or its offer or business goes.
 // The same in both projects: the bucket comes from the environment.
 export async function POST(request: Request) {
   const authError = await requireAdminAuth(request)
   if (authError) return authError
+
+  if (declaresOversizedBody(request.headers.get('content-length'))) {
+    return NextResponse.json({ error: 'The image is over 4MB after compression.' }, { status: 413 })
+  }
 
   const form = await request.formData().catch(() => null)
   const file = form?.get('file')
@@ -23,10 +31,18 @@ export async function POST(request: Request) {
   if (file.size > MAX_UPLOAD_BYTES) return NextResponse.json({ error: 'The image is over 4MB after compression.' }, { status: 413 })
 
   const logo = form?.get('kind') === 'logo'
-  const bytes = Buffer.from(await file.arrayBuffer())
-  const type = uploadImageType(bytes)
+  const raw = Buffer.from(await file.arrayBuffer())
+  const type = uploadImageType(raw)
   if (!type || (!logo && type !== 'image/jpeg')) {
     return NextResponse.json({ error: logo ? 'Only PNG or JPEG logos are accepted.' : 'Only JPEG images are accepted.' }, { status: 415 })
+  }
+
+  let bytes: Buffer
+  try {
+    bytes = await reencodeUpload(raw, type, logo ? 'logo' : 'banner')
+  } catch (error) {
+    if (error instanceof InvalidImageError) return NextResponse.json({ error: 'The file is not a readable image.' }, { status: 415 })
+    throw error
   }
 
   try {

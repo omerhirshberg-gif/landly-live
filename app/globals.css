@@ -59,6 +59,9 @@ button,a{touch-action:manipulation;}
    button and form control that doesn't style its own. :where() keeps it at
    zero specificity, so any component focus style still wins. */
 :where(a,button,[role="button"],[role="tab"],[role="checkbox"],summary,select,textarea,input:not([type="checkbox"]):not([type="radio"])):focus-visible{outline:2px solid #0038B8;outline-offset:2px;}
+/* Fields that draw their own focus ring (the auth TextField's box, marked data-focus-ring, and .inp-consumer's
+   box-shadow) drop the outline above, so a focused field shows one ring, not a rectangle inside it. */
+[data-focus-ring] input:focus-visible,.inp-consumer:focus-visible{outline:none;}
 
 /* ── Accordion ─────────────────────────────────────── */
 /* Grid rows reach any answer's height, so a long translation is never cut off; hidden when closed, so its links leave the tab order. */

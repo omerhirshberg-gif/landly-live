@@ -29,7 +29,8 @@ import {
   SLOGAN_OUT,
 } from '../lib/splashMotion'
 import { useGlideFrameProbe } from '../lib/useGlideFrameProbe'
-import { colors } from '../theme'
+import BrandCanvas from './BrandCanvas'
+import { canvas } from '../theme'
 
 const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1)
 // CSS-animation easing must be a Reanimated cubicBezier(), never a CSS string.
@@ -47,15 +48,16 @@ export const SPLASH_Z = 1100
 /** Where the splash logo goes: the login hero, the app lock's header, or nowhere (the tabs). */
 export type Handoff = 'login' | 'lock' | 'none'
 
-// The app lock's header lockup (AppLock.tsx: BrandLockup at LOCKUP_SCALE).
+// The entry screens' shared header lockup (the login screen and AppLock.tsx: BrandLockup at LOCKUP_SCALE).
 const LOCKUP_BOX = { width: HERO.width * LOCKUP_SCALE, height: LOCKUP_HEIGHT * LOCKUP_SCALE }
 
-/** The translation that lands the splash hero on `target`. */
-function landing(handoff: 'login' | 'lock', from: Rect, target: Rect): { x: number; y: number } {
-  if (handoff === 'login') return { x: target.x - from.x, y: target.y - from.y }
-  // Scaling about the hero's centre moves the lockup (its top part) too.
-  const to = glideToLockup(from, target, LOCKUP_HEIGHT, LOCKUP_SCALE)
-  return to
+/**
+ * The translation that lands the splash hero on `target`: the login screen and the app lock both show the
+ * compact header lockup at LOCKUP_SCALE in the same spot, so both glides shrink the hero onto it. Scaling
+ * about the hero's centre moves the lockup (its top part) too.
+ */
+function landing(from: Rect, target: Rect): { x: number; y: number } {
+  return glideToLockup(from, target, LOCKUP_HEIGHT, LOCKUP_SCALE)
 }
 
 // Three dots breathing in sequence; reduced motion keeps them still.
@@ -72,8 +74,8 @@ const PULSE = {
 // created on the glide's first frames. Then, once `ready` (the screens are
 // up), the hero glides to where the screen underneath shows its logo while
 // the backdrop fades, so the splash and that screen read as one continuous
-// scene: the login hero at the same size, or the app lock's header lockup,
-// settling to LOCKUP_SCALE as the slogan fades. Signed in and unlocked,
+// scene on one blue canvas (BrandCanvas.tsx): the login screen's and the app
+// lock's shared header lockup, settling to LOCKUP_SCALE as the slogan fades. Signed in and unlocked,
 // there's no logo to land on: it crossfades into the tabs.
 //
 // The glide is one critically damped spring on a progress value `p`
@@ -210,15 +212,14 @@ export default function SplashScreen({
         setPhase('settling')
         // Not cleared when this effect re-runs (the lock may open mid-glide): only on unmount.
         glideTimer.current = setTimeout(() => finish(false), GLIDE_MAX_MS)
-        const to = landing(glideTo, from, target)
+        const to = landing(from, target)
         goalX.set(to.x)
         goalY.set(to.y)
         toX.set(to.x)
         toY.set(to.y)
-        if (glideTo === 'lock') {
-          toScale.set(LOCKUP_SCALE)
-          sloganFade.set(withTiming(0, { duration: GLIDE.lock.duration * SLOGAN_OUT, easing: EASE_OUT }))
-        }
+        // Both headers show the lockup without the slogan, at LOCKUP_SCALE.
+        toScale.set(LOCKUP_SCALE)
+        sloganFade.set(withTiming(0, { duration: GLIDE[glideTo].duration * SLOGAN_OUT, easing: EASE_OUT }))
         p.set(withSpring(1, GLIDE[glideTo]))
       })
       return () => cancelAnimationFrame(frame)
@@ -240,7 +241,7 @@ export default function SplashScreen({
     const from = splashRect.current
     const target = kind === 'login' ? heroRect : kind === 'lock' ? lockRect : null
     if (!kind || !from || !target || finished.current) return
-    const to = landing(kind, from, target)
+    const to = landing(from, target)
     goalX.set(to.x)
     goalY.set(to.y)
     toX.set(withSpring(to.x, RETARGET_SPRING))
@@ -292,7 +293,10 @@ export default function SplashScreen({
       accessibilityRole="progressbar"
       accessibilityLabel="GoLandly"
     >
-      <Animated.View style={[styles.backdrop, backdropStyle]} />
+      {/* The entry screens' shared canvas: the login screen and the lock draw the same one under it, so its fade shows no seam. */}
+      <Animated.View style={[styles.backdrop, backdropStyle]}>
+        <BrandCanvas />
+      </Animated.View>
 
       {/* The anchor is never transformed, so measuring it gives the hero's
           resting spot — not the mid-spring scaled box. */}
@@ -306,7 +310,7 @@ export default function SplashScreen({
         }
       >
         <Animated.View style={heroStyle}>
-          <BrandHero intro go={go} onIntroDone={handleIntroDone} sloganFade={sloganFade} />
+          <BrandHero intro go={go} onIntroDone={handleIntroDone} sloganFade={sloganFade} tone="onDark" />
         </Animated.View>
       </View>
 
@@ -358,10 +362,10 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     left: 0,
-    backgroundColor: colors.background,
+    backgroundColor: canvas.mid,
   },
   // Out of flow so the hero alone is centered on screen.
   dots: { position: 'absolute', top: '50%', marginTop: 132, flexDirection: 'row', gap: 8 },
-  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.brand },
+  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: canvas.ink },
   dotStill: { opacity: 0.5 },
 })

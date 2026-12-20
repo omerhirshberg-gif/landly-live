@@ -95,7 +95,7 @@ export default function ProfileScreen() {
               {user && <AvatarPicker user={user} uri={photoURL} initials={initials} />}
               {!!name && <AppText style={styles.identityName}>{name}</AppText>}
               {!!email && (
-                <AppText ltr style={styles.identityEmail}>
+                <AppText ltr numberOfLines={1} ellipsizeMode="middle" style={styles.identityEmail}>
                   {email}
                 </AppText>
               )}
@@ -425,7 +425,7 @@ function ProfileDetails({
         {editing ? (
           // A field box: "Change" at its trailing edge for a password account, a lock for a Google one.
           <View style={[styles.emailBox, canChangeEmail && styles.emailBoxAction]}>
-            <AppText ltr style={styles.emailBoxValue}>{email}</AppText>
+            <AppText ltr numberOfLines={1} ellipsizeMode="middle" style={styles.emailBoxValue}>{email}</AppText>
             {canChangeEmail ? (
               !emailFormOpen && (
                 <Pressable
@@ -446,7 +446,7 @@ function ProfileDetails({
             )}
           </View>
         ) : (
-          <AppText ltr style={styles.rowValue}>{email}</AppText>
+          <AppText ltr numberOfLines={1} ellipsizeMode="middle" style={styles.rowValue}>{email}</AppText>
         )}
         {editing && !canChangeEmail && (googleAccount || appleAccount) && (
           <AppText style={styles.lockedHint}>{t(googleAccount ? 'profile_email_google_locked' : 'profile_email_apple_locked')}</AppText>
@@ -598,7 +598,8 @@ const styles = StyleSheet.create({
   },
   identity: { alignItems: 'center', paddingVertical: 20 },
   identityName: { marginTop: 12, fontSize: 18, fontWeight: '700', color: colors.heading, textAlign: 'center' },
-  identityEmail: { marginTop: 2, fontSize: 14, color: colors.body, textAlign: 'center' },
+  // One line, the middle elided, so a long address keeps its name and its domain; it never wraps or overflows.
+  identityEmail: { marginTop: 2, maxWidth: '100%', fontSize: 14, color: colors.body, textAlign: 'center' },
   identityBadge: { marginTop: 12, maxWidth: '100%' },
   // Two panes: the column capped and centred, then a row (it follows the
   // root view's direction) split about 40 / 60 with PANE_GAP between.
@@ -609,7 +610,7 @@ const styles = StyleSheet.create({
   row: { paddingVertical: 14 },
   rowBorder: { borderBottomWidth: 1, borderBottomColor: colors.borderLight },
   rowLabel: { fontSize: 12, color: colors.textFaint, marginBottom: 2 },
-  rowValue: { fontSize: 16, fontWeight: '600', color: colors.heading },
+  rowValue: { flexShrink: 1, minWidth: 0, fontSize: 16, fontWeight: '600', color: colors.heading },
   rowValueMuted: { color: colors.body },
   // The title at the start, Edit profile at the trailing edge; the root view's direction mirrors it in Hebrew.
   cardHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingVertical: 12 },

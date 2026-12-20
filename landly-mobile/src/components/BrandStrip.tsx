@@ -14,8 +14,7 @@ import CategoryPillRail from './CategoryPillRail'
 import SheetBoundary from './SheetBoundary'
 import SwipeSheet, { SheetFlatList } from './SwipeSheet'
 import { useLang } from '../i18n/LangProvider'
-import { secureImageUrl } from '../lib/imageSource'
-import { bundledBrandImage } from '../lib/raayonitBrandImages'
+import { brandImageSource } from '../lib/raayonitBrandImages'
 import { clearBrandSheetTicket, peekBrandSheetTicket, rememberBrandSheetTicket } from '../lib/brandSheetMemory'
 import { openAfterSheet } from '../lib/openAfterSheet'
 import { sheetHeightFor } from '../lib/sheetHeight'
@@ -97,7 +96,7 @@ export default function BrandStrip({ entries, voucherId }: { entries: BrandIndex
 function Logo({ entry, backdrop = false }: { entry: BrandIndexEntry; backdrop?: boolean }) {
   const [failed, setFailed] = useState(false)
   const own = !failed && !!entry.logoUrl
-  const source = own ? bundledBrandImage(entry.logoUrl) ?? { uri: secureImageUrl(entry.logoUrl) } : MARK
+  const source = own ? brandImageSource(entry.logoUrl) ?? MARK : MARK
   const blurred = own && (backdrop || !!entry.photo)
   return (
     <View style={blurred ? styles.backdrop : styles.fill}>

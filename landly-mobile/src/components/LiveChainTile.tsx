@@ -6,9 +6,8 @@ import AppText from './AppText'
 import BrandMedia from './BrandMedia'
 import LineIcon from './LineIcon'
 import { useLang } from '../i18n/LangProvider'
-import { secureImageUrl } from '../lib/imageSource'
 import { openOffer } from '../lib/openOffer'
-import { bundledBrandImage } from '../lib/raayonitBrandImages'
+import { brandImageSource } from '../lib/raayonitBrandImages'
 import { webOnly } from '../lib/webStyles'
 import { colors } from '../theme'
 
@@ -24,7 +23,7 @@ export default memo(function LiveChainTile({ offer }: { offer: OfferDocument }) 
   const [failed, setFailed] = useState(false)
   const label = localizedBusinessName(offer, lang).text
   const url = offer.imageUrl
-  const source = failed || !url ? MARK : bundledBrandImage(url) ?? { uri: secureImageUrl(url) }
+  const source = failed || !url ? MARK : brandImageSource(url) ?? MARK
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={`${label}. ${t('chains_live_badge')}`} onPress={() => openOffer(offer)} style={({ pressed }) => [styles.card, pressed && styles.pressed]}>
       <View style={styles.stage}>

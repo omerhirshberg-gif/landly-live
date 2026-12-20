@@ -9,10 +9,10 @@ import ContactActions from './ContactActions'
 import DirectionalIcon from './DirectionalIcon'
 import MerchantBadge from './MerchantBadge'
 import { useLang } from '../i18n/LangProvider'
-import { secureImageUrl } from '../lib/imageSource'
 import { useLayout } from '../lib/useLayout'
 import { webOnly } from '../lib/webStyles'
 import { colors } from '../theme'
+import { badgeLogoLink } from '../lib/raayonitBrandImages'
 
 // The brand's card at the foot of the offer page: the business's own picture as the banner (none when it has no picture; never a
 // category panel), its logo centred across the banner's lower edge when that is a second picture, then its website (only when Raayonit or GoLandly hold one) and "To brand page", which opens the
@@ -24,7 +24,7 @@ export default function BrandSpotlight({ offer }: { offer: OfferDocument }) {
   const name = perkBrand(offer)
   const shown = localizedBusinessName(offer, lang).text || name
   if (!name || offer.perkScope === 'multi_chain') return null
-  const logoUri = hero.badgeLogo ? secureImageUrl(hero.badgeLogo) || hero.badgeLogo : null
+  const logoUri = badgeLogoLink(hero.badgeLogo)
   const banner = hero.media.kind !== 'name'
   return (
     <View style={styles.card}>
