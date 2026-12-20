@@ -78,7 +78,9 @@ describe('splash logo into the app lock', () => {
     // The card's rise (login.tsx, and the web) keeps its own spring.
     expect(ENTRANCE_SPRING).toEqual({ damping: 18, stiffness: 70 })
     const splash = await read('components/SplashScreen.tsx')
-    expect(splash).toContain('const to = glideToLockup(from, target, LOCKUP_HEIGHT, LOCKUP_SCALE)')
+    // The login screen and the lock share one compact header lockup, so both glides land with the same scale.
+    expect(splash).toContain('return glideToLockup(from, target, LOCKUP_HEIGHT, LOCKUP_SCALE)')
+    expect(splash).toContain('toScale.set(LOCKUP_SCALE)')
     // Position and scale are read off one spring (landly-mobile/src/lib/splashMotion.ts), released near its end.
     expect(splash).toContain('p.set(withSpring(1, GLIDE[glideTo]))')
     expect(splash).toContain('{ scale: 1 + (toScale.get() - 1) * progress }')
@@ -182,11 +184,14 @@ describe('unlock into the app', () => {
 })
 
 describe('native launch screen', () => {
-  it('holds in the canvas colour until the splash has drawn, then fades into it', async () => {
+  it('holds in the brand canvas colour until the splash has drawn, then fades into it', async () => {
     const appJson = JSON.parse(await readFile(path.join('landly-mobile', 'app.json'), 'utf8'))
     const plugin = appJson.expo.plugins.find((p: unknown) => Array.isArray(p) && p[0] === 'expo-splash-screen')
     const theme = await read('theme.ts')
-    expect(theme).toContain(`background: '${plugin[1].backgroundColor}'`)
+    // The native launch screen is the canvas's top colour, so the splash's BrandCanvas takes over without a flash.
+    expect(plugin[1].backgroundColor).toBe('#0038B8')
+    expect(theme).toContain(`top: '${plugin[1].backgroundColor}'`)
+    expect(await read('components/SplashScreen.tsx')).toContain('<BrandCanvas />')
     const layout = await read('app/_layout.tsx')
     expect(layout).toContain('NativeSplash.setOptions({ fade: true, duration: 200 })')
     expect(layout).toContain('NativeSplash.preventAutoHideAsync().catch(() => undefined)')

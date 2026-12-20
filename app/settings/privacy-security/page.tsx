@@ -39,7 +39,7 @@ export default function PrivacySecurityPage() {
                 )}
                 <span className="min-w-0 flex-1">
                   <span className="block text-copy font-semibold text-ink">{t(copy.title)}</span>
-                  {user.email && <span className="block text-sm text-body truncate"><bdi>{user.email}</bdi></span>}
+                  {user.email && <span className="block text-sm text-body truncate" title={user.email}><bdi dir="ltr">{user.email}</bdi></span>}
                 </span>
               </div>
               {copy.note && <p className="mt-3 text-sm text-body">{t(copy.note)}</p>}

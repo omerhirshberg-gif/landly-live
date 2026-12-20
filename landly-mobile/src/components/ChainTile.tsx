@@ -13,8 +13,7 @@ import { useLang } from '../i18n/LangProvider'
 import { openOffer } from '../lib/openOffer'
 import { openAfterSheet } from '../lib/openAfterSheet'
 import BrandMedia from './BrandMedia'
-import { secureImageUrl } from '../lib/imageSource'
-import { bundledBrandImage } from '../lib/raayonitBrandImages'
+import { brandImageSource } from '../lib/raayonitBrandImages'
 import { webOnly } from '../lib/webStyles'
 import { colors } from '../theme'
 
@@ -34,7 +33,7 @@ export default memo(function ChainTile({ offer, dismiss, place, placeSlot = fals
   const listLines = (place || placeSlot ? 1 : 0) + (via ? 1 : 0)
   const label = localizedBusinessName(offer, lang).text
   const url = offer.imageUrl
-  const source = failed || !url ? MARK : bundledBrandImage(url) ?? { uri: secureImageUrl(url) }
+  const source = failed || !url ? MARK : brandImageSource(url) ?? MARK
   const photo = offer.logoKind === 'photo'
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={[label, kashrutCardText(offer, t)].filter(Boolean).join(', ')} onPress={() => openAfterSheet(dismiss, () => openOffer(offer))} style={({ pressed }) => [styles.card, pressed && styles.pressed]}>

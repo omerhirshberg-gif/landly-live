@@ -33,7 +33,7 @@ describe('web ProviderTile (a full-width button)', () => {
     const t = translations[lang]
     for (const [provider, label] of [['apple', t.login_appleBtn], ['google', t.login_googleBtn], ['passkey', t.login_passkeyBtn]] as const) {
       const html = tile({ provider, label, onClick: () => {} })
-      expect(html).toContain(`<span class="truncate">${attr(label)}</span>`)
+      expect(html).toContain(`<span class="min-w-0 text-center leading-[1.2] [text-wrap:balance]">${attr(label)}</span>`)
       // The icon itself is hidden from screen readers; the visible label is the name.
       expect(html).toMatch(/<span aria-hidden="true"/)
     }
@@ -93,7 +93,7 @@ describe('web ProviderTile (a full-width button)', () => {
   it('shows a spinner and the busy label while its sign-in runs, at full strength', () => {
     const html = tile({ provider: 'passkey', label: 'Sign in', busyLabel: 'Waiting', busy: true, disabled: true, onClick: () => {} })
     expect(html).toContain('aria-busy="true"')
-    expect(html).toContain('<span class="truncate">Waiting</span>')
+    expect(html).toContain('<span class="min-w-0 text-center leading-[1.2] [text-wrap:balance]">Waiting</span>')
     expect(html).toContain('animate-spin')
     expect(html).not.toContain('opacity-60')
   })
@@ -136,8 +136,28 @@ describe('the app\'s ProviderTile (a full-width button)', () => {
     expect(src).toContain("textAlign: 'center'")
   })
 
-  it('stacks the providers in a column on the login screen', () => {
-    expect(read('landly-mobile/src/app/(auth)/login.tsx')).toContain("providerRow: { flexDirection: 'column', gap: 12, alignSelf: 'stretch' }")
+  it('pairs Apple and Google side by side on the login screen, two equal compact buttons with their full names for screen readers', () => {
+    const app = read('landly-mobile/src/app/(auth)/login.tsx')
+    expect(app).toContain("providerRow: { flexDirection: 'row', gap: 12, alignSelf: 'stretch' }")
+    expect(app).toContain('providerCell: { flex: 1, minWidth: 0 }')
+    expect(app).toContain('shortLabel="Apple"')
+    expect(app).toContain('shortLabel="Google"')
+    // Three slots 8 apart (logo 20, label, an empty 20), so the label is on the button's exact centre and the logo
+    // 8 before it, on both platforms; the spinner takes the logo's slot.
+    expect(src).toContain("compact: { height: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 12 }")
+    expect(src).toContain("iconInline: { width: 20, height: 20, alignItems: 'center', justifyContent: 'center' }")
+    expect(src).toContain('{compact && <View style={styles.iconInline} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />}')
+    expect(src).toContain('<ProviderGlyph provider={provider} small={compact} />')
+    const webTile = read('components/auth/entrance/ProviderTile.tsx')
+    expect(webTile).toContain("${compact ? `h-12 ${styles.providerCompact}`")
+    expect(webTile).toContain('{compact && <span aria-hidden="true" className={styles.providerSlot} />}')
+    const css = read('components/auth/entrance/entrance.module.css')
+    expect(css).toMatch(/\.providerCompact \{\s*display: inline-flex;\s*align-items: center;\s*justify-content: center;\s*gap: 8px;/)
+    expect(css).toMatch(/\.providerSlot \{\s*position: relative;\s*flex: 0 0 20px;\s*width: 20px;\s*height: 20px;/)
+    // A full-width label too long for a narrow phone wraps instead of being cut off.
+    expect(webTile).toContain("'min-w-0 text-center leading-[1.2] [text-wrap:balance]'")
+    // Apple keeps its black fill in the pair (Apple HIG).
+    expect(src).toContain("apple: { backgroundColor: '#000000', borderColor: '#000000' }")
   })
 })
 
@@ -147,7 +167,8 @@ describe('the auth screens use the stack', () => {
 
   it('offers the passkey on the website\'s Sign In tab only, inside the row, with no separate button', () => {
     expect(web).toContain('providerOrder({ appleFirst, passkey: passkey.webauthn && !signUp })')
-    expect(web).toContain('<ProviderRow>{providers.map(providerTile)}</ProviderRow>')
+    expect(web).toContain("<div className=\"grid grid-cols-2 gap-3\">{providers.filter((p) => p !== 'passkey').map(providerTile)}</div>")
+    expect(web).toContain("{providers.includes('passkey') && providerTile('passkey')}")
     expect(web).not.toMatch(/PasskeyButton|passkeyFirst|GoogleButton|AppleButton/)
   })
 

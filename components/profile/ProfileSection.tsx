@@ -216,7 +216,7 @@ export default function ProfileSection({ user }: { user: User }) {
     <div
       className={`flex items-center gap-3 min-h-12 ps-4 ${canChangeEmail ? 'pe-1' : 'pe-4'} rounded-[12px] border-[1.5px] border-slate-200 bg-slate-50`}
     >
-      <span className="min-w-0 flex-1 py-2 text-base text-slate-700 break-words"><bdi dir="ltr">{email}</bdi></span>
+      <span className="min-w-0 flex-1 truncate py-2 text-base text-slate-700" title={email}><bdi dir="ltr">{email}</bdi></span>
       {canChangeEmail ? (
         !emailFormOpen && (
           <button
@@ -241,7 +241,7 @@ export default function ProfileSection({ user }: { user: User }) {
     <div>
       <dt className={editing ? label : `${dt} ${dtHidden}`}>{t('profile_email_label')}</dt>
       <dd>
-        {editing ? emailBox : <div className="text-sm font-bold text-slate-900 break-words lg:text-base lg:font-medium lg:text-slate-600"><bdi dir="ltr">{email}</bdi></div>}
+        {editing ? emailBox : <div className="min-w-0 truncate text-sm font-bold text-slate-900 lg:text-base lg:font-medium lg:text-slate-600" title={email}><bdi dir="ltr">{email}</bdi></div>}
         {editing && !canChangeEmail && (googleAccount || appleAccount) && (
           <p className="mt-1.5 text-xs text-slate-500">{t(googleAccount ? 'profile_email_google_locked' : 'profile_email_apple_locked')}</p>
         )}

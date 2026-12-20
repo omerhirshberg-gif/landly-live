@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { Keyboard, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, type TextInput, View, useWindowDimensions } from 'react-native'
-import { SafeAreaView } from 'react-native-safe-area-context'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import * as WebBrowser from 'expo-web-browser'
-import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated'
+import Animated, { Easing, FadeIn, LinearTransition, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated'
 import { inMemoryPersistence, setPersistence, signOut } from 'firebase/auth'
 import {
   firstInvalidSignUpField,
@@ -41,7 +41,8 @@ import OtpSheet from '../../components/OtpSheet'
 import { ENTRANCE_SPRING, useEntrance } from '../../components/Entrance'
 import Notice from '../../components/Notice'
 import ProviderTile from '../../components/ProviderTile'
-import BrandHero from '../../components/BrandHero'
+import BrandCanvas from '../../components/BrandCanvas'
+import { BrandLockup, LOCKUP_SCALE } from '../../components/BrandHero'
 import SegmentedControl from '../../components/SegmentedControl'
 import TextField from '../../components/TextField'
 import { useAppLock } from '../../auth/AppLock'
@@ -55,10 +56,9 @@ import { useLang } from '../../i18n/LangProvider'
 import { API_BASE_URL } from '../../lib/env'
 import { warning as warningHaptic } from '../../lib/haptics'
 import { useBackGuard } from '../../lib/useBackGuard'
-import { useKeyboardVisible } from '../../lib/useKeyboardVisible'
 import { formFactor, usesPanes } from '../../lib/layout'
 import { VIEWPORT_HEIGHT, isWeb, webOnly } from '../../lib/webStyles'
-import { colors } from '../../theme'
+import { canvas, colors } from '../../theme'
 
 // Password reset and business login stay on the website for now.
 const openWeb = (path: string) => Linking.openURL(`${API_BASE_URL}${path}`)
@@ -81,8 +81,14 @@ const SILK = Easing.bezier(...EASE_SILK)
 const FADE = Easing.bezier(...EASE_FADE)
 // First and last name sit side by side from this window width up.
 const NAME_ROW_MIN_WIDTH = 360
-// The card rises this far as the splash logo settles into the hero spot.
+// The floating card (wide screens) rises this far as the splash logo settles into the header spot; the phone's
+// sheet rises from below the screen's edge, by this much, on the same spring.
 const CARD_RISE = FROM.cardRise
+const SHEET_RISE = 120
+// Switching Sign In / Sign Up: the incoming fields fade in and everything under them glides to its new place on
+// one critically damped spring instead of snapping. Reduce Motion skips both (Reanimated's ReduceMotion.System).
+const MODE_IN = FadeIn.duration(180).easing(Easing.bezier(...CURVES.easeOut))
+const MODE_LAYOUT = LinearTransition.springify().damping(22).stiffness(260).mass(0.8)
 
 // Both tabs share one hero above the card and one tab control inside it, so
 // switching never re-mounts either (the splash logo may still be landing on
@@ -100,14 +106,18 @@ export default function LoginScreen() {
   const { t, lang, setLang } = useLang()
   const { setChecking, setOnboarding } = useSignInGate()
   const { user, onboardingComplete, setOnboardingComplete } = useAuth()
-  const keyboardVisible = useKeyboardVisible()
   const { phase, setHeroRect } = useEntrance()
   const reduced = useReducedMotion()
   const heroRef = useRef<View>(null)
   // Arriving after launch (e.g. after signing out) there's no entrance to play.
   // Fixed at mount, like the shared values it seeds.
   const [entering] = useState(() => phase !== 'done')
-  const cardY = useSharedValue(entering && !reduced ? CARD_RISE : 0)
+  const insets = useSafeAreaInsets()
+  const { width } = useWindowDimensions()
+  // An unfolded foldable or a tablet (600pt and up; src/lib/layout.ts), or a wide browser window: the header and
+  // a floating card sit in one centred 440pt column instead of a sheet running to the screen's bottom edge.
+  const floating = (!isWeb && usesPanes(formFactor(width))) || (isWeb && width >= 600)
+  const cardY = useSharedValue(entering && !reduced ? (floating ? CARD_RISE : SHEET_RISE) : 0)
   const cardOpacity = useSharedValue(entering ? 0 : 1)
   const heroOpacity = useSharedValue(1)
   const [mode, setMode] = useState<Mode>('signIn')
@@ -176,12 +186,9 @@ export default function LoginScreen() {
   const [restoring, setRestoring] = useState(() => !!user?.emailVerified && onboardingComplete === false)
   const [onboardingName, setOnboardingName] = useState<string | null>(null)
   const fadeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
-  const { width } = useWindowDimensions()
   const nameRow = width >= NAME_ROW_MIN_WIDTH
-  // An unfolded foldable or a tablet (600pt and up; src/lib/layout.ts): the
-  // hero and card sit in one centred 440pt column, as on the web build
-  // (which has its own, webOnly below), rather than stretching across the inner screen.
-  const bounded = !isWeb && usesPanes(formFactor(width))
+  // A mode switch has happened: from then on the incoming fields fade in (not on the first render).
+  const [switched, setSwitched] = useState(false)
 
   useEffect(() => () => clearTimeout(fadeTimer.current), [])
 
@@ -202,6 +209,7 @@ export default function LoginScreen() {
   }
 
   const switchMode = (next: Mode) => {
+    if (next !== mode) setSwitched(true)
     setMode(next)
     setError(null)
     setVerifiedNotice(false)
@@ -541,36 +549,50 @@ export default function LoginScreen() {
   const providers = providerOrder({ appleFirst, apple: appleAvailable })
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top', 'bottom', 'left', 'right']}>
+    <View style={styles.safe}>
+      {/* The entry screens' shared blue canvas: the splash fades off this same surface, so there is no seam. */}
+      <BrandCanvas />
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined} onLayout={reportHero}>
-        {/* Onboarding cards are sized to fit without scrolling (no hero,
-            compact header, subtitles dropped while typing); scrolling remains
-            only as a fallback for very large accessibility text, and never bounces. */}
+        {/* Sign In fits one phone screen without scrolling; Sign Up scrolls a little on the smallest ones. The
+            onboarding cards are sized to fit too. Scrolling remains as a fallback for very large accessibility
+            text, and never bounces. */}
         <ScrollView
           showsVerticalScrollIndicator={false}
           showsHorizontalScrollIndicator={false}
-          contentContainerStyle={[styles.content, wizardShown && styles.contentCompact]}
+          contentContainerStyle={[
+            styles.content,
+            { paddingTop: insets.top + canvas.headerTop, paddingLeft: insets.left, paddingRight: insets.right },
+            floating && [styles.contentFloating, { paddingBottom: insets.bottom + 24 }],
+            wizardShown && styles.contentCompact,
+          ]}
           keyboardShouldPersistTaps="handled"
           alwaysBounceVertical={false}
         >
-          <View style={[styles.main, bounded && styles.boundedColumn, wizardShown && keyboardVisible && styles.mainTop]}>
-            {/* Hidden until the splash hands over: its logo is landing on this exact spot. */}
+          <View style={[styles.main, floating && styles.boundedColumn]}>
+            {/* The compact white lockup on the canvas, where the splash logo lands (the app lock's header sits in the
+                same spot). Hidden until the splash hands over. */}
             {!wizardShown && !restoring && (
               <View
                 ref={heroRef}
                 collapsable={false}
                 onLayout={reportHero}
                 style={[styles.header, phase !== 'done' && styles.hidden]}
+                accessible
+                accessibilityRole="image"
+                accessibilityLabel="GoLandly"
               >
                 {/* Fades out with the card when the wizard takes over. */}
                 <Animated.View style={heroFadeStyle}>
-                  <BrandHero />
+                  <BrandLockup scale={LOCKUP_SCALE} tone="onDark" />
                 </Animated.View>
               </View>
             )}
 
             {!restoring && (
-              <Animated.View style={[styles.card, bounded && styles.cardBounded, riseStyle]} onLayout={reportHero}>
+              <Animated.View
+                style={[styles.card, floating ? styles.cardFloating : [styles.cardSheet, { paddingBottom: insets.bottom + 12 }], riseStyle]}
+                onLayout={reportHero}
+              >
                 {wizardShown && wizard ? (
                   <OnboardingWizard uid={wizard.uid} name={onboardingName} draft={wizard.draft} onComplete={handleWizardComplete} onDecline={declineTerms} />
                 ) : (
@@ -596,266 +618,273 @@ export default function LoginScreen() {
                       </View>
                     )}
 
-                    {signUp ? (
-                      <>
-                        {/* Side by side from 360px up, stacked on the narrowest phones. */}
-                        <View style={nameRow && styles.nameRow}>
-                          <View style={nameRow && styles.nameCell}>
-                            <TextField
-                              label={t('onb_firstNameLabel')}
-                              showLabel
-                              icon="user"
-                              natural
-                              value={firstName}
-                              onChangeText={(v) => {
-                                setFirstName(v)
-                                clearSignUpError('firstName')
-                              }}
-                              ref={(el) => {
-                                signUpRefs.current.firstName = el
-                              }}
-                              error={signUpErrorText('firstName')}
-                              shake={signUpShake}
-                              autoCapitalize="words"
-                              autoComplete="given-name"
-                              textContentType="givenName"
-                              returnKeyType="next"
-                              maxLength={50}
-                            />
+                    {/* Fields enter with a short fade on a mode switch; everything below glides to its new place (MODE_LAYOUT). */}
+                    <Animated.View key={mode} entering={switched ? MODE_IN : undefined}>
+                      {signUp ? (
+                        <>
+                          {/* Side by side from 360px up, stacked on the narrowest phones. */}
+                          <View style={nameRow && styles.nameRow}>
+                            <View style={nameRow && styles.nameCell}>
+                              <TextField
+                                label={t('onb_firstNameLabel')}
+                                icon="user"
+                                natural
+                                value={firstName}
+                                onChangeText={(v) => {
+                                  setFirstName(v)
+                                  clearSignUpError('firstName')
+                                }}
+                                ref={(el) => {
+                                  signUpRefs.current.firstName = el
+                                }}
+                                error={signUpErrorText('firstName')}
+                                shake={signUpShake}
+                                autoCapitalize="words"
+                                autoComplete="given-name"
+                                textContentType="givenName"
+                                returnKeyType="next"
+                                maxLength={50}
+                              />
+                            </View>
+                            <View style={nameRow && styles.nameCell}>
+                              <TextField
+                                label={t('onb_lastNameLabel')}
+                                natural
+                                value={lastName}
+                                onChangeText={(v) => {
+                                  setLastName(v)
+                                  clearSignUpError('lastName')
+                                }}
+                                ref={(el) => {
+                                  signUpRefs.current.lastName = el
+                                }}
+                                error={signUpErrorText('lastName')}
+                                shake={signUpShake}
+                                autoCapitalize="words"
+                                autoComplete="family-name"
+                                textContentType="familyName"
+                                returnKeyType="next"
+                                maxLength={50}
+                              />
+                            </View>
                           </View>
-                          <View style={nameRow && styles.nameCell}>
-                            <TextField
-                              label={t('onb_lastNameLabel')}
-                              showLabel
-                              natural
-                              value={lastName}
-                              onChangeText={(v) => {
-                                setLastName(v)
-                                clearSignUpError('lastName')
-                              }}
-                              ref={(el) => {
-                                signUpRefs.current.lastName = el
-                              }}
-                              error={signUpErrorText('lastName')}
-                              shake={signUpShake}
-                              autoCapitalize="words"
-                              autoComplete="family-name"
-                              textContentType="familyName"
-                              returnKeyType="next"
-                              maxLength={50}
-                            />
-                          </View>
-                        </View>
-                        <TextField
-                          label={t('signup_emailLabel')}
-                          showLabel
-                          icon="mail"
-                          value={email}
-                          onChangeText={(v) => {
-                            setEmail(v)
-                            setEmailLeft(false)
-                            clearSignUpError('email')
-                          }}
-                          onBlur={() => setEmailLeft(true)}
-                          ref={(el) => {
-                            signUpRefs.current.email = el
-                          }}
-                          error={signUpErrorText('email')}
-                          shake={signUpShake}
-                          autoCapitalize="none"
-                          autoComplete="email"
-                          keyboardType="email-address"
-                          textContentType="emailAddress"
-                          returnKeyType="next"
-                        />
-                        <EmailTypoHint
-                          value={emailLeft ? email : ''}
-                          message={t('email_didYouMean')}
-                          actionLabel={t('email_useSuggestion')}
-                          onApply={(fixed) => {
-                            setEmail(fixed)
-                            setEmailLeft(false)
-                          }}
-                        />
-                        <TextField
-                          label={t('onb_createPasswordLabel')}
-                          showLabel
-                          icon="lock"
-                          value={password}
-                          onChangeText={(v) => {
-                            setPassword(v)
-                            clearSignUpError('password')
-                          }}
-                          ref={(el) => {
-                            signUpRefs.current.password = el
-                          }}
-                          // The checklist replaces the one-line error while focused, and
-                          // the error comes back on blur if the password is still weak.
-                          onFocus={() => {
-                            setPasswordFocused(true)
-                            if (signUpErrors.password === 'onb_passwordWeak') clearSignUpError('password')
-                          }}
-                          onBlur={() => {
-                            setPasswordFocused(false)
-                            if (password && !isStrongPassword(password)) setSignUpErrors((prev) => ({ ...prev, password: 'onb_passwordWeak' }))
-                          }}
-                          error={signUpErrorText('password')}
-                          shake={signUpShake}
-                          secureTextEntry
-                          autoComplete="new-password"
-                          textContentType="newPassword"
-                          returnKeyType="next"
-                        />
-                        <PasswordRequirements password={password} visible={passwordFocused} />
-                        <TextField
-                          label={t('onb_confirmPasswordLabel')}
-                          showLabel
-                          icon="lock"
-                          value={confirm}
-                          onChangeText={(v) => {
-                            setConfirm(v)
-                            clearSignUpError('confirm')
-                          }}
-                          ref={(el) => {
-                            signUpRefs.current.confirm = el
-                          }}
-                          error={signUpErrorText('confirm')}
-                          shake={signUpShake}
-                          secureTextEntry
-                          autoComplete="new-password"
-                          textContentType="newPassword"
-                          returnKeyType="go"
-                          onSubmitEditing={handleSignUp}
-                        />
-                        <View style={styles.consent}>
-                          <Checkbox
-                            label={<ConsentText template={t('signup_terms_agree')} t={t} onOpen={openLegalLink} />}
-                            accessibilityLabel={consentPlainText(t('signup_terms_agree'), { terms: t('legal_terms_link'), privacy: t('legal_privacy_link') })}
-                            checked={agreedToTerms}
-                            onChange={(checked) => {
-                              if (checked && !legalAccepted) return openReader('form')
-                              setAgreedToTerms(checked)
-                              if (checked) clearSignUpError('terms')
+                          <TextField
+                            label={t('signup_emailLabel')}
+                            icon="mail"
+                            value={email}
+                            onChangeText={(v) => {
+                              setEmail(v)
+                              setEmailLeft(false)
+                              clearSignUpError('email')
                             }}
-                            invalid={!!signUpErrors.terms}
+                            onBlur={() => setEmailLeft(true)}
+                            ref={(el) => {
+                              signUpRefs.current.email = el
+                            }}
+                            error={signUpErrorText('email')}
+                            shake={signUpShake}
+                            autoCapitalize="none"
+                            autoComplete="email"
+                            keyboardType="email-address"
+                            textContentType="emailAddress"
+                            returnKeyType="next"
                           />
-                          {signUpErrors.terms && (
-                            <AppText accessibilityRole="alert" style={styles.consentError}>{t('signup_termsRequired')}</AppText>
-                          )}
-                          <View style={styles.marketing}>
-                            <Checkbox label={t('signup_marketing_optin')} checked={marketingOptIn} onChange={setMarketingOptIn} />
+                          <EmailTypoHint
+                            value={emailLeft ? email : ''}
+                            message={t('email_didYouMean')}
+                            actionLabel={t('email_useSuggestion')}
+                            onApply={(fixed) => {
+                              setEmail(fixed)
+                              setEmailLeft(false)
+                            }}
+                          />
+                          <TextField
+                            label={t('onb_createPasswordLabel')}
+                            showLabel
+                            icon="lock"
+                            value={password}
+                            onChangeText={(v) => {
+                              setPassword(v)
+                              clearSignUpError('password')
+                            }}
+                            ref={(el) => {
+                              signUpRefs.current.password = el
+                            }}
+                            // The checklist replaces the one-line error while focused, and
+                            // the error comes back on blur if the password is still weak.
+                            onFocus={() => {
+                              setPasswordFocused(true)
+                              if (signUpErrors.password === 'onb_passwordWeak') clearSignUpError('password')
+                            }}
+                            onBlur={() => {
+                              setPasswordFocused(false)
+                              if (password && !isStrongPassword(password)) setSignUpErrors((prev) => ({ ...prev, password: 'onb_passwordWeak' }))
+                            }}
+                            error={signUpErrorText('password')}
+                            shake={signUpShake}
+                            secureTextEntry
+                            autoComplete="new-password"
+                            textContentType="newPassword"
+                            returnKeyType="next"
+                          />
+                          <PasswordRequirements password={password} visible={passwordFocused} />
+                          <TextField
+                            label={t('onb_confirmPasswordLabel')}
+                            showLabel
+                            icon="lock"
+                            value={confirm}
+                            onChangeText={(v) => {
+                              setConfirm(v)
+                              clearSignUpError('confirm')
+                            }}
+                            ref={(el) => {
+                              signUpRefs.current.confirm = el
+                            }}
+                            error={signUpErrorText('confirm')}
+                            shake={signUpShake}
+                            secureTextEntry
+                            autoComplete="new-password"
+                            textContentType="newPassword"
+                            returnKeyType="go"
+                            onSubmitEditing={handleSignUp}
+                          />
+                          <View style={styles.consent}>
+                            <Checkbox
+                              label={<ConsentText template={t('signup_terms_agree')} t={t} onOpen={openLegalLink} />}
+                              accessibilityLabel={consentPlainText(t('signup_terms_agree'), { terms: t('legal_terms_link'), privacy: t('legal_privacy_link') })}
+                              checked={agreedToTerms}
+                              onChange={(checked) => {
+                                if (checked && !legalAccepted) return openReader('form')
+                                setAgreedToTerms(checked)
+                                if (checked) clearSignUpError('terms')
+                              }}
+                              invalid={!!signUpErrors.terms}
+                            />
+                            {signUpErrors.terms && (
+                              <AppText accessibilityRole="alert" style={styles.consentError}>{t('signup_termsRequired')}</AppText>
+                            )}
+                            <View style={styles.marketing}>
+                              <Checkbox label={t('signup_marketing_optin')} checked={marketingOptIn} onChange={setMarketingOptIn} />
+                            </View>
                           </View>
-                        </View>
-                        <View style={styles.cta}>
+                          <View style={styles.cta}>
+                            <Button
+                              label={submitting ? t('onb_createAccountBusy') : t('onb_createAccount')}
+                              onPress={handleSignUp}
+                              busy={submitting}
+                              // Always pressable: an incomplete form says what's missing instead of greying out.
+                              disabled={oauthBusy !== null}
+                              large
+                              arrow
+                            />
+                          </View>
+                        </>
+                      ) : (
+                        <>
+                          <TextField
+                            label={t('login_emailLabel')}
+                            icon="mail"
+                            value={email}
+                            onChangeText={setEmail}
+                            autoCapitalize="none"
+                            autoComplete="email"
+                            keyboardType="email-address"
+                            textContentType="emailAddress"
+                            returnKeyType="next"
+                          />
+                          <TextField
+                            label={t('login_passwordLabel')}
+                            icon="lock"
+                            value={password}
+                            onChangeText={setPassword}
+                            secureTextEntry
+                            autoComplete="current-password"
+                            textContentType="password"
+                            returnKeyType="go"
+                            onSubmitEditing={handleSubmit}
+                          />
+                          <View style={styles.actionRow}>
+                            <Checkbox label={t('login_rememberMe')} checked={rememberMe} onChange={setRememberMe} />
+                            <Pressable
+                              accessibilityRole="link"
+                              onPress={() => openWebSheet('/forgot-password')}
+                              hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}
+                              style={styles.pointer}
+                            >
+                              <AppText style={styles.forgotText}>{t('login_forgotLink')}</AppText>
+                            </Pressable>
+                          </View>
                           <Button
-                            label={submitting ? t('onb_createAccountBusy') : t('onb_createAccount')}
-                            onPress={handleSignUp}
+                            label={submitting ? t('login_submitBtnBusy') : t('login_submitBtn')}
+                            onPress={handleSubmit}
                             busy={submitting}
-                            // Always pressable: an incomplete form says what's missing instead of greying out.
-                            disabled={oauthBusy !== null}
+                            disabled={!email || !password || oauthBusy !== null}
                             large
                             arrow
                           />
-                        </View>
-                      </>
-                    ) : (
-                      <>
-                        <TextField
-                          label={t('login_emailLabel')}
-                          showLabel
-                          icon="mail"
-                          value={email}
-                          onChangeText={setEmail}
-                          autoCapitalize="none"
-                          autoComplete="email"
-                          keyboardType="email-address"
-                          textContentType="emailAddress"
-                          returnKeyType="next"
-                        />
-                        <TextField
-                          label={t('login_passwordLabel')}
-                          showLabel
-                          icon="lock"
-                          value={password}
-                          onChangeText={setPassword}
-                          secureTextEntry
-                          autoComplete="current-password"
-                          textContentType="password"
-                          returnKeyType="go"
-                          onSubmitEditing={handleSubmit}
-                        />
-                        <View style={styles.actionRow}>
-                          <Checkbox label={t('login_rememberMe')} checked={rememberMe} onChange={setRememberMe} />
-                          <Pressable
-                            accessibilityRole="link"
-                            onPress={() => openWebSheet('/forgot-password')}
-                            hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}
-                            style={styles.pointer}
-                          >
-                            <AppText style={styles.forgotText}>{t('login_forgotLink')}</AppText>
-                          </Pressable>
-                        </View>
-                        <Button
-                          label={submitting ? t('login_submitBtnBusy') : t('login_submitBtn')}
-                          onPress={handleSubmit}
-                          busy={submitting}
-                          disabled={!email || !password || oauthBusy !== null}
-                          large
-                          arrow
-                        />
-                      </>
-                    )}
+                        </>
+                      )}
+                    </Animated.View>
 
-                    <View style={styles.divider}>
+                    <Animated.View layout={MODE_LAYOUT} style={styles.divider}>
                       <View style={styles.rule} />
                       <AppText style={styles.or}>{t('login_orDivider')}</AppText>
                       <View style={styles.rule} />
-                    </View>
-                    {/* One full-width button per provider, stacked in render order, so VoiceOver and TalkBack follow it. */}
-                    <View style={styles.providerRow}>
-                      {providers.map((provider) =>
-                        provider === 'apple' ? (
-                          <ProviderTile
-                            key={provider}
-                            provider={provider}
-                            label={t(signUp ? 'signup_appleBtn' : 'login_appleBtn')}
-                            busy={oauthBusy === 'apple'}
-                            disabled={busy}
-                            onPress={pressApple}
-                          />
-                        ) : (
-                          <ProviderTile
-                            key={provider}
-                            provider={provider}
-                            label={t(signUp ? 'signup_googleBtn' : 'login_googleBtn')}
-                            busy={oauthBusy === 'google'}
-                            disabled={busy}
-                            onPress={handleGoogle}
-                          />
-                        )
-                      )}
-                    </View>
-                    {/* On both tabs: Google or Apple from either one can create an account. */}
-                    <AppText style={styles.disclosure}>
-                      <ConsentText template={t('auth_google_disclosure')} t={t} onOpen={signUp ? openLegalLink : openWebSheet} />
-                    </AppText>
+                    </Animated.View>
+                    {/* Two equal 48pt buttons side by side, in render order (VoiceOver and TalkBack follow it): the
+                        provider's own name shows, the full localized action is what a screen reader says. Apple keeps
+                        its black fill and is never smaller than Google (Apple HIG). */}
+                    <Animated.View layout={MODE_LAYOUT} style={styles.providerRow}>
+                      {providers.map((provider) => (
+                        <View key={provider} style={styles.providerCell}>
+                          {provider === 'apple' ? (
+                            <ProviderTile
+                              provider={provider}
+                              compact
+                              shortLabel="Apple"
+                              label={t(signUp ? 'signup_appleBtn' : 'login_appleBtn')}
+                              busy={oauthBusy === 'apple'}
+                              disabled={busy}
+                              onPress={pressApple}
+                            />
+                          ) : (
+                            <ProviderTile
+                              provider={provider}
+                              compact
+                              shortLabel="Google"
+                              label={t(signUp ? 'signup_googleBtn' : 'login_googleBtn')}
+                              busy={oauthBusy === 'google'}
+                              disabled={busy}
+                              onPress={handleGoogle}
+                            />
+                          )}
+                        </View>
+                      ))}
+                    </Animated.View>
+
+                    {/* The footer: the Google / Apple disclosure (on both tabs: either can create an account), then the
+                        other tab's link and the accessibility statement on one row. */}
+                    {!pending && (
+                      <Animated.View layout={MODE_LAYOUT} style={[styles.footer, fadeStyle]}>
+                        <AppText style={styles.disclosure}>
+                          <ConsentText template={t('auth_google_disclosure')} t={t} onOpen={signUp ? openLegalLink : openWebSheet} />
+                        </AppText>
+                        <View style={styles.footerRow}>
+                          <View style={styles.footerSwitch}>
+                            <AppText style={styles.muted}>{t(signUp ? 'signup_haveAccount' : 'login_noAccount')}</AppText>
+                            <Pressable accessibilityRole="link" onPress={() => switchMode(signUp ? 'signIn' : 'signUp')} style={[styles.footerLink, styles.pointer]}>
+                              <AppText style={styles.link}>{t(signUp ? 'signup_loginLink' : 'login_signupLink')}</AppText>
+                            </Pressable>
+                          </View>
+                          <Pressable accessibilityRole="link" onPress={() => openWebSheet(`/accessibility?lang=${lang}`)} style={[styles.footerLink, styles.pointer]}>
+                            <AppText style={styles.a11yLinkText}>{t('a11y_title')}</AppText>
+                          </Pressable>
+                        </View>
+                      </Animated.View>
+                    )}
                   </>
                 )}
               </Animated.View>
-            )}
-
-            {!pending && !wizardShown && !restoring && (
-              <Animated.View style={[styles.footer, fadeStyle]}>
-                <AppText style={styles.muted}>{t(signUp ? 'signup_haveAccount' : 'login_noAccount')}</AppText>
-                <Pressable accessibilityRole="link" onPress={() => switchMode(signUp ? 'signIn' : 'signUp')} hitSlop={12} style={styles.pointer}>
-                  <AppText style={styles.link}>{t(signUp ? 'signup_loginLink' : 'login_signupLink')}</AppText>
-                </Pressable>
-              </Animated.View>
-            )}
-            {!pending && !wizardShown && !restoring && (
-              <Pressable accessibilityRole="link" onPress={() => openWebSheet(`/accessibility?lang=${lang}`)} style={styles.a11yLink}>
-                <AppText style={styles.a11yLinkText}>{t('a11y_title')}</AppText>
-              </Pressable>
             )}
           </View>
         </ScrollView>
@@ -878,60 +907,50 @@ export default function LoginScreen() {
           onEnded={handleBackToSignIn}
         />
       )}
-    </SafeAreaView>
+    </View>
   )
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
+  safe: { flex: 1, backgroundColor: canvas.mid },
   flex: { flex: 1 },
-  content: {
-    flexGrow: 1,
-    paddingHorizontal: 20,
-    paddingTop: 8,
-    paddingBottom: 24,
-    // Web: fill the browser viewport and center the column in it.
-    ...webOnly({ minHeight: VIEWPORT_HEIGHT, paddingHorizontal: 24, paddingTop: 20, paddingBottom: 40 }),
-  },
-  // Onboarding: less vertical padding, so each card fits one screen.
-  contentCompact: { paddingTop: 4, paddingBottom: 12, ...webOnly({ paddingTop: 12, paddingBottom: 16 }) },
-  main: {
-    flex: 1,
-    justifyContent: 'center',
-    paddingTop: 16,
-    // Web: one fixed-width column instead of stretching across the viewport.
-    ...webOnly({ width: '100%', maxWidth: 440, alignSelf: 'center', marginHorizontal: 'auto' }),
-  },
-  // Native, 600pt and up: the web build's fixed-width column.
-  boundedColumn: { width: '100%', maxWidth: 440, alignSelf: 'center' },
-  // With the keyboard up, the step sits at the top of the space left above it.
-  mainTop: { justifyContent: 'flex-start', paddingTop: 4 },
-  header: { alignSelf: 'center', marginBottom: 24, ...webOnly({ marginBottom: 28 }) },
+  // A phone: the column runs edge to edge and the sheet reaches the bottom edge (its padding clears the home indicator).
+  content: { flexGrow: 1 },
+  // A tablet, an unfolded foldable or a wide browser window: one 440pt column, the sheet a floating card in it.
+  contentFloating: { justifyContent: 'center', paddingHorizontal: 24, ...webOnly({ minHeight: VIEWPORT_HEIGHT }) },
+  // Onboarding: no header, so the sheet starts just under the status bar.
+  contentCompact: {},
+  main: { flexGrow: 1 },
+  boundedColumn: { flexGrow: 0, width: '100%', maxWidth: 440, alignSelf: 'center', ...webOnly({ marginHorizontal: 'auto' }) },
+  // The compact lockup (LOCKUP_SCALE), with room under it before the sheet.
+  header: { alignSelf: 'center', marginBottom: 20 },
   hidden: { opacity: 0 },
+  // The white sheet over the canvas. Layered shadow lifting it off the blue; boxShadow renders natively on the New
+  // Architecture and on web alike.
   card: {
-    backgroundColor: colors.white,
-    borderRadius: 24,
-    padding: 20,
-    borderWidth: 1,
-    borderColor: colors.border,
-    // Layered: a hairline contact shadow, a soft mid shadow and a wide ambient
-    // one. boxShadow renders natively on the New Architecture and on web alike.
-    boxShadow:
-      '0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 20px -4px rgba(15, 23, 42, 0.06), 0 28px 56px -16px rgba(15, 23, 42, 0.14)',
-    ...webOnly({ width: '100%', maxWidth: 440, alignSelf: 'center', marginHorizontal: 'auto', padding: 32 }),
+    backgroundColor: canvas.sheet,
+    paddingHorizontal: 20,
+    paddingTop: 20,
+    borderCurve: 'continuous',
+    boxShadow: '0 -12px 40px rgba(0, 16, 64, 0.28)',
   },
-  // The card's roomier padding from 600pt (web: 32 from 640px).
-  cardBounded: { padding: 28 },
-  modeSwitch: { marginBottom: 24 },
+  // A phone: rounded top corners, filling the rest of the screen.
+  cardSheet: { flexGrow: 1, borderTopLeftRadius: canvas.sheetRadius, borderTopRightRadius: canvas.sheetRadius },
+  // Wide: a floating card with all four corners rounded.
+  cardFloating: {
+    borderRadius: canvas.sheetRadius,
+    padding: 28,
+    boxShadow: '0 1px 2px rgba(0, 16, 64, 0.10), 0 24px 56px -12px rgba(0, 16, 64, 0.45)',
+    ...webOnly({ padding: 32 }),
+  },
+  modeSwitch: { marginBottom: 16 },
   nameRow: { flexDirection: 'row', gap: 12 },
   nameCell: { flex: 1, minWidth: 0 },
-  cta: { marginTop: 4 },
-  consent: { marginTop: 4, marginBottom: 20 },
+  cta: { marginTop: 0 },
+  consent: { marginTop: 0, marginBottom: 16 },
   consentError: { marginTop: 8, fontSize: 13, fontWeight: '600', color: colors.danger },
   // 24 apart, so the two boxes' hitSlops (12 each way) never overlap.
   marketing: { marginTop: 24 },
-  // Centred in both directions (overrides AppText's reading-side alignment).
-  disclosure: { marginTop: 12, fontSize: 12, lineHeight: 18, color: colors.textMuted, textAlign: 'center' },
   center: { textAlign: 'center' },
   businessNotice: { marginBottom: 16 },
   actionRow: {
@@ -940,18 +959,24 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     gap: 12,
-    marginTop: -2,
-    marginBottom: 24,
+    marginTop: -4,
+    marginBottom: 16,
   },
   forgotText: { fontSize: 13, fontWeight: '700', color: colors.brand },
   pointer: webOnly({ cursor: 'pointer' }),
   link: { fontSize: 14, fontWeight: '700', color: colors.brand },
   muted: { fontSize: 14, color: colors.textMuted },
-  divider: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 18, marginBottom: 14 },
-  providerRow: { flexDirection: 'column', gap: 12, alignSelf: 'stretch' },
+  divider: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 16, marginBottom: 12 },
+  providerRow: { flexDirection: 'row', gap: 12, alignSelf: 'stretch' },
+  providerCell: { flex: 1, minWidth: 0 },
   rule: { flex: 1, height: 1, backgroundColor: colors.border },
   or: { fontSize: 12, fontWeight: '600', color: colors.textFaint, textTransform: 'uppercase' },
-  a11yLink: { alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: 12, marginTop: 4 },
+  footer: { marginTop: 12, alignItems: 'center' },
+  // Centred in both directions (overrides AppText's reading-side alignment).
+  disclosure: { fontSize: 12, lineHeight: 17, color: colors.textMuted, textAlign: 'center' },
+  // The other tab's link and the accessibility statement: one row, wrapping on the narrowest screens; each a 44pt target.
+  footerRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', columnGap: 16, marginTop: 4 },
+  footerSwitch: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  footerLink: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 2 },
   a11yLinkText: { fontSize: 13, color: colors.textMuted, textDecorationLine: 'underline', textAlign: 'center' },
-  footer: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', gap: 6, marginTop: 24 },
 })

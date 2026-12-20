@@ -14,7 +14,7 @@ import Picture, { type SafeImageSource } from './SafeImage'
 import { goBack } from './ScreenHeader'
 import { useLang } from '../i18n/LangProvider'
 import { secureImageUrl } from '../lib/imageSource'
-import { bundledBrandImage } from '../lib/raayonitBrandImages'
+import { bundledBrandImage, badgeLogoLink } from '../lib/raayonitBrandImages'
 import { useLayout } from '../lib/useLayout'
 import { colors } from '../theme'
 
@@ -183,7 +183,8 @@ export function OfferPageLayout({
 
   const edge = Math.max(insets.left, insets.right) * (wide ? 0 : 1) + 10
   const overlap = wide ? 0 : SHEET_OVERLAP
-  const badge = state.badgeLogo ? <MerchantBadge logoUri={secureImageUrl(state.badgeLogo) || state.badgeLogo} height={width < 400 ? 56 : 64} large /> : null
+  const badgeLogo = badgeLogoLink(state.badgeLogo)
+  const badge = badgeLogo ? <MerchantBadge logoUri={badgeLogo} height={width < 400 ? 56 : 64} large /> : null
 
   const hero = (
     <Animated.View style={[styles.hero, { height: heroHeight }, wide && { width: mediaWidth }, heroStyle]}>

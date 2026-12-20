@@ -19,7 +19,7 @@ const FALLBACK_LOGO = require('../../assets/images/raayonit-logo.png') as ImageS
 // (`children`: the category pill, the discount, the heart) carry their own solid
 // backgrounds. The card holds the image's state, as its logo box needs the role too.
 //
-// A Raayonit card (image.ambient) uses a wider rule: only a 1.35-1.85 landscape fills the frame, every other shape sits whole with 16pt of air over the blurred copy (lib/offers/imageFit.ts).
+// A Raayonit card (image.ambient) uses a wider rule: only a 1.38-1.78 landscape (AMBIENT_COVER_MIN_RATIO / MAX_RATIO) fills the frame, and every trimmed graphic and every other shape sits whole with 16pt of air over the blurred copy (lib/offers/imageFit.ts).
 // A landscape photo (ratio 1.2 or more) fills the frame (cover). A square or
 // portrait one is shown whole (contain) in front of a soft blurred copy of itself,
 // so its head and feet are never cut off; the offer screen also lets the frame
@@ -32,7 +32,10 @@ const FALLBACK_LOGO = require('../../assets/images/raayonit-logo.png') as ImageS
 // bitmap is decoded at that small size, so the blur costs about 1/64 of a
 // full-size one and looks the same. It is centred by flexbox and scaled about
 // its centre, so no side is involved and Hebrew needs nothing of its own.
+// Scaled 8.8x, not 8x: 110% of the frame, the same overscan as the web's
+// h-[12.5%] scale-[8.8], so the blur's soft edge never shows inside the frame.
 const BACKDROP_SCALE = 8
+const BACKDROP_ZOOM = 8.8
 
 export default function DealMedia({
   image,
@@ -168,8 +171,8 @@ const styles = StyleSheet.create({
   base: { ...StyleSheet.absoluteFill, backgroundColor: '#F4F6F9' },
   // Layer 0: the blurred copy of a whole photo (web: z-0), an eighth of the frame, centred and scaled up about its centre.
   backdrop: { ...StyleSheet.absoluteFill, zIndex: 0, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
-  backdropSmall: { transform: [{ scale: BACKDROP_SCALE }] },
-  // Layer 1: a soft studio tint over it (web: z-[1] bg-[#F4F6F9]/50).
+  backdropSmall: { transform: [{ scale: BACKDROP_ZOOM }] },
+  // Layer 1: a soft studio tint over it (web: z-[1] bg-[#F4F6F9]/45).
   studio: { ...StyleSheet.absoluteFill, zIndex: 1, backgroundColor: 'rgba(244, 246, 249, 0.45)' },
   // Layer 2: the crisp photo, no blurRadius (web: z-[2]).
   photo: { ...StyleSheet.absoluteFill, width: '100%', height: '100%', zIndex: 2 },

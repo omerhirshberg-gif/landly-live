@@ -1,3 +1,4 @@
+import { createContext, useContext, type ReactNode } from 'react'
 import { StyleSheet, type ViewStyle } from 'react-native'
 import Animated, { useAnimatedProps, type SharedValue } from 'react-native-reanimated'
 import Svg, { ClipPath, Defs, G, LinearGradient, Path, Rect, Stop } from 'react-native-svg'
@@ -7,11 +8,26 @@ import { webOnly } from '../lib/webStyles'
 const VIEWBOX = `0 0 ${EMBLEM_VIEWBOX.width} ${EMBLEM_VIEWBOX.height}`
 type Part = typeof STAR
 
+/** 'brand': the two blues, on light surfaces. 'onDark': white and a soft ice, on the entry screens' blue canvas (BrandCanvas.tsx). */
+export type EmblemTone = 'brand' | 'onDark'
+export const EMBLEM_ON_DARK = { light: '#FFFFFF', dark: '#C9DAFF' }
+const ToneContext = createContext<EmblemTone>('brand')
+
+/** Every emblem layer inside takes `tone`'s colours (the splash, login and lock logos draw on the blue canvas). */
+export function EmblemToneProvider({ tone, children }: { tone: EmblemTone; children: ReactNode }) {
+  return <ToneContext.Provider value={tone}>{children}</ToneContext.Provider>
+}
+
+function useEmblemColors() {
+  return useContext(ToneContext) === 'onDark' ? EMBLEM_ON_DARK : EMBLEM_COLORS
+}
+
 function PartPaths({ part }: { part: Part }) {
+  const colors = useEmblemColors()
   return (
     <>
-      <Path d={part.light} fill={EMBLEM_COLORS.light} fillRule="evenodd" />
-      <Path d={part.dark} fill={EMBLEM_COLORS.dark} fillRule="evenodd" />
+      <Path d={part.light} fill={colors.light} fillRule="evenodd" />
+      <Path d={part.dark} fill={colors.dark} fillRule="evenodd" />
     </>
   )
 }
@@ -54,10 +70,11 @@ export function BaseLayer() {
 
 /** Part A as a thin outline, drawn before the fill arrives. */
 export function BaseOutlineLayer() {
+  const colors = useEmblemColors()
   return (
     <Layer>
       {[STAR.light, ARCH.light].map((d) => (
-        <Path key={d.slice(0, 24)} d={d} fill="none" stroke={EMBLEM_COLORS.light} strokeWidth={5} strokeLinejoin="round" />
+        <Path key={d.slice(0, 24)} d={d} fill="none" stroke={colors.light} strokeWidth={5} strokeLinejoin="round" />
       ))}
     </Layer>
   )

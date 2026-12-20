@@ -66,7 +66,9 @@ describe('web auth intro', () => {
 
   it('glows softly behind the emblem, peaking with the shine and settling faint', () => {
     expect(readFileSync('components/auth/entrance/BrandHero.tsx', 'utf8')).toContain('<span aria-hidden="true" className={styles.glow} />')
-    expect(css).toMatch(/\.glow \{[^}]*radial-gradient\(closest-side, rgba\(0, 56, 184, 0\.1\), rgba\(0, 56, 184, 0\)\);[^}]*opacity: 0\.4;/)
+    // Brand blue by default; white on the blue canvas (--glow-color, set on .heroSlot and .brandPanel).
+    expect(css).toMatch(/\.glow \{[^}]*radial-gradient\(closest-side, var\(--glow-color, rgba\(0, 56, 184, 0\.1\)\), transparent\);[^}]*opacity: 0\.4;/)
+    expect(css).toMatch(/\.heroSlot,\s*\.brandPanel \{[^}]*--glow-color: rgba\(255, 255, 255, 0\.16\);/)
     expect(css).toContain('animation: landlyGlow calc(var(--t-shine) + var(--t-shine-ms)) var(--ease-in-out) both;')
     expect(css).toContain('100% { opacity: 0.4; transform: scale(1); }')
   })

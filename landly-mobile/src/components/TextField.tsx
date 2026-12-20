@@ -108,6 +108,9 @@ export default function TextField({
           placeholder={showLabel ? undefined : label}
           placeholderTextColor={HINT_COLOR}
           accessibilityLabel={label}
+          // One line always: a long email scrolls sideways inside the box (never wraps or grows the field), in either direction.
+          multiline={false}
+          numberOfLines={1}
           {...props}
           aria-invalid={!!error || undefined}
           accessibilityHint={error ?? props.accessibilityHint}

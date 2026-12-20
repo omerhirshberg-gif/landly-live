@@ -1,5 +1,9 @@
 // The centred crop of a width × height image to `aspect` (width / height),
 // and the size it's scaled down to so its longer edge is at most `maxEdge`.
+// An offer's photo is NOT cropped by default: compressImage passes the photo's
+// own ratio, so the whole picture is kept and only scaled down; the 16:9 crop
+// (BANNER_ASPECT) applies only when the admin picks "Crop to 16:9" in
+// ImageUploadField.
 // Pure, for the browser compressor and the unit tests. (Avatars use the
 // square case through lib/avatar/avatar.ts coverCrop, which the Expo picker
 // shares.) Business logos are never cropped: containedSquare fits the whole
@@ -7,7 +11,7 @@
 // is ever upscaled: a small source stays its own size (and the admin is told
 // it may look soft), except a vector, which is drawn at the full size.
 
-/** Offer banners: 16:9, the shape of the perk page's hero. */
+/** The optional banner crop the admin may choose: 16:9, the shape of the perk page's hero (the default keeps the photo's own shape). */
 export const BANNER_ASPECT = 16 / 9
 /** A desktop detail hero (~1200 CSS px) at 2x; a phone at 430pt @3x needs 1290. */
 export const BANNER_MAX_EDGE = 2400

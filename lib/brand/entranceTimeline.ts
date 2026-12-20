@@ -92,6 +92,10 @@ export const FROM = {
 
 // The form card: rises on ENTRANCE_SPRING while fading in over CARD_FADE_MS.
 export const CARD_DELAY_MS = 60
+// The website's split layout (desktop, and an unfolded foldable): the logo plays in the brand panel, beside the form,
+// so the card doesn't wait for it; it comes in this soon after arrival instead (entrance.module.css). Phones and the
+// app keep the sequence above, where the logo plays in the card's own column.
+export const SPLIT_CARD_DELAY_MS = 140
 export const CARD_FADE_MS = 520
 
 /** Damped-spring position at time `t` (s), from 0 to a target of 1, starting at rest. */
