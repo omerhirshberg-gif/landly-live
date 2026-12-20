@@ -157,19 +157,23 @@ describe('lock screen wiring', () => {
     expect(glyph).toContain('duration: reduced ? 0 : LIT_MS')
   })
 
-  it('lays the lock screen out open, top to bottom: brand, glyph, greeting, last sign-in, actions', async () => {
+  it('lays the lock screen out split like the login screen, top to bottom: brand, glyph, greeting, last sign-in, actions', async () => {
     const lock = await readFile('landly-mobile/src/auth/AppLock.tsx', 'utf8')
     const overlay = lock.slice(lock.indexOf('export function AppLockOverlay'))
-    const order = ['<BrandLockup scale={LOCKUP_SCALE} />', '<BiometricGlyph', '<LockGreeting lockedAt={lockedAt} />', '{lastLine', "t('applock_unlock')", "t('applock_passwordInstead')"]
+    const order = ['<BrandCanvas />', '<BrandLockup scale={LOCKUP_SCALE} tone="onDark" />', '<BiometricGlyph', '<LockGreeting lockedAt={lockedAt} />', '{lastLine', "t('applock_unlock')", "t('applock_passwordInstead')"]
     const at = order.map((part) => overlay.indexOf(part))
     expect(at.every((i) => i > -1)).toBe(true)
     expect([...at].sort((a, b) => a - b)).toEqual(at)
     // No card, no reassurance row; the emblem is about 1.6x the old 52pt mark.
     expect(overlay).not.toMatch(/styles\.card|protectedWith|name="shield"/)
     const hero = await readFile('landly-mobile/src/components/BrandHero.tsx', 'utf8')
-    // A 120pt emblem: about 1.46x the earlier 82pt header.
-    expect(hero).toContain('export const LOCKUP_SCALE = 120 / EMBLEM.width')
-    expect(lock).toContain('paddingTop: insets.top + 36')
+    // The compact header lockup the login screen shares (a 56pt emblem), in the same spot under the top inset.
+    expect(hero).toContain('export const LOCKUP_SCALE = 0.5')
+    expect(lock).toContain('paddingTop: insets.top + 12')
+    // The blue band holds the brand and the frosted hub; the white sheet the greeting and the actions.
+    expect(overlay).toContain('tone="onDark"')
+    expect(overlay.indexOf('style={styles.hub}')).toBeLessThan(overlay.indexOf('styles.sheet'))
+    expect(overlay.indexOf('styles.sheet')).toBeLessThan(overlay.indexOf('<LockGreeting'))
   })
 
   it('gives the unlock button an exact 50px height', async () => {

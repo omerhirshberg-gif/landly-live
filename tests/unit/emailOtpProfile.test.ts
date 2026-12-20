@@ -85,7 +85,7 @@ describe('web profile form structure', () => {
   it('isolates the address as LTR in the Edit profile box', () => {
     const src = read('components/profile/ProfileSection.tsx')
     expect(src).toMatch(/const emailBox = \([\s\S]*?<bdi dir="ltr">\{email\}<\/bdi>/)
-    expect(read('landly-mobile/src/app/(tabs)/profile.tsx')).toContain('<AppText ltr style={styles.emailBoxValue}>{email}</AppText>')
+    expect(read('landly-mobile/src/app/(tabs)/profile.tsx')).toContain('<AppText ltr numberOfLines={1} ellipsizeMode="middle" style={styles.emailBoxValue}>{email}</AppText>')
   })
 })
 

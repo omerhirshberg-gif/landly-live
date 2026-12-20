@@ -1,7 +1,7 @@
 'use client'
 
 import EmailTypoHint from '@/components/forms/EmailTypoHint'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { browserLocalPersistence, browserSessionPersistence, setPersistence, signOut } from 'firebase/auth'
@@ -320,7 +320,26 @@ export default function AuthScreen({ initialMode }: { initialMode: Mode }) {
     else router.push(destination())
   }
 
+  // Switching Sign In / Sign Up: the form's height glides from the old to the new (everything under it follows)
+  // and the new fields fade in, instead of snapping (Expo: login.tsx MODE_LAYOUT / MODE_IN). Reduced motion: no glide.
+  const formRef = useRef<HTMLDivElement>(null)
+  const formHeightBefore = useRef<number | null>(null)
+  const [modeSwitched, setModeSwitched] = useState(false)
+  useLayoutEffect(() => {
+    const el = formRef.current
+    const from = formHeightBefore.current
+    formHeightBefore.current = null
+    if (!el || from === null || typeof el.animate !== 'function') return
+    const to = el.offsetHeight
+    if (Math.abs(from - to) < 1 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    el.animate([{ height: `${from}px`, overflow: 'clip' }, { height: `${to}px`, overflow: 'clip' }], { duration: 320, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' })
+  }, [mode])
+
   const switchMode = (next: Mode) => {
+    if (next !== mode) {
+      formHeightBefore.current = formRef.current?.offsetHeight ?? null
+      setModeSwitched(true)
+    }
     setMode(next)
     setError(null)
     setVerifiedNotice(false)
@@ -638,7 +657,7 @@ export default function AuthScreen({ initialMode }: { initialMode: Mode }) {
   const signUp = mode === 'signUp'
   const busy = submitting || oauthBusy !== null || passkeyBusy
   const divider = (
-    <div className="flex items-center gap-3 mt-[18px] mb-3.5">
+    <div className="flex items-center gap-3 mt-4 mb-3 lg:mt-3 lg:mb-2.5">
       <div className="h-px flex-1 bg-slate-200" />
       <span className="text-xs font-semibold text-slate-500 uppercase">{t('login_orDivider')}</span>
       <div className="h-px flex-1 bg-slate-200" />
@@ -663,6 +682,8 @@ export default function AuthScreen({ initialMode }: { initialMode: Mode }) {
       <ProviderTile
         key={provider}
         provider={provider}
+        compact
+        shortLabel={provider === 'apple' ? 'Apple' : 'Google'}
         label={t(provider === 'apple' ? (signUp ? 'signup_appleBtn' : 'login_appleBtn') : signUp ? 'signup_googleBtn' : 'login_googleBtn')}
         busy={oauthBusy === provider}
         disabled={busy}
@@ -710,7 +731,7 @@ export default function AuthScreen({ initialMode }: { initialMode: Mode }) {
                 ]}
                 value={mode}
                 onChange={switchMode}
-                className="mb-6"
+                className="mb-4 lg:mb-3"
               />
 
               {error && (
@@ -729,13 +750,13 @@ export default function AuthScreen({ initialMode }: { initialMode: Mode }) {
                 <BusinessAccountNotice message={t('login_businessAccountError')} linkLabel={t('login_businessAccountLink')} />
               )}
 
+              <div ref={formRef} key={mode} className={`${styles.fields} ${modeSwitched ? styles.modeIn : ''}`}>
               {signUp ? (
                 <form noValidate onSubmit={handleSignUp}>
                   {/* Side by side from 360px up, stacked on the narrowest phones. */}
                   <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-x-3">
                     <TextField
                       label={t('onb_firstNameLabel')}
-                      showLabel
                       icon="user"
                       value={firstName}
                       ref={(el) => {
@@ -755,7 +776,6 @@ export default function AuthScreen({ initialMode }: { initialMode: Mode }) {
                     />
                     <TextField
                       label={t('onb_lastNameLabel')}
-                      showLabel
                       value={lastName}
                       ref={(el) => {
                         signUpRefs.current.lastName = el
@@ -775,7 +795,6 @@ export default function AuthScreen({ initialMode }: { initialMode: Mode }) {
                   </div>
                   <TextField
                     label={t('signup_emailLabel')}
-                    showLabel
                     icon="mail"
                     type="email"
                     value={email}
@@ -805,6 +824,11 @@ export default function AuthScreen({ initialMode }: { initialMode: Mode }) {
                     }}
                     className="-mt-2 mb-3"
                   />
+                  {/* Desktop: the password pair side by side (like the name row), the checklist spanning both underneath;
+                      each field's own error stays under it, in its column. The DOM order (create, checklist, confirm)
+                      is the phone's stacked order and the focus order; grid columns mirror in Hebrew. */}
+                  <div className="lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-3">
+                  <div className="lg:col-start-1 lg:row-start-1 min-w-0">
                   <TextField
                     label={t('onb_createPasswordLabel')}
                     showLabel
@@ -834,7 +858,11 @@ export default function AuthScreen({ initialMode }: { initialMode: Mode }) {
                     autoComplete="new-password"
                     enterKeyHint="next"
                   />
-                  <PasswordRequirements password={password} visible={passwordFocused} />
+                  </div>
+                  <div className="lg:col-span-2 lg:row-start-2">
+                    <PasswordRequirements password={password} visible={passwordFocused} />
+                  </div>
+                  <div className="lg:col-start-2 lg:row-start-1 min-w-0">
                   <TextField
                     label={t('onb_confirmPasswordLabel')}
                     showLabel
@@ -854,8 +882,10 @@ export default function AuthScreen({ initialMode }: { initialMode: Mode }) {
                     autoComplete="new-password"
                     enterKeyHint="go"
                   />
+                  </div>
+                  </div>
 
-                  <div ref={termsRef} className="mt-1 mb-5">
+                  <div ref={termsRef} className={`mb-4 ${styles.consents}`}>
                     <Checkbox
                       label={<span className="leading-5"><ConsentText template={t('signup_terms_agree')} t={t} onOpen={openLegalLink} /></span>}
                       checked={agreedToTerms}
@@ -872,8 +902,9 @@ export default function AuthScreen({ initialMode }: { initialMode: Mode }) {
                         {t('signup_termsRequired')}
                       </p>
                     )}
-                    {/* 24px apart, so the two boxes' padded hit areas never overlap. */}
-                    <div className="mt-6">
+                    {/* 24px apart (12px on desktop, where each box's padded hit area is 6px: entrance.module.css
+                        .consents), so the two boxes' hit areas never overlap. */}
+                    <div className="mt-6 lg:mt-3">
                       <Checkbox
                         label={<span className="leading-5">{t('signup_marketing_optin')}</span>}
                         checked={marketingOptIn}
@@ -899,7 +930,6 @@ export default function AuthScreen({ initialMode }: { initialMode: Mode }) {
                   {/* "webauthn" last, so the browser offers saved passkeys in this field's suggestions. */}
                   <TextField
                     label={t('login_emailLabel')}
-                    showLabel
                     icon="mail"
                     type="email"
                     value={email}
@@ -910,7 +940,6 @@ export default function AuthScreen({ initialMode }: { initialMode: Mode }) {
                   />
                   <TextField
                     label={t('login_passwordLabel')}
-                    showLabel
                     icon="lock"
                     type="password"
                     value={password}
@@ -919,7 +948,7 @@ export default function AuthScreen({ initialMode }: { initialMode: Mode }) {
                     enterKeyHint="go"
                   />
 
-                  <div className="flex flex-wrap items-center justify-between gap-3 -mt-0.5 mb-6">
+                  <div className="flex flex-wrap items-center justify-between gap-3 -mt-1 mb-4">
                     <Checkbox label={t('login_rememberMe')} checked={rememberMe} onChange={setRememberMe} />
                     <Link href="/forgot-password" className="py-3 -my-3 text-meta font-bold text-brand hover:underline">
                       {t('login_forgotLink')}
@@ -936,6 +965,7 @@ export default function AuthScreen({ initialMode }: { initialMode: Mode }) {
                   />
                 </form>
               )}
+              </div>
 
               {divider}
               {inAppNotice && (
@@ -946,38 +976,42 @@ export default function AuthScreen({ initialMode }: { initialMode: Mode }) {
                   </button>
                 </Notice>
               )}
-              {/* Ordered in the DOM, not visually, so focus and screen readers follow what's on screen. */}
-              <ProviderRow>{providers.map(providerTile)}</ProviderRow>
+              {/* Ordered in the DOM, not visually, so focus and screen readers follow what's on screen: Apple and Google
+                  as two equal 48px buttons side by side (Apple keeps its black fill, never smaller than Google), the
+                  passkey full width under them. */}
+              <ProviderRow>
+                <div className="grid grid-cols-2 gap-3">{providers.filter((p) => p !== 'passkey').map(providerTile)}</div>
+                {providers.includes('passkey') && providerTile('passkey')}
+              </ProviderRow>
               {!signUp && passkeyFailures >= PASSKEY_TROUBLE_AFTER && (
                 <p role="status" className="mt-2 text-center text-meta font-semibold text-slate-500">
                   {t('login_passkeyTrouble')}
                 </p>
               )}
-              {/* On both tabs: Google or Apple from either one can create an account. */}
-              <p className="mt-3 text-center text-xs leading-5 text-slate-500">
+              {/* The footer: the Google / Apple disclosure (on both tabs: either can create an account), then the other
+                  tab's link and the accessibility statement on one row, each a 44px target. */}
+              <p className="mt-3 text-center text-xs leading-[17px] text-slate-500">
                 <ConsentText template={t('auth_google_disclosure')} t={t} onOpen={signUp ? openLegalLink : undefined} />
               </p>
+              {!pending && (
+                <div className="mt-1 flex flex-wrap items-center justify-center gap-x-4 lg:mt-0.5 lg:gap-x-3">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="text-sm text-slate-500">{t(signUp ? 'signup_haveAccount' : 'login_noAccount')}</span>
+                    <button
+                      type="button"
+                      onClick={() => switchMode(signUp ? 'signIn' : 'signUp')}
+                      className="inline-flex min-h-11 items-center text-sm font-bold text-brand cursor-pointer hover:underline"
+                    >
+                      {t(signUp ? 'signup_loginLink' : 'login_signupLink')}
+                    </button>
+                  </span>
+                  <a href="/accessibility" className="inline-flex min-h-11 items-center text-[13px] text-slate-500 underline underline-offset-4 hover:text-brand">{t('a11y_title')}</a>
+                </div>
+              )}
             </>
           )}
         </div>
 
-        {!pending && !onboarding && !finishingOAuth && (
-          <div className={`${styles.chrome} flex flex-wrap items-center justify-center gap-1.5 mt-6`}>
-            <span className="text-sm text-slate-500">{t(signUp ? 'signup_haveAccount' : 'login_noAccount')}</span>
-            <button
-              type="button"
-              onClick={() => switchMode(signUp ? 'signIn' : 'signUp')}
-              className="py-3 -my-3 text-sm font-bold text-brand cursor-pointer hover:underline"
-            >
-              {t(signUp ? 'signup_loginLink' : 'login_signupLink')}
-            </button>
-          </div>
-        )}
-        {!pending && !onboarding && !finishingOAuth && (
-          <div className={`${styles.chrome} flex justify-center mt-3`}>
-            <a href="/accessibility" className="inline-flex min-h-11 items-center px-3 text-xs text-slate-500 underline underline-offset-4 hover:text-brand">{t('a11y_title')}</a>
-          </div>
-        )}
       </main>
       {reader && (
         <LegalReaderDialog

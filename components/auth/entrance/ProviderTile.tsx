@@ -1,6 +1,7 @@
 'use client'
 
 import type { AuthProvider } from '@/lib/auth/appleDevice'
+import styles from './entrance.module.css'
 
 // A full-width sign-in provider button in the auth screen's ProviderRow:
 // as wide as the primary button (the large button's 52px, 14px corners).
@@ -63,10 +64,20 @@ export default function ProviderTile({
   busyLabel,
   busy = false,
   disabled = false,
+  compact = false,
+  shortLabel,
   onClick,
 }: {
   provider: AuthProvider
+  /** The full action ("Continue with Apple"): the visible label, or with `compact` the accessible name. */
   label: string
+  /**
+   * Half of a side-by-side pair (Expo: ProviderTile compact): 48px tall, a short label ("Apple", "Google", the
+   * provider's own name in every language, so it never truncates) on the button's exact centre, the logo 8px
+   * before it (entrance.module.css .providerCompact).
+   */
+  compact?: boolean
+  shortLabel?: string
   /** Read out instead of `label` while busy (the passkey's "Waiting for your device…"). */
   busyLabel?: string
   busy?: boolean
@@ -79,18 +90,23 @@ export default function ProviderTile({
       onClick={onClick}
       disabled={disabled || busy}
       aria-busy={busy || undefined}
+      aria-label={compact ? label : undefined}
       data-provider={provider}
       // The busy tile stays at full strength (its spinner is the feedback); the others dim.
-      className={`relative flex w-full shrink-0 items-center justify-center h-[52px] rounded-[14px] border px-[52px] text-[16px] font-bold tracking-[-0.01em] select-none cursor-pointer transition-[transform,translate,scale,background-color,box-shadow] duration-150 ease-out active:enabled:scale-[0.97] [@media(hover:hover)]:hover:enabled:-translate-y-px [@media(hover:hover)]:hover:enabled:shadow-[0_6px_18px_-8px_rgba(15,23,42,0.35)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 ${SKINS[provider]} ${disabled && !busy ? 'opacity-60 cursor-not-allowed' : ''}`}
+      className={`relative flex w-full min-w-0 shrink-0 items-center justify-center ${compact ? `h-12 ${styles.providerCompact}` : 'h-[52px] px-[52px] max-[399px]:px-[46px] max-[399px]:text-[15px]'} rounded-[14px] border text-[16px] font-bold tracking-[-0.01em] select-none cursor-pointer transition-[transform,translate,scale,background-color,box-shadow] duration-150 ease-out active:enabled:scale-[0.97] [@media(hover:hover)]:hover:enabled:-translate-y-px [@media(hover:hover)]:hover:enabled:shadow-[0_6px_18px_-8px_rgba(15,23,42,0.35)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 ${SKINS[provider]} ${disabled && !busy ? 'opacity-60 cursor-not-allowed' : ''}`}
     >
-      <span aria-hidden="true" className="absolute start-[18px] flex h-[22px] w-[22px] items-center justify-center">
+      <span aria-hidden="true" className={`${compact ? styles.providerSlot : 'absolute start-[18px] h-[22px] w-[22px]'} flex shrink-0 items-center justify-center`}>
         {busy ? (
           <span className={`h-[18px] w-[18px] rounded-full border-2 border-r-transparent animate-spin ${provider === 'apple' ? 'border-white' : 'border-brand'}`} />
         ) : (
           PROVIDER_ICONS[provider]
         )}
       </span>
-      <span className="truncate">{busy && busyLabel ? busyLabel : label}</span>
+      {/* A full-width label too long for a narrow phone (the passkey's in French or Spanish at 360px) wraps to two
+          balanced lines inside the 52px tile rather than being cut off. */}
+      <span className={compact ? 'min-w-0 truncate' : 'min-w-0 text-center leading-[1.2] [text-wrap:balance]'} aria-hidden={compact || undefined}>{compact ? (shortLabel ?? label) : busy && busyLabel ? busyLabel : label}</span>
+      {/* The logo's invisible counterweight, as wide as its slot, so the label sits on the button's exact centre. */}
+      {compact && <span aria-hidden="true" className={styles.providerSlot} />}
     </button>
   )
 }

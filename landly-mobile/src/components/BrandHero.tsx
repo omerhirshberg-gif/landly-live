@@ -13,7 +13,8 @@ import Animated, {
 } from 'react-native-reanimated'
 import Svg, { Defs, Path, RadialGradient, Rect, Stop } from 'react-native-svg'
 import { scheduleOnRN } from 'react-native-worklets'
-import { ArrowLayer, BaseLayer, BaseOutlineLayer, ShineLayer, StaticEmblem } from './Emblem'
+import { ArrowLayer, BaseLayer, BaseOutlineLayer, EmblemToneProvider, ShineLayer, StaticEmblem, type EmblemTone } from './Emblem'
+import { canvas } from '../theme'
 import { EMBLEM_AXIS_X, EMBLEM_VIEWBOX } from '@shared/brand/emblemPaths'
 import { WORDMARK_COLOR, WORDMARK_PATH, WORDMARK_VIEWBOX } from '@shared/brand/wordmarkPath'
 import { ARROW_SPRING, CURVES, FROM, T } from '@shared/brand/entranceTimeline'
@@ -38,8 +39,11 @@ const SLOGAN_HEIGHT = 14
 const SLOGAN_TRACKING = 3.2
 /** The emblem and wordmark without the slogan: what the app lock's header shows, scaled. */
 export const LOCKUP_HEIGHT = EMBLEM.height + WORDMARK_GAP + WORDMARK.height
-/** The app lock's header lockup: the hero at this scale (a 120pt emblem, a little larger than the splash's 112). */
-export const LOCKUP_SCALE = 120 / EMBLEM.width
+/**
+ * The entry screens' compact header lockup (Sign in / Sign up and the app lock share one spot, so the splash
+ * logo glides onto the same place whichever screen is under it): the hero at half size, a 56pt emblem.
+ */
+export const LOCKUP_SCALE = 0.5
 export const HERO = { width: 240, height: LOCKUP_HEIGHT + GAP + SLOGAN_HEIGHT }
 
 const EASE_OUT = Easing.bezier(...CURVES.easeOut)
@@ -54,11 +58,16 @@ const GLOW = 200
 const GLOW_REST = 0.4
 const GLOW_TOTAL = T.shine + T.shineMs
 
+/** The brand ink on light surfaces, white on the blue canvas. */
+const inkFor = (tone: EmblemTone) => (tone === 'onDark' ? canvas.ink : WORDMARK_COLOR)
+/** The logo's soft light: brand blue on light surfaces, white on the blue canvas. */
+const glowFor = (tone: EmblemTone) => (tone === 'onDark' ? { color: '#FFFFFF', opacity: 0.16 } : { color: '#0038B8', opacity: 0.1 })
+
 /** The vector "GoLandly" wordmark (also the lock screen's, under its emblem). */
-export function Wordmark({ width, height, style }: { width: number; height: number; style?: StyleProp<ViewStyle> }) {
+export function Wordmark({ width, height, style, tone = 'brand' }: { width: number; height: number; style?: StyleProp<ViewStyle>; tone?: EmblemTone }) {
   return (
     <Svg viewBox={WORDMARK_VB} width={width} height={height} style={style}>
-      <Path d={WORDMARK_PATH} fill={WORDMARK_COLOR} />
+      <Path d={WORDMARK_PATH} fill={inkFor(tone)} />
     </Svg>
   )
 }
@@ -72,9 +81,11 @@ export function Wordmark({ width, height, style }: { width: number; height: numb
  * every size is the hero's times `scale`, glow included, so the splash logo
  * gliding in at that scale lands on it exactly.
  */
-export function BrandLockup({ scale }: { scale: number }) {
+export function BrandLockup({ scale, tone = 'brand' }: { scale: number; tone?: EmblemTone }) {
   const glow = GLOW * scale
+  const light = glowFor(tone)
   return (
+    <EmblemToneProvider tone={tone}>
     <View style={{ width: HERO.width * scale, height: LOCKUP_HEIGHT * scale, alignItems: 'center' }}>
       <View style={{ width: EMBLEM.width * scale, height: EMBLEM.height * scale, left: EMBLEM_SHIFT * scale }}>
         <View
@@ -87,8 +98,8 @@ export function BrandLockup({ scale }: { scale: number }) {
           <Svg width={glow} height={glow}>
             <Defs>
               <RadialGradient id="landlyLockupGlow" cx="50%" cy="50%" r="50%">
-                <Stop offset="0" stopColor="#0038B8" stopOpacity={0.1} />
-                <Stop offset="1" stopColor="#0038B8" stopOpacity={0} />
+                <Stop offset="0" stopColor={light.color} stopOpacity={light.opacity} />
+                <Stop offset="1" stopColor={light.color} stopOpacity={0} />
               </RadialGradient>
             </Defs>
             <Rect width={glow} height={glow} fill="url(#landlyLockupGlow)" />
@@ -96,8 +107,9 @@ export function BrandLockup({ scale }: { scale: number }) {
         </View>
         <StaticEmblem />
       </View>
-      <Wordmark width={WORDMARK.width * scale} height={WORDMARK.height * scale} style={{ marginTop: WORDMARK_GAP * scale }} />
+      <Wordmark tone={tone} width={WORDMARK.width * scale} height={WORDMARK.height * scale} style={{ marginTop: WORDMARK_GAP * scale }} />
     </View>
+    </EmblemToneProvider>
   )
 }
 
@@ -109,7 +121,10 @@ export default memo(function BrandHero({
   go = true,
   onIntroDone,
   sloganFade,
+  tone = 'brand',
 }: {
+  /** 'onDark': white marks on the entry screens' blue canvas (the splash). */
+  tone?: EmblemTone
   intro?: boolean
   /** Holds the staged intro at 0% until true, so it plays from its first frame once the screen is visible. */
   go?: boolean
@@ -182,7 +197,9 @@ export default memo(function BrandHero({
   const sloganStyle = useAnimatedStyle(() => ({ opacity: slogan.get() * (sloganFade ? sloganFade.get() : 1) }))
   const glowStyle = useAnimatedStyle(() => ({ opacity: glow.get(), transform: [{ scale: glowScale.get() }] }))
 
+  const light = glowFor(tone)
   return (
+    <EmblemToneProvider tone={tone}>
     <Animated.View
       style={[styles.hero, wholeStyle]}
       accessible
@@ -194,8 +211,8 @@ export default memo(function BrandHero({
           <Svg width={GLOW} height={GLOW}>
             <Defs>
               <RadialGradient id="landlyGlow" cx="50%" cy="50%" r="50%">
-                <Stop offset="0" stopColor="#0038B8" stopOpacity={0.1} />
-                <Stop offset="1" stopColor="#0038B8" stopOpacity={0} />
+                <Stop offset="0" stopColor={light.color} stopOpacity={light.opacity} />
+                <Stop offset="1" stopColor={light.color} stopOpacity={0} />
               </RadialGradient>
             </Defs>
             <Rect width={GLOW} height={GLOW} fill="url(#landlyGlow)" />
@@ -223,14 +240,15 @@ export default memo(function BrandHero({
       </View>
 
       <Animated.View style={wordmarkStyle}>
-        <Wordmark width={WORDMARK.width} height={WORDMARK.height} style={styles.wordmark} />
+        <Wordmark tone={tone} width={WORDMARK.width} height={WORDMARK.height} style={styles.wordmark} />
       </Animated.View>
       <Animated.View style={sloganStyle}>
-        <Text style={styles.slogan} allowFontScaling={false} numberOfLines={1}>
+        <Text style={[styles.slogan, tone === 'onDark' && styles.sloganOnDark]} allowFontScaling={false} numberOfLines={1}>
           LIFESTYLE & GROWTH
         </Text>
       </Animated.View>
     </Animated.View>
+    </EmblemToneProvider>
   )
 })
 
@@ -256,4 +274,5 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     writingDirection: 'ltr',
   },
+  sloganOnDark: { color: canvas.inkMuted },
 })

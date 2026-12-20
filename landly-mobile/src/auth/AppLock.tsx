@@ -1,10 +1,9 @@
 import { unregisterPushBeforeSignOut } from '../lib/push/pushDevice'
 import { createContext, memo, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
-import { AppState, Pressable, StyleSheet, View, type AppStateStatus, type ViewStyle } from 'react-native'
+import { AppState, Pressable, StyleSheet, View, useWindowDimensions, type AppStateStatus, type StyleProp, type ViewStyle } from 'react-native'
 import Animated, { Easing, Extrapolation, interpolate, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated'
 import { scheduleOnRN } from 'react-native-worklets'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg'
 import { signOut } from 'firebase/auth'
 import { appLockOn, DEFAULT_APP_LOCK_DELAY, entryExpired, isLongerDelay, shouldRelock, type AppLockDelay } from '@shared/auth/appLockPolicy'
 import { formatLastEntry, greetingKey, greetingPeriod, resolveLastEntry } from '@shared/auth/greeting'
@@ -17,16 +16,17 @@ import { useMemberProfile } from '@shared/firebase/useMemberProfile'
 import type { TranslationKey } from '@shared/i18n/translations'
 import AppText from '../components/AppText'
 import BiometricGlyph from '../components/BiometricGlyph'
+import BrandCanvas from '../components/BrandCanvas'
 import { BrandLockup, LOCKUP_SCALE } from '../components/BrandHero'
 import Button from '../components/Button'
-import { StaticEmblem } from '../components/Emblem'
+import { EmblemToneProvider, StaticEmblem } from '../components/Emblem'
 import { useEntrance } from '../components/Entrance'
 import { LOCK_RISE_PROGRESS } from '../lib/splashMotion'
 import Notice from '../components/Notice'
 import { useLang } from '../i18n/LangProvider'
 import { impact, success as successHaptic } from '../lib/haptics'
 import { webOnly } from '../lib/webStyles'
-import { colors } from '../theme'
+import { canvas, colors } from '../theme'
 import {
   APP_LOCK_SUPPORTED,
   authenticate,
@@ -392,6 +392,8 @@ export function AppLockOverlay({ settled }: { settled: boolean }) {
   const reduced = useReducedMotion()
   const { phase, setLockRect, landed } = useEntrance()
   const lockupRef = useRef<View>(null)
+  // A tablet or an unfolded foldable: the sheet floats as a card instead of reaching the bottom edge.
+  const wide = useWindowDimensions().width >= 600
 
   // Locked, or under the privacy cover: Android's back button does nothing (it would pop the
   // screens underneath, or leave the app, around the lock).
@@ -431,8 +433,11 @@ export function AppLockOverlay({ settled }: { settled: boolean }) {
     // (wordless, never English text first).
     return (
       <View style={[StyleSheet.absoluteFill, styles.cover]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <BrandCanvas />
         <View style={styles.coverMark}>
-          <StaticEmblem />
+          <EmblemToneProvider tone="onDark">
+            <StaticEmblem />
+          </EmblemToneProvider>
         </View>
       </View>
     )
@@ -462,10 +467,11 @@ export function AppLockOverlay({ settled }: { settled: boolean }) {
       accessibilityElementsHidden={leaving}
       importantForAccessibility={leaving ? 'no-hide-descendants' : 'auto'}
     >
-      <AmbientGlow />
-      <View style={[styles.screen, { paddingTop: insets.top + 36, paddingBottom: insets.bottom + 16, paddingLeft: insets.left + 24, paddingRight: insets.right + 24 }]}>
-        <View style={styles.column}>
-          {/* Top: the brand, where the splash logo lands (shown once the splash is gone). */}
+      {/* The entry screens' shared blue canvas (the splash fades off this same surface). */}
+      <BrandCanvas />
+      <View style={styles.screen}>
+        {/* The blue band: the brand where the splash logo lands (the login screen's header spot), then the hub. */}
+        <View style={[styles.band, { paddingTop: insets.top + 12, paddingLeft: insets.left + 24, paddingRight: insets.right + 24 }]}>
           <View
             ref={lockupRef}
             collapsable={false}
@@ -476,32 +482,43 @@ export function AppLockOverlay({ settled }: { settled: boolean }) {
             accessibilityLabel="GoLandly"
           >
             <Animated.View style={lockupStyle}>
-              <BrandLockup scale={LOCKUP_SCALE} />
+              <BrandLockup scale={LOCKUP_SCALE} tone="onDark" />
             </Animated.View>
           </View>
 
-          {/* Centre: the hub, the greeting and when the member last came in. */}
-          <Rise reduced={reduced} style={styles.middle}>
+          <Rise reduced={reduced} style={styles.hub}>
             <BiometricGlyph
               kind={kind}
+              tone="onDark"
               pulsing={promptOpen}
               breathing={settled}
               onPress={unlock}
               label={t('applock_glyphLabel').replace('{method}', method)}
             />
-            <LockGreeting lockedAt={lockedAt} />
-            {lastLine && <AppText style={styles.lastEntry}>{lastLine}</AppText>}
-          </Rise>
-
-          {/* Bottom: unlock, then the password route. */}
-          <Rise reduced={reduced} style={styles.actions}>
-            {exhausted && <Notice message={t('applock_tooMany')} />}
-            <Button label={t('applock_unlock')} onPress={unlockTapped} busy={promptOpen} height={50} />
-            <Pressable onPress={signInWithPasswordInstead} accessibilityRole="button" style={styles.link} hitSlop={8}>
-              <AppText style={styles.linkText}>{t('applock_passwordInstead')}</AppText>
-            </Pressable>
           </Rise>
         </View>
+
+        {/* The white sheet: the greeting, when the member last came in, unlock, then the password route. */}
+        <Rise reduced={reduced}
+          style={[
+            styles.sheet,
+            wide
+              ? [styles.sheetFloating, { marginBottom: insets.bottom + 24 }]
+              : { paddingBottom: insets.bottom + 16, paddingLeft: insets.left + 24, paddingRight: insets.right + 24 },
+          ]}
+        >
+          <View style={styles.sheetColumn}>
+            <LockGreeting lockedAt={lockedAt} />
+            {lastLine && <AppText style={styles.lastEntry}>{lastLine}</AppText>}
+            <View style={styles.actions}>
+              {exhausted && <Notice message={t('applock_tooMany')} />}
+              <Button label={t('applock_unlock')} onPress={unlockTapped} busy={promptOpen} height={50} />
+              <Pressable onPress={signInWithPasswordInstead} accessibilityRole="button" style={styles.link} hitSlop={8}>
+                <AppText style={styles.linkText}>{t('applock_passwordInstead')}</AppText>
+              </Pressable>
+            </View>
+          </View>
+        </Rise>
       </View>
     </Animated.View>
   )
@@ -512,7 +529,7 @@ export function AppLockOverlay({ settled }: { settled: boolean }) {
 // the UI thread; shown in full once the splash has landed or crossfaded
 // (`landed`), so it's already in place whenever the lock engages later.
 // Reduced motion: no travel, it only fades with the crossfade.
-function Rise({ reduced, style, children }: { reduced: boolean; style: ViewStyle; children: ReactNode }) {
+function Rise({ reduced, style, children }: { reduced: boolean; style: StyleProp<ViewStyle>; children: ReactNode }) {
   const { glide, landed } = useEntrance()
   const riseStyle = useAnimatedStyle(() => {
     const shown = Math.max(interpolate(glide.get(), LOCK_RISE_PROGRESS, [0, 1], Extrapolation.CLAMP), landed.get())
@@ -538,43 +555,31 @@ const LockGreeting = memo(function LockGreeting({ lockedAt }: { lockedAt: Date |
   )
 })
 
-// A soft brand light behind the lockup at the top; the hub carries its own
-// (BiometricGlyph.tsx). A radial gradient, as React Native has no blur
-// filter; static and symmetric, so RTL needs nothing.
-const GLOW_HIGH = 360
-
-function AmbientGlow() {
-  return (
-    <View pointerEvents="none" style={styles.glowLayer}>
-      <Svg width={GLOW_HIGH} height={GLOW_HIGH} style={styles.glowHigh}>
-        <Defs>
-          <RadialGradient id="landlyLockGlowHigh" cx="50%" cy="50%" r="50%">
-            <Stop offset="0" stopColor="#0066ff" stopOpacity={0.08} />
-            <Stop offset="1" stopColor="#0066ff" stopOpacity={0} />
-          </RadialGradient>
-        </Defs>
-        <Rect width={GLOW_HIGH} height={GLOW_HIGH} fill="url(#landlyLockGlowHigh)" />
-      </Svg>
-    </View>
-  )
-}
-
 const styles = StyleSheet.create({
-  cover: { backgroundColor: colors.background, alignItems: 'center', justifyContent: 'center', zIndex: 1000 },
+  cover: { backgroundColor: canvas.mid, alignItems: 'center', justifyContent: 'center', zIndex: 1000 },
   coverMark: { width: 72, height: 69 },
-  lock: { backgroundColor: colors.background, zIndex: 1000 },
-  // Full-bleed: brand at the top, the hub and greeting in the middle, the
-  // actions at the bottom (a 420px column on wide web windows).
-  screen: { flex: 1, paddingHorizontal: 24, alignItems: 'center' },
-  column: { flex: 1, width: '100%', maxWidth: 420 },
-  // Room below the larger lockup before the hub's glow begins.
-  brand: { alignItems: 'center', marginBottom: 16 },
-  middle: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 24 },
-  greeting: { fontSize: 28, lineHeight: 36, fontWeight: '700', letterSpacing: -0.3, color: colors.heading, textAlign: 'center', marginTop: 24 },
+  lock: { backgroundColor: canvas.mid, zIndex: 1000 },
+  // Split like the login screen: the blue band above (brand, hub), the white sheet below (greeting, actions).
+  screen: { flex: 1 },
+  band: { flex: 1, alignItems: 'center' },
+  // The compact lockup, in the login header's spot (splashMotion.ts lockupTarget).
+  brand: { alignItems: 'center', marginBottom: 8 },
+  hub: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 16 },
+  sheet: {
+    backgroundColor: canvas.sheet,
+    borderTopLeftRadius: canvas.sheetRadius,
+    borderTopRightRadius: canvas.sheetRadius,
+    borderCurve: 'continuous',
+    paddingTop: 28,
+    alignItems: 'center',
+    boxShadow: '0 -12px 40px rgba(0, 16, 64, 0.28)',
+  },
+  // Wide: a floating card in a 440pt column.
+  sheetFloating: { alignSelf: 'center', width: '100%', maxWidth: 440, borderRadius: canvas.sheetRadius, paddingHorizontal: 28, paddingBottom: 24 },
+  sheetColumn: { width: '100%', maxWidth: 420 },
+  greeting: { fontSize: 26, lineHeight: 34, fontWeight: '700', letterSpacing: -0.3, color: colors.heading, textAlign: 'center' },
   lastEntry: { fontSize: 14, lineHeight: 20, color: colors.textMuted, textAlign: 'center', marginTop: 6, fontVariant: ['tabular-nums'] },
-  actions: { gap: 8 },
-  glowLayer: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center' },
-  glowHigh: { position: 'absolute', top: -140 },
-  link: { alignSelf: 'center', paddingVertical: 10, paddingHorizontal: 12, ...webOnly({ cursor: 'pointer' }) },
+  actions: { gap: 8, marginTop: 24 },
+  link: { alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: 12, ...webOnly({ cursor: 'pointer' }) },
   linkText: { fontSize: 15, fontWeight: '600', color: colors.brand, textAlign: 'center' },
 })

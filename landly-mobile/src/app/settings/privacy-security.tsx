@@ -168,7 +168,7 @@ function SignInMethod({ user }: { user: User }) {
         )}
         <View style={styles.deviceText}>
           <AppText style={styles.value}>{t(title)}</AppText>
-          {!!user.email && <AppText ltr style={styles.email}>{user.email}</AppText>}
+          {!!user.email && <AppText ltr numberOfLines={1} ellipsizeMode="middle" style={styles.email}>{user.email}</AppText>}
         </View>
       </View>
       {note && <AppText style={styles.note}>{t(note)}</AppText>}

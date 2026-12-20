@@ -63,7 +63,8 @@ export default function BrandHero({ mode }: { mode: EntranceMode }) {
       </div>
 
       <svg viewBox={WORDMARK_VB} className={styles.wordmark} shapeRendering="geometricPrecision" aria-hidden="true" focusable="false">
-        <path d={WORDMARK_PATH} fill={WORDMARK_COLOR} />
+        {/* The brand ink, or white on the blue canvas (--wordmark-ink, entrance.module.css). */}
+        <path d={WORDMARK_PATH} fill={WORDMARK_COLOR} style={{ fill: `var(--wordmark-ink, ${WORDMARK_COLOR})` }} />
       </svg>
       <span className={styles.slogan}>LIFESTYLE &amp; GROWTH</span>
     </div>

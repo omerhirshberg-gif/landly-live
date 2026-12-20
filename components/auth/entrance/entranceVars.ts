@@ -4,6 +4,7 @@ import {
   CARD_DELAY_MS,
   CARD_FADE_MS,
   CURVES,
+  SPLIT_CARD_DELAY_MS,
   ENTRANCE_SPRING,
   FROM,
   SPLASH_HOLD_MS,
@@ -49,6 +50,7 @@ export const ENTRANCE_VARS = {
   '--t-hold': ms(SPLASH_HOLD_MS),
   '--t-reduced': ms(T.reducedMs),
   '--card-delay-base': ms(CARD_DELAY_MS),
+  '--card-delay-split': ms(SPLIT_CARD_DELAY_MS),
   '--card-fade-ms': ms(CARD_FADE_MS),
 
   '--from-base-scale': String(FROM.baseScale),

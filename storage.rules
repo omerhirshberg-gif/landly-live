@@ -1,6 +1,7 @@
 rules_version = '2';
 
-// Firebase Storage holds three things:
+// Firebase Storage holds these (every other path, e.g. offers/ or
+// businesses/, falls to the catch-all deny at the end; nothing uses them):
 //  - member avatars, written by the web uploader
 //    (components/profile/AvatarUploader.tsx) and the Expo picker
 //    (landly-mobile/src/components/AvatarPicker.tsx) through uploadAvatar in
@@ -11,6 +12,10 @@ rules_version = '2';
 //    Auth), so no client may write them.
 //  - business logos, uploaded the same way (/api/admin/uploads, kind=logo)
 //    and shown in the perk cards' rounded badge (PNG or JPEG); likewise admin-only writes.
+//    The route decodes and re-encodes every upload server-side before storing it.
+//  - merchants' onboarding documents (merchantDocs/), MASAV payout files
+//    (payouts/) and WhatsApp support media (whatsapp_media/, caught by the
+//    final deny): written and read only by the Admin SDK, never a client.
 service firebase.storage {
   match /b/{bucket}/o {
 

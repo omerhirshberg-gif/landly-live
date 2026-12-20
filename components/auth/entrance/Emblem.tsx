@@ -10,11 +10,16 @@ import styles from './entrance.module.css'
 const VIEWBOX = `0 0 ${EMBLEM_VIEWBOX.width} ${EMBLEM_VIEWBOX.height}`
 type Part = typeof STAR
 
+// The two blues by default; a surface can repaint the mark through CSS custom properties: the auth screen's blue
+// canvas (entrance.module.css .heroSlot, .brandPanel) sets white and a soft ice (Expo: Emblem.tsx EMBLEM_ON_DARK).
+const LIGHT_FILL: CSSProperties = { fill: `var(--emblem-light, ${EMBLEM_COLORS.light})` }
+const DARK_FILL: CSSProperties = { fill: `var(--emblem-dark, ${EMBLEM_COLORS.dark})` }
+
 function PartPaths({ part }: { part: Part }) {
   return (
     <>
-      <path d={part.light} fill={EMBLEM_COLORS.light} fillRule="evenodd" />
-      <path d={part.dark} fill={EMBLEM_COLORS.dark} fillRule="evenodd" />
+      <path d={part.light} fill={EMBLEM_COLORS.light} style={LIGHT_FILL} fillRule="evenodd" />
+      <path d={part.dark} fill={EMBLEM_COLORS.dark} style={DARK_FILL} fillRule="evenodd" />
     </>
   )
 }
@@ -52,7 +57,7 @@ export function BaseOutlineLayer() {
   return (
     <Layer>
       {[STAR.light, ARCH.light].map((d) => (
-        <path key={d.slice(0, 24)} d={d} fill="none" stroke={EMBLEM_COLORS.light} strokeWidth={5} strokeLinejoin="round" />
+        <path key={d.slice(0, 24)} d={d} fill="none" stroke={EMBLEM_COLORS.light} style={{ stroke: `var(--emblem-light, ${EMBLEM_COLORS.light})` }} strokeWidth={5} strokeLinejoin="round" />
       ))}
     </Layer>
   )
