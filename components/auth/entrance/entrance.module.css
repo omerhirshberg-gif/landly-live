@@ -128,6 +128,13 @@
   box-shadow: 0 -12px 40px rgba(0, 16, 64, 0.28);
 }
 
+/* Sign In / Sign Up (not the wizard): a column, so the sheet's flexible gaps (AuthScreen.tsx) can share out the
+   height a phone leaves under the form. The floating card (below) hugs its content, and each gap is its min. */
+.cardStack {
+  display: flex;
+  flex-direction: column;
+}
+
 /* Switching Sign In / Sign Up: the incoming fields fade in (AuthScreen.tsx glides the height). */
 .modeIn {
   animation: landlyFadeIn 180ms var(--ease-out) both;
@@ -567,8 +574,7 @@
   .fields :global(.mb-4) {
     margin-bottom: 12px;
   }
-  /* The legal checkboxes, 12px apart (AuthScreen): each box's hit area reaches 6px past its text, never under
-     the other's, and never under 44px tall. */
+  /* The Terms checkbox (AuthScreen): its hit area reaches 6px past its text and is never under 44px tall. */
   .consents label {
     min-height: 44px;
     padding-block: 6px;

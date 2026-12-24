@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { cleanTermsText, dedupeTerms, termKey } from '@/lib/offers/dedupeTerms'
+import { cleanTermsText, dedupeTerms, termKey, splitTermLine } from '@/lib/offers/dedupeTerms'
 import { localizeText } from '@/lib/i18n/contentTranslation'
 import { groupListing, parseListingRows, parseListingSections } from '@/lib/inventory/raayonitListing'
 import { parseNetworkPage } from '@/lib/inventory/raayonitCatalog'
@@ -90,7 +90,8 @@ describe('cleaning the stored offers', () => {
   it('the bundled snapshot carries no invented default and no repeated line', () => {
     const { brands } = JSON.parse(readFileSync('lib/inventory/raayonitCatalog.snapshot.json', 'utf8')) as { brands: { nameHe: string; restrictions: string[] }[] }
     expect(brands.filter((b) => b.restrictions.length === 1 && b.restrictions[0] === BLURB)).toEqual([])
-    expect(brands.filter((b) => dedupeTerms(b.restrictions).length !== b.restrictions.length)).toEqual([])
+    // Raayonit's own notes can hold two conditions on one line ("… - …"); the helpers split those, so a repeat is counted per condition.
+    expect(brands.filter((b) => dedupeTerms(b.restrictions).length !== b.restrictions.flatMap(splitTermLine).length).map((b) => b.nameHe)).toEqual([])
     expect(brands.find((b) => b.nameHe === 'אווזי')?.restrictions ?? []).toEqual([])
   })
   it('the sync and the cleanup script use the same helpers, and the script is dry by default and refuses production', () => {

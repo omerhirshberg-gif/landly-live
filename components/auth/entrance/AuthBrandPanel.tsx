@@ -17,6 +17,7 @@ const ONBOARDING_TITLES: Record<OnboardingStep, TranslationKey> = {
   persona: 'onb_panel_persona',
   origin: 'onb_panel_origin',
   phone: 'onb_panel_phone',
+  updates: 'onb_panel_updates',
   notifications: 'onb_panel_notifications',
   done: 'onb_panel_done',
 }

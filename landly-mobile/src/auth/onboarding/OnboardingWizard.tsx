@@ -11,6 +11,8 @@ import { getAuthErrorMessage } from '@shared/firebase/authErrors'
 import { confirmPhoneVerified, useLiveUserDocument } from '@shared/firebase/useLiveUserDocument'
 import { completeOnboardingProfile } from '@shared/firebase/users'
 import { requestConsentRecord } from '@shared/auth/requestConsentRecord'
+import { requestMarketingPreference } from '@shared/account/marketingPreferenceClient'
+import { invalidateMemberProfile } from '@shared/firebase/useMemberProfile'
 import { legalReviewed, markLegalReviewed } from '@shared/legal/legalReview'
 import { requestWelcomeEmail } from '@shared/auth/requestWelcomeEmail'
 import { useAuth } from '@shared/firebase/useAuth'
@@ -20,6 +22,7 @@ import { pushRowState, type PushRowState } from '@shared/push/pushPreference'
 import { readNotificationPermission } from '../../lib/push/notificationPermission'
 import { enablePush, isPushRegistered } from '../../lib/push/pushDevice'
 import NotificationsStep from './NotificationsStep'
+import UpdatesStep from './UpdatesStep'
 import AppText from '../../components/AppText'
 import Button from '../../components/Button'
 import CountryOfOriginList from '../../components/CountryOfOriginList'
@@ -46,7 +49,7 @@ import { FADE_CSS, rise, SILK_CSS, stepEntering, stepExiting } from './motion'
 
 type WizardData = Omit<OnboardingDraft, 'step'>
 
-const EMPTY_DATA: WizardData = { customerType: '', customerTypeOther: '', countryOfOrigin: '', country: DEFAULT_COUNTRY, phone: '', phoneSkipped: false, verifiedPhone: '' }
+const EMPTY_DATA: WizardData = { customerType: '', customerTypeOther: '', countryOfOrigin: '', country: DEFAULT_COUNTRY, phone: '', phoneSkipped: false, verifiedPhone: '', marketingOptIn: false }
 
 type FieldErrors = Partial<Record<'customerType' | 'countryOfOrigin' | 'phone', string>>
 
@@ -55,6 +58,7 @@ const TITLES: Partial<Record<OnboardingStep, { title: TranslationKey; subtitle: 
   persona: { title: 'onb_persona_title', subtitle: 'onb_persona_subtitle' },
   origin: { title: 'onb_origin_title', subtitle: 'onb_origin_subtitle' },
   phone: { title: 'onb_phone_title', subtitle: 'onb_phone_subtitle' },
+  updates: { title: 'onb_updates_title', subtitle: 'onb_updates_subtitle' },
   notifications: { title: 'onb_notif_title', subtitle: 'onb_notif_subtitle' },
 }
 
@@ -67,7 +71,8 @@ const STAGE_PAD_Y = 12
 
 // Post-sign-in onboarding (native counterpart of components/auth/onboarding/
 // OnboardingWizard.tsx): welcome, language, persona, country of origin,
-// WhatsApp number, notifications (only while push is on for this deployment) and a celebration, one card at a time. It only runs for a
+// WhatsApp number, the optional marketing email opt-in (unticked), notifications (only while push is on for this
+// deployment) and a celebration, one card at a time. It only runs for a
 // signed-in, verified member who hasn't finished it — the sign-in gate stays
 // closed (`onboarding`) until "Let's explore" — so the answers are saved with
 // a single update when the last card before the celebration is left. Step order:
@@ -101,7 +106,7 @@ export default function OnboardingWizard({
   const keyboardVisible = useKeyboardVisible()
   const { height } = useWindowDimensions()
   const compact = keyboardVisible || height < SHORT_SCREEN
-  const [step, setStep] = useState<OnboardingStep>(draft?.step === 'notifications' ? 'phone' : draft?.step ?? 'welcome')
+  const [step, setStep] = useState<OnboardingStep>(draft?.step === 'notifications' ? 'updates' : draft?.step ?? 'welcome')
   // Set first, so the current card re-renders with the right `exiting` before
   // the step changes (an unmounting view keeps the props of its last render).
   const [nav, setNav] = useState<{ target: OnboardingStep; dir: 1 | -1 } | null>(null)
@@ -116,6 +121,7 @@ export default function OnboardingWizard({
           phone: draft.phone,
           phoneSkipped: draft.phoneSkipped,
           verifiedPhone: draft.verifiedPhone,
+          marketingOptIn: draft.marketingOptIn,
         }
       : EMPTY_DATA
   )
@@ -323,6 +329,10 @@ export default function OnboardingWizard({
         preferredLanguage: lang,
         notificationsOptIn,
       })
+      // The updates card's tick, kept with its time and source server-side (users/{uid} rules keep that record
+      // server-only). Nothing is sent without one: a new account is already opted out. A failed save never holds
+      // up setup; the member can still turn it on in Settings > Notifications.
+      if (data.marketingOptIn && (await requestMarketingPreference(() => user.getIdToken(), true, API_BASE_URL, 'onboarding'))) invalidateMemberProfile(user.uid)
       saveOnboardingDraft(uid, null)
       // Not awaited: the welcome email never holds up the celebration card.
       void requestWelcomeEmail(() => user.getIdToken(), API_BASE_URL)
@@ -454,6 +464,13 @@ export default function OnboardingWizard({
             {({ pressed }) => <AppText style={[styles.skipText, pressed && styles.skipPressed]}>{t('onb_phone_skip')}</AppText>}
           </Pressable>
         </View>,
+      ]
+    }
+    if (step === 'updates') {
+      return [
+        intro,
+        <UpdatesStep key="body" checked={data.marketingOptIn} onChange={(v) => set('marketingOptIn', v)} />,
+        <View key="actions">{continueButton}</View>,
       ]
     }
     if (step === 'notifications') {

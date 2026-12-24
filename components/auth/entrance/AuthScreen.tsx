@@ -178,8 +178,6 @@ export default function AuthScreen({ initialMode }: { initialMode: Mode }) {
   // happens next: 'form' creates the account if the form is complete, 'view' only closes. Null: closed.
   const [legalAccepted, setLegalAccepted] = useState(false)
   const [reader, setReader] = useState<{ intent: 'form' | 'view' | 'google' | 'apple'; step: LegalStep } | null>(null)
-  // Optional and unticked by default (Israeli Spam Law / GDPR consent).
-  const [marketingOptIn, setMarketingOptIn] = useState(false)
   const [passwordFocused, setPasswordFocused] = useState(false)
   const { user, loading: authLoading, onboardingComplete, setOnboardingComplete } = useAuth()
   // Signed in, but onboarding isn't finished: the card becomes the wizard,
@@ -450,7 +448,7 @@ export default function AuthScreen({ initialMode }: { initialMode: Mode }) {
     markLegalReviewed()
     setSubmitting(true)
     try {
-      const result = await signUpCustomer({ firstName, lastName, agreedToTerms: true, marketingOptIn, legalReviewed: true }, email.trim(), password, lang)
+      const result = await signUpCustomer({ firstName, lastName, agreedToTerms: true, legalReviewed: true }, email.trim(), password, lang)
       setPending({ variant: 'signup', email: result.email, idToken: result.idToken, send: result.send })
     } catch (err) {
       showAuthError(err)
@@ -657,7 +655,7 @@ export default function AuthScreen({ initialMode }: { initialMode: Mode }) {
   const signUp = mode === 'signUp'
   const busy = submitting || oauthBusy !== null || passkeyBusy
   const divider = (
-    <div className="flex items-center gap-3 mt-4 mb-3 lg:mt-3 lg:mb-2.5">
+    <div className="flex items-center gap-3">
       <div className="h-px flex-1 bg-slate-200" />
       <span className="text-xs font-semibold text-slate-500 uppercase">{t('login_orDivider')}</span>
       <div className="h-px flex-1 bg-slate-200" />
@@ -714,7 +712,7 @@ export default function AuthScreen({ initialMode }: { initialMode: Mode }) {
           <BrandHero mode={shown} />
         </div>
 
-        <div className={styles.card}>
+        <div className={`${styles.card} ${!finishingOAuth && !wizard ? styles.cardStack : ''}`}>
           {finishingOAuth ? (
             <div role="status" aria-live="polite" className="flex flex-col items-center gap-4 py-10 text-center">
               <span aria-hidden="true" className="h-8 w-8 rounded-full border-[3px] border-brand border-r-transparent animate-spin" />
@@ -731,8 +729,11 @@ export default function AuthScreen({ initialMode }: { initialMode: Mode }) {
                 ]}
                 value={mode}
                 onChange={switchMode}
-                className="mb-4 lg:mb-3"
               />
+              {/* The sheet's gaps (Expo: login.tsx SheetGap). Every gap above the footer is fixed on both tabs, so the first
+                  field sits at the same offset under the tabs and Sign In shares Sign Up's rhythm. Only the gap above
+                  the footer grows: the spare height collects there, above the bottom-anchored accessibility link. */}
+              <div aria-hidden="true" className="shrink-0 grow-0 h-4 lg:h-3" />
 
               {error && (
                 <Notice>
@@ -902,15 +903,8 @@ export default function AuthScreen({ initialMode }: { initialMode: Mode }) {
                         {t('signup_termsRequired')}
                       </p>
                     )}
-                    {/* 24px apart (12px on desktop, where each box's padded hit area is 6px: entrance.module.css
-                        .consents), so the two boxes' hit areas never overlap. */}
-                    <div className="mt-6 lg:mt-3">
-                      <Checkbox
-                        label={<span className="leading-5">{t('signup_marketing_optin')}</span>}
-                        checked={marketingOptIn}
-                        onChange={setMarketingOptIn}
-                      />
-                    </div>
+                    {/* The optional marketing email opt-in is not asked here: it has its own unticked card in setup
+                        (OnboardingWizard 'updates'), apart from the mandatory Terms consent. */}
                   </div>
 
                   <div>
@@ -967,7 +961,9 @@ export default function AuthScreen({ initialMode }: { initialMode: Mode }) {
               )}
               </div>
 
+              <div aria-hidden="true" className="shrink-0 grow-0 h-4 lg:h-3" />
               {divider}
+              <div aria-hidden="true" className="shrink-0 grow-0 h-3 lg:h-2.5" />
               {inAppNotice && (
                 <Notice tone="info">
                   <p>{t(inAppNotice === 'apple' ? 'auth_inAppBrowser_appleBody' : 'auth_inAppBrowser_body')}</p>
@@ -988,23 +984,15 @@ export default function AuthScreen({ initialMode }: { initialMode: Mode }) {
                   {t('login_passkeyTrouble')}
                 </p>
               )}
-              {/* The footer: the Google / Apple disclosure (on both tabs: either can create an account), then the other
-                  tab's link and the accessibility statement on one row, each a 44px target. */}
-              <p className="mt-3 text-center text-xs leading-[17px] text-slate-500">
+              {/* The footer, the same on both tabs: the Google / Apple disclosure (either can create an account), then the
+                  accessibility statement, a 44px target. No "Sign up" / "Sign in" prompt: the segmented control above
+                  switches tabs. */}
+              <div aria-hidden="true" className="shrink-0 grow-[1.5] basis-0 min-h-3" />
+              <p className="text-center text-xs leading-[17px] text-slate-500">
                 <ConsentText template={t('auth_google_disclosure')} t={t} onOpen={signUp ? openLegalLink : undefined} />
               </p>
               {!pending && (
-                <div className="mt-1 flex flex-wrap items-center justify-center gap-x-4 lg:mt-0.5 lg:gap-x-3">
-                  <span className="inline-flex items-center gap-1.5">
-                    <span className="text-sm text-slate-500">{t(signUp ? 'signup_haveAccount' : 'login_noAccount')}</span>
-                    <button
-                      type="button"
-                      onClick={() => switchMode(signUp ? 'signIn' : 'signUp')}
-                      className="inline-flex min-h-11 items-center text-sm font-bold text-brand cursor-pointer hover:underline"
-                    >
-                      {t(signUp ? 'signup_loginLink' : 'login_signupLink')}
-                    </button>
-                  </span>
+                <div className="mt-1 flex items-center justify-center lg:mt-0.5">
                   <a href="/accessibility" className="inline-flex min-h-11 items-center text-[13px] text-slate-500 underline underline-offset-4 hover:text-brand">{t('a11y_title')}</a>
                 </div>
               )}

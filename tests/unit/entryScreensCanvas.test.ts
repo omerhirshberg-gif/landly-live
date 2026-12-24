@@ -47,12 +47,18 @@ describe('the entry screens share one brand canvas', () => {
     const login = app('app/(auth)/login.tsx')
     expect(login).not.toContain('<BrandHero')
     expect(login).toContain("providerRow: { flexDirection: 'row', gap: 12, alignSelf: 'stretch' }")
-    // The disclosure, the other tab's link and the accessibility statement are one footer in the sheet, 44pt targets.
+    // The disclosure and the accessibility statement are one footer in the sheet, the link a 44pt target.
     const footer = login.slice(login.indexOf('style={[styles.footer, fadeStyle]}'))
     expect(footer.indexOf("t('auth_google_disclosure')")).toBeLessThan(footer.indexOf("t('a11y_title')"))
     expect(login).toContain("footerLink: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 2 }")
-    // The legal checkboxes and the confirm password field stay.
-    for (const key of ["t('signup_terms_agree')", "t('signup_marketing_optin')", "t('onb_confirmPasswordLabel')"]) expect(login, key).toContain(key)
+    // The Terms checkbox and the confirm password field stay; the marketing opt-in moved to setup's updates card.
+    for (const key of ["t('signup_terms_agree')", "t('onb_confirmPasswordLabel')"]) expect(login, key).toContain(key)
+    expect(login).not.toContain("t('signup_marketing_optin')")
+    // Neither tab has an "Already have an account?" / "Don't have an account?" prompt: the segmented control switches tabs.
+    for (const key of ["t('signup_haveAccount')", "t('login_noAccount')", "t('login_signupLink')"]) {
+      expect(login, key).not.toContain(key)
+      expect(read('components/auth/entrance/AuthScreen.tsx'), key).not.toContain(key)
+    }
   })
 
   it('glides the form on a mode switch instead of snapping, and Reduce Motion skips it', () => {
@@ -87,13 +93,16 @@ describe('the desktop split fits Sign In and Sign Up in a 1440 x 900 window, in 
     expect(css).toMatch(/@media \(min-width: 1280px\) \{\s*\.card \{\s*padding: 36px 44px;/)
   })
 
-  it('packs the form tighter on desktop only, keeping every 44px target and both legal checkboxes', () => {
+  it('packs the form tighter on desktop only, keeping every 44px target and the Terms checkbox', () => {
     expect(css).toMatch(/\.fields :global\(\.mb-4\) \{\s*margin-bottom: 12px;/)
     expect(css).toMatch(/\.consents label \{\s*min-height: 44px;\s*padding-block: 6px;\s*margin-block: -6px;/)
-    // 12px apart on desktop = twice the 6px hit-area reach, so the two boxes' targets never overlap; 24px on phones.
-    expect(web).toContain('<div className="mt-6 lg:mt-3">')
-    expect(web).toContain('className="mb-4 lg:mb-3"')
-    for (const key of ["t('signup_terms_agree')", "t('signup_marketing_optin')", "t('onb_confirmPasswordLabel')", "t('a11y_title')"]) expect(web, key).toContain(key)
+    // The segmented control's 16px gap (12px on desktop) is the floor of the sheet's first flexible gap.
+    expect(web).toContain('<div aria-hidden="true" className="shrink-0 grow-0 h-4 lg:h-3" />')
+    expect(css).toMatch(/\.cardStack \{\s*display: flex;\s*flex-direction: column;/)
+    for (const key of ["t('signup_terms_agree')", "t('onb_confirmPasswordLabel')", "t('a11y_title')"]) expect(web, key).toContain(key)
+    // The marketing opt-in lives in setup now, and neither tab has an "Already have" / "Don't have an account?" row.
+    expect(web).not.toContain("t('signup_marketing_optin')")
+    expect(web).not.toContain("t('signup_haveAccount')")
   })
 
   it('tightens laptop windows and keeps the brand panel, with its step list, in view', () => {
