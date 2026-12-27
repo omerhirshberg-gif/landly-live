@@ -20,7 +20,7 @@ export default memo(function RaayonitCategoryRail({ title, offers, hasMore, onSh
     <View style={styles.rail}>
       {divider && <View style={styles.divider} />}
       <SectionHeader title={title} action={hasMore ? t('filter_show_all') : undefined} onAction={hasMore ? onShowAll : undefined} />
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} showsVerticalScrollIndicator={false} style={{ marginLeft: -paddingLeft, marginRight: -paddingRight }}
+      <ScrollView horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false} showsVerticalScrollIndicator={false} style={{ marginLeft: -paddingLeft, marginRight: -paddingRight }}
         contentContainerStyle={[styles.row, { paddingLeft, paddingRight }]}>
         {offers.map((o) => <View key={o.id} style={{ width: cardWidth }}><ChainTile offer={o} footerWidth={footerWidth} /></View>)}
       </ScrollView>

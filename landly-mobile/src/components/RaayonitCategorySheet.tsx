@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { clearModalTicket, rememberModalTicket } from '../lib/raayonitModalMemory'
-import {Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native'
+import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native'
 import type { OfferDocument } from '@shared/firebase/offers'
 import { isolateLtr } from '@shared/home/superShowcase'
 import { normalizeQuery } from '@shared/perks/perksFilter'
@@ -13,6 +13,7 @@ import AppText from './AppText'
 import ChainTile from './ChainTile'
 import { cardFooterWidth } from '@shared/offers/cardFooter'
 import LineIcon from './LineIcon'
+import RaayonitSearchField from './RaayonitSearchField'
 import SwipeSheet, { SheetScrollView } from './SwipeSheet'
 import { useLang } from '../i18n/LangProvider'
 import { webOnly } from '../lib/webStyles'
@@ -22,7 +23,7 @@ import { colors } from '../theme'
 // name and count, a close button, the search, a compact Kashrut control (All / Kosher / Kosher Mehadrin) and the venues in a two-column grid
 // (wider windows get more columns). Kashrut is the hub's own filter when the hub passes `onKashrutChange`, else this list's alone.
 export default function RaayonitCategorySheet({ title, offers, onClose: onExited, id, initialQuery = '', initialSub = 'all', kashrut: hubKashrut, onKashrutChange }: { title: string; offers: OfferDocument[]; onClose: () => void; /** The hub's Kashrut filter and where a change goes (the hub's rows and count follow it). */ kashrut?: KashrutFilter; onKashrutChange?: (k: KashrutFilter) => void; /** The row this list belongs to: with `initialQuery` and `initialSub`, what a tapped business leaves behind so coming back reopens the list as it was. */ id?: string; initialQuery?: string; initialSub?: string }) {
-  const { t, lang, isRtl } = useLang()
+  const { t, lang } = useLang()
   // The owner unmounts this sheet; it asks first so the exit (a swipe, the scrim, the close button) plays before it goes.
   const [open, setOpen] = useState(true)
   // Closing the list for good (X, scrim, swipe) forgets it; tapping a business leaves a ticket (id + search) before the sheet goes, so Back reopens it.
@@ -54,10 +55,7 @@ export default function RaayonitCategorySheet({ title, offers, onClose: onExited
           <LineIcon name="close" size={20} color={colors.textMuted} strokeWidth={2} />
         </Pressable>
       </View>
-      <View style={styles.search}>
-        <LineIcon name="search" size={16} color={colors.textFaint} strokeWidth={2} />
-        <TextInput value={query} onChangeText={setQuery} placeholder={t('raayonit_search_business')} placeholderTextColor={colors.textFaint} style={[styles.input, { textAlign: isRtl ? 'right' : 'left' }]} accessibilityLabel={t('raayonit_search_business')} returnKeyType="search" />
-      </View>
+      <RaayonitSearchField value={query} onChangeText={setQuery} style={styles.search} />
       {kashrutShown && <View style={styles.kashrut} accessibilityRole="radiogroup" accessibilityLabel={t('filter_kashrut')}>
         {KASHRUT_FILTERS.map((k) => {
           const on = applied === k
@@ -71,7 +69,7 @@ export default function RaayonitCategorySheet({ title, offers, onClose: onExited
         })}
       </View>}
       {categories.length > 1 && (
-        <ScrollView horizontal showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false} overScrollMode="never" style={styles.pillScroll} contentContainerStyle={styles.pills}>
+        <ScrollView horizontal keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false} overScrollMode="never" style={styles.pillScroll} contentContainerStyle={styles.pills}>
           {(['all', ...categories] as const).map((id) => (
             <Pressable key={id} accessibilityRole="radio" accessibilityState={{ selected: category === id, checked: category === id }} onPress={() => setCategory(id)} style={[styles.pill, category === id && styles.pillOn]}>
               <AppText numberOfLines={1} style={[styles.pillText, category === id && styles.pillTextOn]}>{id === 'all' ? t('cats_all_categories') : raayonitCategoryShortName(id, lang)}</AppText>
@@ -80,7 +78,7 @@ export default function RaayonitCategorySheet({ title, offers, onClose: onExited
         </ScrollView>
       )}
       {shown.length === 0 && <AppText accessibilityLiveRegion="polite" style={styles.empty}>{t('raayonit_no_results')}</AppText>}
-      <SheetScrollView style={styles.gridScroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false} contentContainerStyle={styles.grid}>
+      <SheetScrollView style={styles.gridScroll} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false} contentContainerStyle={styles.grid}>
         {shown.map((o) => <View key={o.id} style={{ width: `${100 / cols - 2}%` }}><ChainTile footerWidth={footerWidth} offer={o} dismiss={leave} /></View>)}
       </SheetScrollView>
     </SwipeSheet>
@@ -93,8 +91,7 @@ const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingHorizontal: 20, paddingBottom: 10 },
   title: { flex: 1, fontSize: 18, fontWeight: '800', letterSpacing: -0.3, color: colors.heading },
   close: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22 },
-  search: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 44, marginHorizontal: 16, marginBottom: 10, paddingHorizontal: 14, borderRadius: 14, borderCurve: 'continuous', backgroundColor: '#F1F5F9' },
-  input: { flex: 1, minWidth: 0, fontSize: 15, color: colors.heading, paddingVertical: 0, ...webOnly({ outlineStyle: 'none' }) },
+  search: { marginHorizontal: 16, marginBottom: 10 },
   // Kashrut: a compact segmented control under the search; the picked option is a white tab with green text.
   kashrut: { flexDirection: 'row', gap: 4, marginHorizontal: 16, marginBottom: 10, padding: 3, borderRadius: 12, borderCurve: 'continuous', backgroundColor: '#F1F5F9' },
   kashrutItem: { flex: 1, minHeight: 38, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 6, paddingVertical: 4, borderRadius: 9, borderCurve: 'continuous', ...webOnly({ cursor: 'pointer' }) },

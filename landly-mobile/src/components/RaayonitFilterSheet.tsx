@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Pressable, StyleSheet, View } from 'react-native'
+import { Keyboard, Pressable, StyleSheet, View } from 'react-native'
 import { toggleRaayonitCategory } from '@shared/offers/discoverTab'
 import { KASHRUT_FILTERS, kashrutOffered, type KashrutFilter } from '@shared/offers/kosher'
 import type { RaayonitCategoryId } from '@shared/offers/raayonitCategories'
@@ -66,7 +66,7 @@ export default function RaayonitFilterSheet({
         accessibilityRole="button"
         accessibilityLabel={`${label}${count > 0 ? ` (${count})` : ''}`}
         accessibilityState={{ expanded: open }}
-        onPress={() => { setSession((n) => n + 1); setOpen(true) }}
+        onPress={() => { Keyboard.dismiss(); setSession((n) => n + 1); setOpen(true) }}
         style={({ pressed }) => [styles.trigger, count > 0 && styles.triggerOn, pressed && styles.pressed]}
       >
         <LineIcon name={mode === 'region' ? 'pin' : 'sliders'} size={16} color={count > 0 ? colors.brand : colors.textStrong} strokeWidth={1.75} />
