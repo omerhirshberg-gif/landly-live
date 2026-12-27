@@ -15,12 +15,12 @@ const TRANSITION: CSSTransitionProperties = {
 
 export type Option = { value: string; label: string }
 
-// The app's single-choice card grid (the customer type in onboarding, Member
-// type and Edit profile; the region in Israel): two equal columns, every card
+// The app's single-choice card grid (the customer type in onboarding and
+// Member type): two equal columns, every card
 // the same height (a label may wrap to a second line, never a third row of a
 // different size). With an odd count the last card spans the row, so no row is
 // left half empty. Columns follow the reading direction, so Hebrew starts on
-// the right. Web twin: components/ui/OptionGrid.tsx.
+// the right.
 export default function OptionGrid({ options, value, onChange }: { options: readonly Option[]; value: string; onChange: (value: string) => void }) {
   return (
     <View accessibilityRole="radiogroup" style={styles.grid}>
