@@ -11,13 +11,19 @@ import { isValidEmail } from '@/lib/validation/email'
 // store the same values. Pure functions only — each platform owns its UI.
 //
 // Credentials and name come first (the Sign Up tab); these cards run once
-// the member is signed in and hasn't finished onboarding: a welcome, five
+// the member is signed in and hasn't finished onboarding: a welcome, six
 // questions, then a celebration. Answers are saved when the notifications
 // card is left, so the celebration only shows once they're stored.
+//
+// The optional marketing email opt-in has its own card ('updates'), after the
+// Sign Up form rather than on it (Israeli Communications Law §30A: a separate,
+// unticked, freely given consent). It starts unticked, Continue works either
+// way, and it is only recorded (server-side, source 'onboarding') once setup
+// finishes, so a member who never finishes stays opted out.
 
-export type OnboardingStep = 'welcome' | 'language' | 'persona' | 'origin' | 'phone' | 'notifications' | 'done'
+export type OnboardingStep = 'welcome' | 'language' | 'persona' | 'origin' | 'phone' | 'updates' | 'notifications' | 'done'
 
-export const ONBOARDING_STEPS: readonly OnboardingStep[] = ['welcome', 'language', 'persona', 'origin', 'phone', 'notifications', 'done']
+export const ONBOARDING_STEPS: readonly OnboardingStep[] = ['welcome', 'language', 'persona', 'origin', 'phone', 'updates', 'notifications', 'done']
 
 /** Every app language, offered on the language card (each label in its own language), Hebrew last. */
 export const ONBOARDING_LANGS: readonly { code: Lang; label: string; flag: string }[] = [
@@ -211,6 +217,8 @@ export interface OnboardingDraft {
    * the wizard, so a number edited after verifying is never persisted unverified.
    */
   verifiedPhone: string
+  /** The updates card's box: false (unticked) until the member ticks it; saved only when setup finishes. */
+  marketingOptIn: boolean
 }
 
 const MAX_DRAFT_FIELD_LENGTH = 64
@@ -257,7 +265,9 @@ export function parseOnboardingDraft(raw: string | null | undefined): Onboarding
     else if (origin === '' || isSupportedCountry(origin)) countryOfOrigin = origin
   }
   if (customerType === null || customerTypeOther === null || phone === null || verifiedPhone === null || country === null || countryOfOrigin === null || typeof d.phoneSkipped !== 'boolean') return null
-  return { step: step as OnboardingDraft['step'], customerType, customerTypeOther, countryOfOrigin, country, phone, phoneSkipped: d.phoneSkipped, verifiedPhone }
+  // Only an explicit true counts as a tick: drafts saved before the updates card (or holding anything else) resume unticked.
+  const marketingOptIn = d.marketingOptIn === true
+  return { step: step as OnboardingDraft['step'], customerType, customerTypeOther, countryOfOrigin, country, phone, phoneSkipped: d.phoneSkipped, verifiedPhone, marketingOptIn }
 }
 
 /**

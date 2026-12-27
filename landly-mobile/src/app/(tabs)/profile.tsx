@@ -1,6 +1,6 @@
 import { unregisterPushBeforeSignOut } from '../../lib/push/pushDevice'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Alert, Keyboard, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { signOut, type User } from 'firebase/auth'
 import type { CountryCode } from 'libphonenumber-js'
 import { formatPhone, phoneToE164, splitPhone } from '@shared/auth/onboarding'
@@ -13,7 +13,8 @@ import { updateUserName, updateUserProfileDetails, type UserDocument } from '@sh
 import { CONTACT_CHANGE_FAILED, cancelPendingChange, contactChangeErrorKey, requestPhoneChange, type ContactChangeResult } from '@shared/account/contactChange'
 import type { OtpTarget } from '@shared/auth/otp'
 import { otpCopyKeys, resolveOtpChannel } from '@shared/auth/otpChannel'
-import { canonicalCustomerType, customerTypeLabel, isCustomerType } from '@shared/customerTypes'
+import { CUSTOMER_TYPES, MAX_PERSONA_NOTE_LENGTH, OTHER_CUSTOMER_TYPE, canonicalCustomerType, customerTypeLabel, isCustomerType } from '@shared/customerTypes'
+import { isProfileDraftDirty, type EditDraft } from '@shared/profile/editDraft'
 import { ISRAEL_REGIONS, ISRAEL_REGION_KEYS, isIsraelRegion, originLabel } from '@shared/profile/countryOfOrigin'
 import AppText from '../../components/AppText'
 import AvatarPicker from '../../components/AvatarPicker'
@@ -21,17 +22,17 @@ import Button from '../../components/Button'
 import ChangeEmailForm from '../../components/ChangeEmailForm'
 import Notice from '../../components/Notice'
 import LineIcon from '../../components/LineIcon'
-import OptionGrid from '../../components/OptionGrid'
+import OptionSelect from '../../components/OptionSheet'
 import OriginSelectRow from '../../components/OriginSelectRow'
 import OtpSheet from '../../components/OtpSheet'
 import PendingChangeNotice from '../../components/PendingChangeNotice'
+import PinnedFooter from '../../components/PinnedFooter'
 import TabScreen from '../../components/TabScreen'
 import ScreenTitleRow from '../../components/ScreenTitleRow'
 import SegmentBadge from '../../components/SegmentBadge'
 import SignOutRow from '../../components/SignOutRow'
 import TextField from '../../components/TextField'
 import CountryCodePicker from '../../auth/onboarding/CountryCodePicker'
-import PersonaStep from '../../auth/onboarding/PersonaStep'
 import { useLang } from '../../i18n/LangProvider'
 import { API_BASE_URL } from '../../lib/env'
 import { PANE_GAP } from '../../lib/layout'
@@ -73,9 +74,18 @@ export default function ProfileScreen() {
   // Edit profile's Cancel / Save, pinned under the scroll while the form is open (set by ProfileDetails).
   const [editFooter, setEditFooter] = useState<EditFooter | null>(null)
 
+  // Leaving Edit profile returns to the top of its card (identity pane above it on a phone).
+  const scrollRef = useRef<ScrollView>(null)
+  const panesY = useRef(0)
+  const detailsY = useRef(0)
+  const showDetailsTop = useCallback(() => {
+    scrollRef.current?.scrollTo({ y: Math.max(0, panesY.current + detailsY.current - 8), animated: true })
+  }, [])
+
   return (
     <TabScreen action="settings">
       <ScrollView
+        ref={scrollRef}
         showsVerticalScrollIndicator={false}
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={[styles.content, { paddingLeft, paddingRight }, panes && styles.contentPanes]}
@@ -89,7 +99,12 @@ export default function ProfileScreen() {
           style={styles.header}
         />
 
-        <View style={panes && styles.panes}>
+        <View
+          style={panes && styles.panes}
+          onLayout={(e) => {
+            panesY.current = e.nativeEvent.layout.y
+          }}
+        >
           <View style={panes && styles.leadingPane}>
             <View style={[styles.card, styles.identity]}>
               {user && <AvatarPicker user={user} uri={photoURL} initials={initials} />}
@@ -109,22 +124,27 @@ export default function ProfileScreen() {
             {panes && signOutButton}
           </View>
 
-          <View style={panes && styles.trailingPane}>
-            {user && <ProfileDetails user={user} name={name} email={email} profile={live.profile} loaded={live.loaded} onFooter={setEditFooter} />}
+          <View
+            style={panes && styles.trailingPane}
+            onLayout={(e) => {
+              detailsY.current = e.nativeEvent.layout.y
+            }}
+          >
+            {user && <ProfileDetails user={user} name={name} email={email} profile={live.profile} loaded={live.loaded} onFooter={setEditFooter} onClosed={showDetailsTop} />}
           </View>
         </View>
 
         {!panes && signOutButton}
       </ScrollView>
       {editFooter && (
-        <View style={styles.footer}>
+        <PinnedFooter>
           <View style={styles.editAction}>
             <Button label={t('profile_cancel_btn')} onPress={editFooter.cancel} disabled={editFooter.busy} variant="secondary" />
           </View>
           <View style={styles.editAction}>
             <Button label={t('profile_save_changes_btn')} onPress={editFooter.save} busy={editFooter.busy} />
           </View>
-        </View>
+        </PinnedFooter>
       )}
     </TabScreen>
   )
@@ -154,9 +174,9 @@ type Status = { tone: 'info' | 'error'; text: string } | null
 // trailing edge (top right, top left in Hebrew) turns the name (first and
 // last, both required once there is one; written to users/{uid} and the Auth
 // record, updateUserName), the phone (the onboarding's country code picker + number,
-// any country), customer type (the onboarding chips, "Other" with its note),
-// country of origin (the searchable list) and region in Israel into fields
-// at once; "Save changes" writes them to users/{uid} in one update, the same
+// any country), customer type ("Other" with its note), country of origin (the
+// searchable list) and region in Israel (each a selector row and a sheet) into
+// fields at once; "Save changes" writes them to users/{uid} in one update, the same
 // write as the website's /profile, and "Cancel" drops them. users/{uid} is
 // read live, so a save shows at once. A member with no name yet (Apple
 // sends it on the first authorization only, and never when it's hidden) sees
@@ -180,6 +200,7 @@ function ProfileDetails({
   profile,
   loaded,
   onFooter,
+  onClosed,
 }: {
   user: User
   name: string
@@ -187,6 +208,7 @@ function ProfileDetails({
   profile: UserDocument | null
   loaded: boolean
   onFooter: (footer: EditFooter | null) => void
+  onClosed: () => void
 }) {
   const { t, lang } = useLang()
   const current = detailsOf(profile)
@@ -217,6 +239,8 @@ function ProfileDetails({
   const [nameErrors, setNameErrors] = useState<NameFieldErrors>({})
   const [nameShake, setNameShake] = useState(0)
   const [focusName, setFocusName] = useState(false)
+  // What the form opened with, to tell whether Cancel has anything to discard.
+  const opened = useRef<EditDraft | null>(null)
 
   useEffect(() => {
     if (!notice) return
@@ -235,6 +259,13 @@ function ProfileDetails({
     setSaveError(null)
   }
 
+  // The phone as a save would store it (else as typed, so a half-typed number counts as a change).
+  const draftOf = (details: Details, parts: typeof names, code: CountryCode, typed: string): EditDraft => ({
+    ...details,
+    ...parts,
+    phone: typed.trim() ? (phoneToE164(code, typed.trim()) ?? typed) : '',
+  })
+
   const startEdit = (onName = false) => {
     setNames(storedNames)
     setNameErrors({})
@@ -242,6 +273,7 @@ function ProfileDetails({
     const split = splitPhone(current.phone)
     setCountry(split.country)
     setNational(split.national)
+    opened.current = draftOf(current, storedNames, split.country, split.national)
     setDraft(current)
     setPhoneError(null)
     setSaveError(null)
@@ -251,6 +283,31 @@ function ProfileDetails({
     setEditing(true)
   }
 
+  const closeEditor = () => {
+    Keyboard.dismiss()
+    setEditing(false)
+    setEmailFormOpen(false)
+    onClosed()
+  }
+
+  // Cancel, from the card header or the footer: asks first only when something changed.
+  const cancelEdit = () => {
+    if (busy) return
+    if (!opened.current || !isProfileDraftDirty(opened.current, draftOf(draft, names, country, national))) {
+      closeEditor()
+      return
+    }
+    Keyboard.dismiss()
+    // react-native-web's Alert does nothing, so the Expo web build asks with the browser's dialog.
+    if (Platform.OS === 'web') {
+      if (window.confirm(`${t('profile_discard_title')}\n${t('profile_discard_body')}`)) closeEditor()
+      return
+    }
+    Alert.alert(t('profile_discard_title'), t('profile_discard_body'), [
+      { text: t('profile_discard_keep'), style: 'cancel' },
+      { text: t('profile_discard_confirm'), style: 'destructive', onPress: closeEditor },
+    ])
+  }
 
   const save = async () => {
     const errors = profileNameErrors(names, { hadName: !!name })
@@ -291,8 +348,7 @@ function ProfileDetails({
       if (nameChanged) await updateUserName(user, names)
       await updateUserProfileDetails(user.uid, next)
       invalidateMemberProfile(user.uid)
-      setEditing(false)
-      setEmailFormOpen(false)
+      closeEditor()
       if (verify) {
         setPhoneStatus(null)
         setOtp(verify)
@@ -339,15 +395,9 @@ function ProfileDetails({
   )
 
   // The form's Cancel / Save live in ProfileScreen's pinned footer; the ref keeps their handlers current.
-  const footerActions = useRef({ save, cancel: () => {} })
+  const footerActions = useRef({ save, cancel: cancelEdit })
   useEffect(() => {
-    footerActions.current = {
-      save,
-      cancel: () => {
-        setEditing(false)
-        setEmailFormOpen(false)
-      },
-    }
+    footerActions.current = { save, cancel: cancelEdit }
   })
   useEffect(() => {
     onFooter(editing ? { busy, save: () => void footerActions.current.save(), cancel: () => footerActions.current.cancel() } : null)
@@ -359,17 +409,16 @@ function ProfileDetails({
     <View style={styles.card}>
       <View style={[styles.cardHeader, styles.rowBorder]}>
         <AppText accessibilityRole="header" style={styles.cardTitle}>{t('dash_tab_profile')}</AppText>
-        {!editing && (
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => startEdit()}
-            disabled={!loaded}
-            hitSlop={8}
-            style={({ pressed }) => [styles.editButton, pressed && styles.editPressed, !loaded && styles.editDisabled]}
-          >
-            <AppText style={styles.editText}>{t('profile_edit_profile_btn')}</AppText>
-          </Pressable>
-        )}
+        {/* Edit profile and Cancel share the header's trailing edge. */}
+        <Pressable
+          accessibilityRole="button"
+          onPress={editing ? cancelEdit : () => startEdit()}
+          disabled={editing ? busy : !loaded}
+          hitSlop={8}
+          style={({ pressed }) => [styles.editButton, pressed && styles.editPressed, (editing ? busy : !loaded) && styles.editDisabled]}
+        >
+          <AppText style={styles.editText}>{t(editing ? 'profile_cancel_btn' : 'profile_edit_profile_btn')}</AppText>
+        </Pressable>
       </View>
 
       {editing ? (
@@ -499,13 +548,27 @@ function ProfileDetails({
           </View>
           <View style={[styles.row, styles.rowBorder]}>
             <AppText style={styles.fieldLabel}>{t('signup_customerTypeLabel')}</AppText>
-            <PersonaStep
+            <OptionSelect
+              label={t('signup_customerTypeLabel')}
+              placeholder={t('signup_customerType_placeholder')}
+              options={CUSTOMER_TYPES.map((option) => ({ value: option.value, label: t(option.labelKey) }))}
               value={draft.customerType}
               onChange={(customerType) => change({ customerType })}
-              note={draft.customerTypeOther}
-              onNoteChange={(customerTypeOther) => change({ customerTypeOther })}
-              onSubmit={() => {}}
             />
+            {draft.customerType === OTHER_CUSTOMER_TYPE && (
+              <View style={styles.otherNote}>
+                <TextField
+                  label={t('onb_persona_otherLabel')}
+                  natural
+                  value={draft.customerTypeOther}
+                  onChangeText={(customerTypeOther) => change({ customerTypeOther })}
+                  placeholder={t('onb_persona_otherPlaceholder')}
+                  maxLength={MAX_PERSONA_NOTE_LENGTH}
+                  autoComplete="off"
+                  returnKeyType="done"
+                />
+              </View>
+            )}
           </View>
           <View style={[styles.row, styles.rowBorder]}>
             <AppText style={styles.fieldLabel}>{t('profile_origin_label')}</AppText>
@@ -513,7 +576,13 @@ function ProfileDetails({
           </View>
           <View style={styles.row}>
             <AppText style={styles.fieldLabel}>{t('profile_region_label')}</AppText>
-            <OptionGrid options={ISRAEL_REGIONS.map((region) => ({ value: region, label: t(ISRAEL_REGION_KEYS[region]) }))} value={draft.israelRegion} onChange={(israelRegion) => change({ israelRegion })} />
+            <OptionSelect
+              label={t('profile_region_label')}
+              placeholder={t('profile_region_select')}
+              options={ISRAEL_REGIONS.map((region) => ({ value: region, label: t(ISRAEL_REGION_KEYS[region]) }))}
+              value={draft.israelRegion}
+              onChange={(israelRegion) => change({ israelRegion })}
+            />
           </View>
           {saveError && (
             <View style={styles.saveError}>
@@ -619,6 +688,7 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.8 },
   editDisabled: { opacity: 0.6 },
   saveError: { marginBottom: 12 },
+  otherNote: { marginTop: 12, marginBottom: -16 },
   editButton: {
     minHeight: 44,
     paddingHorizontal: 14,
@@ -654,8 +724,6 @@ const styles = StyleSheet.create({
     ...webOnly({ cursor: 'pointer' }),
   },
   changeText: { fontSize: 15, fontWeight: '600', color: colors.brand },
-  // Pinned under the scroll while the form is open: a hairline above, Cancel and Save equal width.
-  footer: { flexDirection: 'row', gap: 12, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 12, borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.white },
   editAction: { flex: 1 },
   savedNotice: { paddingBottom: 16 },
   nameFields: { gap: 12 },

@@ -1,15 +1,16 @@
-import { ScrollView, StyleSheet } from 'react-native'
+import { ScrollView, StyleSheet, useWindowDimensions } from 'react-native'
 import { Redirect, useLocalSearchParams } from 'expo-router'
 import { useRaayonitGate } from '@shared/flags/raayonitDisplayStore'
 import { isFlagship, isRaayonitOffer } from '@shared/offers/discoverTab'
 import { useOffers } from '@shared/offers/useOffers'
-import { useMemo } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import RaayonitHero from '../../components/RaayonitHero'
 import TabScreen from '../../components/TabScreen'
 import ScreenTitleRow from '../../components/ScreenTitleRow'
 import RaayonitTab from '../../components/RaayonitTab'
 import { useLang } from '../../i18n/LangProvider'
 import { useLayout } from '../../lib/useLayout'
+import { isWeb } from '../../lib/webStyles'
 import { header } from '../../theme'
 
 // The Raayonit Card tab (web: app/raayonit/page.tsx): the purchase block with its 1-tap Buy, then the search, all 18 Raayonit categories
@@ -33,12 +34,21 @@ function RaayonitTabContent() {
   const raayonit = useMemo(() => (offers ?? []).filter(isRaayonitOffer), [offers])
   const flagship = useMemo(() => raayonit.find(isFlagship) ?? null, [raayonit])
   const chains = useMemo(() => raayonit.filter((o) => !isFlagship(o)), [raayonit])
+  const scroller = useRef<ScrollView>(null)
+  // The scroll view's tallest height (Android's shrinks while the keyboard is up); a rotation or a fold starts it over.
+  const { width } = useWindowDimensions()
+  const [size, setSize] = useState({ width: 0, height: 0 })
   return (
     <TabScreen>
-      <ScrollView showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false} contentInsetAdjustmentBehavior="automatic" keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, { paddingLeft, paddingRight }]}>
+      <ScrollView
+        ref={scroller}
+        onLayout={(e) => { const { height } = e.nativeEvent.layout; setSize((s) => (s.width !== width || height > s.height ? { width, height } : s)) }}
+        // react-native-web blurs on every scroll in this mode, the search's own included, so it is for the apps only.
+        keyboardDismissMode={isWeb ? 'none' : 'on-drag'}
+        showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false} contentInsetAdjustmentBehavior="automatic" keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, { paddingLeft, paddingRight }]}>
         <ScreenTitleRow title={t('raayonit_page_title')} style={styles.title} />
         <RaayonitHero offer={flagship} buy />
-        <RaayonitTab key={`${category ?? 'all'}|${landly ?? ''}|${q ?? ''}`} offers={chains} initialCategory={category} initialLandly={landly} initialQuery={q} />
+        <RaayonitTab key={`${category ?? 'all'}|${landly ?? ''}|${q ?? ''}`} offers={chains} initialCategory={category} initialLandly={landly} initialQuery={q} scroller={scroller} viewport={size.height} />
       </ScrollView>
     </TabScreen>
   )

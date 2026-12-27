@@ -7,7 +7,14 @@ import { useCallback, useLayoutEffect, useState, type RefObject } from 'react'
 const GAP = 12
 const MIN_LIST = 144
 
-export function useDropdownPlacement(anchor: RefObject<HTMLElement | null>, open: boolean, preferred = 288) {
+// `ceiling` is what covers the top of the viewport (a fixed header), and `flipBelow` the room under the field below
+// which the list opens upward if there is more above.
+export function useDropdownPlacement(
+  anchor: RefObject<HTMLElement | null>,
+  open: boolean,
+  preferred = 288,
+  { ceiling = 0, flipBelow = Math.min(preferred, MIN_LIST + 48) }: { ceiling?: number; flipBelow?: number } = {}
+) {
   const [placement, setPlacement] = useState<{ up: boolean; maxHeight: number }>({ up: false, maxHeight: preferred })
 
   const measure = useCallback(() => {
@@ -18,10 +25,10 @@ export function useDropdownPlacement(anchor: RefObject<HTMLElement | null>, open
     const barTop = bar ? bar.getBoundingClientRect().top : window.innerHeight
     const floor = Math.min(window.innerHeight, barTop > rect.top ? barTop : window.innerHeight)
     const below = floor - rect.bottom - GAP
-    const above = rect.top - GAP
-    const up = below < Math.min(preferred, MIN_LIST + 48) && above > below
+    const above = rect.top - ceiling - GAP
+    const up = below < flipBelow && above > below
     setPlacement({ up, maxHeight: Math.max(MIN_LIST, Math.min(preferred, up ? above : below)) })
-  }, [anchor, preferred])
+  }, [anchor, preferred, ceiling, flipBelow])
 
   useLayoutEffect(() => {
     if (!open) return

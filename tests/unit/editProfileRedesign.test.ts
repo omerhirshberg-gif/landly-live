@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { translations } from '@/lib/i18n/translations'
+import { isProfileDraftDirty } from '@/lib/profile/editDraft'
 
 const read = (path: string) => readFileSync(join(process.cwd(), path), 'utf8')
 const APP = 'landly-mobile/src/'
@@ -30,7 +31,7 @@ describe('the country of origin is one selector row', () => {
     expect(nativeProfile).not.toContain('CountryOfOriginList')
     const row = read(`${APP}components/OriginSelectRow.tsx`)
     expect(row).toContain('flagEmoji(chosen)')
-    expect(row).toMatch(/DirectionalIcon/)
+    expect(read(`${APP}components/SelectRow.tsx`)).toMatch(/DirectionalIcon/)
     const sheet = read(`${APP}components/CountryOfOriginSheet.tsx`)
     expect(sheet).toContain('<CountryOfOriginList')
     // The shared SwipeSheet rises over the scrim and can be dragged down to dismiss.
@@ -48,32 +49,95 @@ describe('the country of origin is one selector row', () => {
   })
 })
 
-describe('customer type and region are symmetrical card grids', () => {
-  it('shares one OptionGrid across onboarding, member type and Edit profile (native)', () => {
+describe('customer type and region are one selector row each', () => {
+  it('opens a bottom sheet from a row (native)', () => {
+    expect(nativeProfile.match(/<OptionSelect\b/g)).toHaveLength(2)
+    expect(nativeProfile).not.toContain('OptionGrid')
+    expect(nativeProfile).not.toContain('PersonaStep')
+    const sheet = read(`${APP}components/OptionSheet.tsx`)
+    expect(sheet).toContain('<SwipeSheet')
+    expect(sheet).toContain('<SelectRow')
+    expect(sheet).toContain('name="check"')
+    expect(sheet).toMatch(/onChange\(option\.value\)\s*close\(\)/)
+  })
+
+  it('shares one 50px, 12px-radius row with the country of origin', () => {
+    const row = read(`${APP}components/SelectRow.tsx`)
+    expect(row).toContain('minHeight: 50')
+    expect(row).toContain('borderRadius: radius.md')
+    expect(row).toContain('name="chevronEnd"')
+    expect(read(`${APP}components/OriginSelectRow.tsx`)).toContain('<SelectRow')
+    for (const file of ['components/ui/SelectField.tsx', 'components/profile/OriginSelect.tsx']) {
+      expect(read(file), file).toContain('min-h-[50px]')
+      expect(read(file), file).toContain('rounded-[12px]')
+    }
+  })
+
+  it('is a sheet on phones and a keyboard-driven popover from md (web)', () => {
+    expect(webProfile.match(/<SelectField\b/g)).toHaveLength(2)
+    expect(webProfile).not.toContain('OptionGrid')
+    const field = read('components/ui/SelectField.tsx')
+    expect(field).toContain('useIsSheet()')
+    expect(field).toContain('useDropdownPlacement(')
+    expect(field).toContain('role="listbox"')
+    for (const key of ['ArrowDown', 'ArrowUp', 'Home', 'End', 'Escape']) expect(field, key).toContain(`e.key === '${key}'`)
+  })
+
+  it('keeps the card grid for onboarding and Member type (native)', () => {
     const grid = read(`${APP}components/OptionGrid.tsx`)
     expect(grid).toContain("flexBasis: '45%'")
     expect(grid).toContain('minHeight: 56')
     expect(grid).toContain('options.length % 2 === 1')
     expect(read(`${APP}auth/onboarding/PersonaStep.tsx`)).toContain('<OptionGrid')
-    expect(nativeProfile).toContain('<OptionGrid')
-    expect(nativeProfile).not.toContain('styles.regions')
+  })
+})
+
+describe('Cancel leaves Edit profile', () => {
+  const opened = { firstName: 'Dana', lastName: 'Levi', phone: '+972501234567', customerType: 'student', customerTypeOther: '', countryOfOrigin: 'US', israelRegion: 'center' }
+
+  it('has nothing to discard when the form is as it opened', () => {
+    expect(isProfileDraftDirty(opened, { ...opened })).toBe(false)
+    expect(isProfileDraftDirty(opened, { ...opened, firstName: ' Dana ' })).toBe(false)
+    // The "Other" note is only stored for "other".
+    expect(isProfileDraftDirty(opened, { ...opened, customerTypeOther: 'x' })).toBe(false)
   })
 
-  it('uses the same two-column cards on the web profile', () => {
-    const grid = read('components/ui/OptionGrid.tsx')
-    expect(grid).toContain('grid grid-cols-2 gap-3')
-    expect(grid).toContain('min-h-[56px]')
-    expect(grid).toContain('col-span-2')
-    expect(webProfile).toContain('idPrefix="profile-region"')
-    expect(webProfile).not.toContain('<select id="profile-region"')
+  it('counts a change to any field', () => {
+    for (const key of Object.keys(opened) as (keyof typeof opened)[]) {
+      if (key === 'customerTypeOther') continue
+      expect(isProfileDraftDirty(opened, { ...opened, [key]: 'changed' }), key).toBe(true)
+    }
+    const other = { ...opened, customerType: 'other' }
+    expect(isProfileDraftDirty(other, { ...other, customerTypeOther: 'Volunteer' })).toBe(true)
+  })
+
+  it('sits in the card header and asks before discarding, native and web', () => {
+    expect(nativeProfile).toContain("t(editing ? 'profile_cancel_btn' : 'profile_edit_profile_btn')")
+    expect(webProfile).toContain("t(editing ? 'profile_cancel_btn' : 'profile_edit_profile_btn')")
+    expect(nativeProfile).toContain('Alert.alert(')
+    expect(webProfile).toContain('<DiscardChangesDialog')
+  })
+
+  it('has its texts in every language', () => {
+    const keys = ['profile_region_select', 'profile_discard_title', 'profile_discard_body', 'profile_discard_confirm', 'profile_discard_keep'] as const
+    for (const lang of Object.keys(translations) as (keyof typeof translations)[]) {
+      for (const key of keys) {
+        expect(translations[lang][key], `${lang} ${key}`).toBeTruthy()
+        expect(EMOJI.test(translations[lang][key]), `${lang} ${key}`).toBe(false)
+      }
+    }
   })
 })
 
 describe('Save and Cancel sit in a pinned footer', () => {
   it('is pinned under the scroll on native, equal width, outside the card', () => {
     expect(nativeProfile).toContain('{editFooter && (')
-    expect(nativeProfile).toMatch(/footer: \{ flexDirection: 'row', gap: 12[^}]*borderTopWidth: 1/)
+    expect(nativeProfile).toContain('<PinnedFooter>')
     expect(nativeProfile).not.toContain('styles.editActions')
+    const footer = read(`${APP}components/PinnedFooter.tsx`)
+    expect(footer).toMatch(/footer: \{ flexDirection: 'row', gap: 12[^}]*borderTopWidth: 1/)
+    // Outside the ScrollView, so the native safe area has to lift it above the iOS tab bar.
+    expect(footer).toContain("edges={Platform.OS === 'ios' ? ['bottom'] : []}")
   })
 
   it('is sticky with safe-area padding on the web', () => {
@@ -154,12 +218,16 @@ describe('translations and emojis', () => {
   it('adds no emoji to the new or changed files (the flag is data, from flagEmoji)', () => {
     const files = [
       `${APP}components/OptionGrid.tsx`,
+      `${APP}components/OptionSheet.tsx`,
+      `${APP}components/PinnedFooter.tsx`,
+      `${APP}components/SelectRow.tsx`,
       `${APP}components/OriginSelectRow.tsx`,
       `${APP}components/CountryOfOriginSheet.tsx`,
       `${APP}components/SignOutRow.tsx`,
       `${APP}components/WishlistHeaderButton.tsx`,
       `${APP}auth/onboarding/PersonaStep.tsx`,
-      'components/ui/OptionGrid.tsx',
+      'components/ui/SelectField.tsx',
+      'components/profile/DiscardChangesDialog.tsx',
       'components/profile/OriginSelect.tsx',
       'components/profile/SignOutRow.tsx',
       'components/profile/ProfileSection.tsx',

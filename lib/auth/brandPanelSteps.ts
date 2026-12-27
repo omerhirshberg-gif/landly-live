@@ -27,6 +27,7 @@ export const ONBOARDING_STEP_ITEMS: readonly { step: OnboardingStep; label: Tran
   { step: 'persona', label: 'onb_step_persona' },
   { step: 'origin', label: 'onb_step_origin' },
   { step: 'phone', label: 'onb_step_phone' },
+  { step: 'updates', label: 'onb_step_updates' },
   { step: 'notifications', label: 'onb_step_notifications' },
 ]
 

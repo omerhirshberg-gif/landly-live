@@ -1,8 +1,7 @@
 'use client'
 
-import { memo, useCallback, useEffect, useMemo, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { clearFiltersOnUnload, clearModal, isModalTrip, readFilters, readModal, rememberModal, writeFilters } from '@/lib/offers/raayonitFilterMemory'
-import { Search } from 'lucide-react'
 import type { OfferDocument } from '@/lib/firebase/offers'
 import { useLang } from '@/lib/i18n/useLang'
 import { chainsByCategory, keepRaayonitFilters, sameRaayonitCategories } from '@/lib/offers/discoverTab'
@@ -12,6 +11,7 @@ import { CATEGORY_TILES } from '@/lib/categories'
 import { normalizeQuery } from '@/lib/perks/perksFilter'
 import { chainMatchesSearch, matchesRedemptionMode, REDEMPTION_MODE_LABEL_KEYS, type RedemptionModeFilter } from '@/lib/offers/raayonitRegions'
 import { matchesLocation, nearestBranchLabel, sortByLocation } from '@/lib/perks/locationFilter'
+import { useBlurOnDrag, useSearchFocusScroll } from '@/lib/useSearchFocusScroll'
 import { usePerksSearch } from '@/lib/perks/PerksSearchProvider'
 import LocationFilterBar, { areaName } from '@/components/discover/LocationFilterBar'
 import LocationSheet from '@/components/discover/LocationSheet'
@@ -21,13 +21,15 @@ import ChainTile from './ChainTile'
 import { cardFooterWidth } from '@/lib/offers/cardFooter'
 import RaayonitCategoryRail from './RaayonitCategoryRail'
 import RaayonitCategoryDialog from './RaayonitCategoryDialog'
+import RaayonitSearchField from './RaayonitSearchField'
 import RaayonitFilterMenu, { KASHRUT_FILTER_LABEL_KEYS, kashrutSubjects, NO_RAAYONIT_FILTERS, raayonitFilterCount, type RaayonitFilterValues } from './RaayonitFilterMenu'
 import FilterChips, { type FilterChip } from './FilterChips'
 import { isKashrutFilter, matchesKashrut, type KashrutFilter, kashrutOffered, kashrutScopes } from '@/lib/offers/kosher'
 
 // "Where to redeem" (native: landly-mobile/src/components/RaayonitTab.tsx): a title, one search field with a Filter button beside it (Category and
-// Region live in the button's popover / bottom sheet), a wrapping strip of removable chips (every filter in full) with "Clear all", the live result count and a grid
+// Region live in the button's popover / bottom sheet), a wrapping strip of removable chips (every filter in full; the typed text is cleared by the field's own X) with "Clear all", the live result count and a grid
 // of framed venue cards. Tapping a card opens its page (/offers/[offerId]). `initialCategory` (?category=) pre-selects a category; `initialQuery` (?q=) fills the search.
+// On touch devices focusing the search scrolls it to just under the header, so results show above the keyboard.
 export default memo(function RaayonitTab({ offers: allOffers, initialCategory, initialLandly, initialQuery }: { offers: OfferDocument[]; initialCategory?: string; initialLandly?: string; initialQuery?: string }) {
   const { t, lang } = useLang()
   // A `?category=` link wins; otherwise the filters the member left with (opening a business and pressing back) come back.
@@ -51,6 +53,10 @@ export default memo(function RaayonitTab({ offers: allOffers, initialCategory, i
   // Changing the category replaces a deep-link scope (?category= / ?landly=); a place or a search never does.
   const [query, setQuery] = useState(initialQuery ?? '')
   const q = normalizeQuery(query)
+  const anchorRef = useRef<HTMLDivElement>(null)
+  const inputRef = useRef<HTMLInputElement>(null)
+  const search = useSearchFocusScroll({ anchorRef, query })
+  useBlurOnDrag(inputRef)
   const allGroups = useMemo(() => chainsByCategory(offers, lang, { membership: true }), [offers, lang])
   // Kashrut is offered only where a kosher venue is (food, not hotels or spas): a pick of a category without one resets it to "All".
   const kosherScopes = useMemo(() => kashrutScopes(allGroups), [allGroups])
@@ -105,16 +111,17 @@ export default memo(function RaayonitTab({ offers: allOffers, initialCategory, i
   const landlyTile = landly ? CATEGORY_TILES.find((tile) => tile.category === landly) : undefined
   const scopeLabel = landly ? (landlyTile ? t(landlyTile.labelKey) : landly) : scope ? (scopeTile ? t(scopeTile.labelKey) : scope.map((id) => raayonitCategoryName(id, lang)).join(', ')) : null
   const typed = query.trim()
-  // Every filter on, each in full as its own removable chip (a wrapping strip, never one truncated line).
+  // Every filter on, each in full as its own removable chip (a wrapping strip, never one truncated line). A place shows once: a region or city as a
+  // chip here, Near me as the radius bar above.
   const chips: FilterChip[] = [
-    typed ? { key: 'q', label: `“${typed}”`, onRemove: () => setQuery('') } : null,
     scopeLabel ? { key: 'scope', label: scopeLabel, onRemove: () => { setScope(null); setLandly(null) } } : null,
     ...categories.map((id) => ({ key: `c:${id}`, label: raayonitCategoryName(id, lang), onRemove: () => setFilters((f) => ({ ...f, categories: f.categories.filter((c) => c !== id) })) })),
-    loc ? { key: 'loc', label: loc.kind === 'gps' ? `${t('geo_near_me_btn')} · ${loc.radiusKm} ${lang === 'he' ? 'ק״מ' : lang === 'ru' ? 'км' : 'km'}` : areaName(loc, lang), onRemove: clearLocation } : null,
+    loc?.kind === 'area' ? { key: 'loc', label: areaName(loc, lang), onRemove: clearLocation } : null,
     mode !== 'all' ? { key: 'mode', label: t(REDEMPTION_MODE_LABEL_KEYS[mode]), onRemove: () => setFilters((f) => ({ ...f, mode: 'all' })) } : null,
     kashrut !== 'all' ? { key: 'kashrut', label: t(KASHRUT_FILTER_LABEL_KEYS[kashrut]), onRemove: () => setFilters((f) => ({ ...f, kashrut: 'all' })) } : null,
   ].filter((c): c is FilterChip => c !== null)
-  const clearAll = () => { clearLocation(); setScope(null); setLandly(null); setFilters(NO_RAAYONIT_FILTERS); setQuery('') }
+  // The filters only: the typed text stays, cleared by the X in the field.
+  const clearAll = () => { clearLocation(); setScope(null); setLandly(null); setFilters(NO_RAAYONIT_FILTERS) }
   const emptyButton = 'min-h-11 rounded-full border border-brand/30 bg-white px-5 text-sm font-bold text-brand transition-colors [@media(hover:hover)]:hover:bg-brandTint focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand'
   const list = visible.length === 0 ? (
     <div className="flex flex-col items-center gap-4 py-10 text-center">
@@ -129,20 +136,20 @@ export default memo(function RaayonitTab({ offers: allOffers, initialCategory, i
     <ul className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5">{visible.map((o) => <li key={o.id}><ChainTile offer={o} footerWidth={footerWidth} place={places?.get(o.id) ?? null} placeSlot={!!places} /></li>)}</ul>
   )
   return (
-    <div>
+    <div className={search.reserve ? 'min-h-dvh' : undefined}>
       <MemberColumn wide>
       <section aria-labelledby="businesses-title" className="mx-auto w-full max-w-6xl">
         <h2 id="businesses-title" className="text-[22px] font-extrabold tracking-tight text-ink sm:text-2xl">{t('raayonit_where_title')}</h2>
-        <div className="mt-3.5 flex items-center gap-2">
-          <label className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-[14px] bg-slate-100 px-3.5 focus-within:ring-2 focus-within:ring-brand/40">
-            <Search aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-500" strokeWidth={2} />
-            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('raayonit_search_business')} aria-label={t('raayonit_search_business')} className="min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-slate-500" />
-          </label>
-          <RaayonitFilterMenu values={active} onApply={applyFilters} categories={allGroups.map((g) => ({ id: g.id, label: raayonitCategoryName(g.id, lang) }))} kashrutScopes={kosherScopes} />
-          <LocationSheet />
+        <div ref={anchorRef} className="mt-3.5 flex scroll-mt-[calc(var(--header-offset)+8px)] items-center gap-2">
+          <RaayonitSearchField className="flex-1" value={query} onChange={setQuery} inputRef={inputRef} onFocus={search.onFocus} onBlur={search.onBlur} />
+          {/* iOS Safari keeps the keyboard up when a button is tapped: close it before a panel opens. */}
+          <div className="contents" onClickCapture={() => inputRef.current?.blur()}>
+            <RaayonitFilterMenu values={active} onApply={applyFilters} categories={allGroups.map((g) => ({ id: g.id, label: raayonitCategoryName(g.id, lang) }))} kashrutScopes={kosherScopes} />
+            <LocationSheet />
+          </div>
         </div>
-        <LocationFilterBar className="mt-3" filter={loc} onRadius={setRadiusKm} onClear={clearLocation} />
-        {(count > 0 || typed) && (
+        <LocationFilterBar className="mt-3" filter={loc?.kind === 'gps' ? loc : null} onRadius={setRadiusKm} onClear={clearLocation} />
+        {chips.length > 0 && (
           <FilterChips className="mt-3" chips={chips} onClearAll={clearAll} />
         )}
         <p role="status" className="mt-4 text-sm font-bold text-ink">{t('raayonit_results').split('{count}').map((part, i, all) => <span key={i}>{part}{i < all.length - 1 && <bdi dir="ltr">{visible.length}</bdi>}</span>)}</p>

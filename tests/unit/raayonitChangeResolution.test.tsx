@@ -163,7 +163,7 @@ describe('translations', () => {
     }
   })
   it('uses the agreed tab names', () => {
-    expect([he['rc.wf.review'], he['rc.tab.changed'], he['rc.wf.new'], he['rc.tab.pending']]).toEqual(['שינויים לאישור', 'שינויים לאישור', 'עסקים חדשים לאישור', 'עסקים חדשים לאישור'])
-    expect([en['rc.wf.review'], en['rc.wf.new']]).toEqual(['Changes for review', 'New businesses'])
+    expect([he['inv.tab.review'], he['rc.wf.new']]).toEqual(['שינויים לאישור', 'עסקים חדשים לאישור'])
+    expect([en['inv.tab.review'], en['rc.wf.new']]).toEqual(['Pending Review', 'New businesses'])
   })
 })

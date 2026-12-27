@@ -15,10 +15,12 @@ import { CUSTOMER_TYPES, MAX_PERSONA_NOTE_LENGTH, OTHER_CUSTOMER_TYPE, canonical
 import { invalidateMemberProfile } from '@/lib/firebase/useMemberProfile'
 import { ISRAEL_REGIONS, ISRAEL_REGION_KEYS, isIsraelRegion, originLabel } from '@/lib/profile/countryOfOrigin'
 import SegmentBadge from '@/components/member/SegmentBadge'
-import OptionGrid from '@/components/ui/OptionGrid'
+import SelectField from '@/components/ui/SelectField'
+import { isProfileDraftDirty, type EditDraft } from '@/lib/profile/editDraft'
 import { WhatsAppIcon } from '@/components/ui/SocialIcon'
 import AvatarUploader from './AvatarUploader'
 import ChangeEmailForm from './ChangeEmailForm'
+import DiscardChangesDialog from './DiscardChangesDialog'
 import OriginSelect from './OriginSelect'
 import OtpDialog from './OtpDialog'
 import PendingChangeNotice from './PendingChangeNotice'
@@ -92,6 +94,11 @@ export default function ProfileSection({ user }: { user: User }) {
   const [names, setNames] = useState(storedNames)
   const [nameErrors, setNameErrors] = useState<NameFieldErrors>({})
   const [focusName, setFocusName] = useState(false)
+  // What the form opened with, to tell whether Cancel has anything to discard.
+  const opened = useRef<EditDraft | null>(null)
+  const [confirmDiscard, setConfirmDiscard] = useState(false)
+  const headerRef = useRef<HTMLDivElement>(null)
+  const toggleRef = useRef<HTMLButtonElement>(null)
 
   const [emailFormOpen, setEmailFormOpen] = useState(false)
   const [otp, setOtp] = useState<{ target: OtpTarget; resendIn: number } | null>(null)
@@ -111,6 +118,7 @@ export default function ProfileSection({ user }: { user: User }) {
     setNames(storedNames)
     setNameErrors({})
     setFocusName(onName)
+    opened.current = { ...stored, ...storedNames }
     setDraft(stored)
     setSaveMsg(null)
     setPhoneError(null)
@@ -118,10 +126,25 @@ export default function ProfileSection({ user }: { user: User }) {
     setEditing(true)
   }
 
-  const cancelEdit = () => {
+  // Leaving the form closes the keyboard and, if the card's header has scrolled away, brings it back.
+  const closeEditor = () => {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+    setConfirmDiscard(false)
     setEditing(false)
     setEmailFormOpen(false)
     setPhoneError(null)
+    requestAnimationFrame(() => {
+      const header = headerRef.current
+      if (header && header.getBoundingClientRect().top < header.offsetHeight) header.scrollIntoView({ block: 'start' })
+      toggleRef.current?.focus({ preventScroll: true })
+    })
+  }
+
+  // Cancel, from the card header or the footer: asks first only when something changed.
+  const cancelEdit = () => {
+    if (saving) return
+    if (opened.current && isProfileDraftDirty(opened.current, { ...draft, ...names })) setConfirmDiscard(true)
+    else closeEditor()
   }
 
   const handleSave = async (e: React.FormEvent) => {
@@ -193,7 +216,7 @@ export default function ProfileSection({ user }: { user: User }) {
   const dd = 'text-sm font-bold text-slate-900 break-words lg:text-base lg:font-semibold'
   // The field's name is its hint inside the box (and the select's first option); the label stays for screen readers only.
   const label = 'sr-only'
-  // The option cards and the country row have no placeholder to name them, so their heading shows.
+  // The selector rows show their value or a placeholder, so their heading stays visible.
   const fieldHeading = 'text-sm font-bold text-slate-900 mb-2.5'
   // 16px text so iOS Safari doesn't zoom the page on focus; 48px tall touch target.
   const field = 'inp-consumer'
@@ -323,14 +346,14 @@ export default function ProfileSection({ user }: { user: User }) {
     </dl>
   )
 
-  // A dt/dd pair, so the two sit directly in one <dl> group.
+  // A dt/dd pair in its own group, so it takes one grid cell (the dt holds only the screen-reader label).
   const nameField = (part: 'firstName' | 'lastName', autoComplete: string, labelKey: 'onb_firstNameLabel' | 'onb_lastNameLabel') => {
     const id = `profile-${part === 'firstName' ? 'first' : 'last'}-name`
     const error = nameErrors[part]
     return (
-      <>
+      <div className="min-w-0 mb-4 sm:mb-0">
         <dt><label htmlFor={id} className={label}>{t(labelKey)}</label></dt>
-        <dd className="min-w-0 mb-4 sm:mb-0">
+        <dd>
           <input
             id={id}
             type="text"
@@ -347,7 +370,7 @@ export default function ProfileSection({ user }: { user: User }) {
           />
           {error && <p id={`${id}-error`} role="alert" className="text-xs text-red-600 font-semibold mt-1.5">{t(error)}</p>}
         </dd>
-      </>
+      </div>
     )
   }
 
@@ -382,16 +405,18 @@ export default function ProfileSection({ user }: { user: User }) {
           <div>
             <dt id="profile-customer-type-label" className={fieldHeading}>{t('signup_customerTypeLabel')}</dt>
             <dd>
-              <OptionGrid
-                idPrefix="profile-customer-type"
-                labelledBy="profile-customer-type-label"
+              <SelectField
+                id="profile-customer-type"
+                labelId="profile-customer-type-label"
+                label={t('signup_customerTypeLabel')}
+                placeholder={t('signup_customerType_placeholder')}
                 options={CUSTOMER_TYPES.map((o) => ({ value: o.value, label: t(o.labelKey) }))}
                 value={draft.customerType}
                 onChange={(customerType) => change({ customerType })}
               />
               {draft.customerType === OTHER_CUSTOMER_TYPE && (
                 <>
-                  <label htmlFor="profile-customer-type-other" className={`${label} mt-3`}>{t('onb_persona_otherLabel')}</label>
+                  <label htmlFor="profile-customer-type-other" className={label}>{t('onb_persona_otherLabel')}</label>
                   <input
                     id="profile-customer-type-other"
                     type="text"
@@ -400,14 +425,14 @@ export default function ProfileSection({ user }: { user: User }) {
                     placeholder={t('onb_persona_otherPlaceholder')}
                     maxLength={MAX_PERSONA_NOTE_LENGTH}
                     autoComplete="off"
-                    className={field}
+                    className={`${field} mt-3`}
                   />
                 </>
               )}
             </dd>
           </div>
           <div>
-            <dt><label htmlFor="profile-origin" className={fieldHeading}>{t('profile_origin_label')}</label></dt>
+            <dt><label htmlFor="profile-origin" className={`${fieldHeading} block`}>{t('profile_origin_label')}</label></dt>
             <dd>
               <OriginSelect id="profile-origin" value={draft.countryOfOrigin} onChange={(countryOfOrigin) => change({ countryOfOrigin })} />
             </dd>
@@ -415,9 +440,11 @@ export default function ProfileSection({ user }: { user: User }) {
           <div>
             <dt id="profile-region-label" className={fieldHeading}>{t('profile_region_label')}</dt>
             <dd>
-              <OptionGrid
-                idPrefix="profile-region"
-                labelledBy="profile-region-label"
+              <SelectField
+                id="profile-region"
+                labelId="profile-region-label"
+                label={t('profile_region_label')}
+                placeholder={t('profile_region_select')}
                 options={ISRAEL_REGIONS.map((r) => ({ value: r, label: t(ISRAEL_REGION_KEYS[r]) }))}
                 value={draft.israelRegion}
                 onChange={(israelRegion) => change({ israelRegion })}
@@ -483,27 +510,26 @@ export default function ProfileSection({ user }: { user: User }) {
           </div>
         )}
 
-        {/* The Edit button sits at the header's end: right in LTR, left in Hebrew. */}
-        <div className="order-3 flex items-center justify-between gap-3 pb-4 mb-5 border-b border-slate-100 lg:pb-6 lg:mb-6">
+        {/* Edit profile and Cancel share the header's end: right in LTR, left in Hebrew. */}
+        <div ref={headerRef} className="order-3 flex scroll-mt-[calc(var(--header-offset)+16px)] items-center justify-between gap-3 pb-4 mb-5 border-b border-slate-100 lg:pb-6 lg:mb-6">
           <h3 className="text-base font-bold text-slate-900 lg:text-xl lg:tracking-tight">{t('dash_tab_profile')}</h3>
-          {!editing && (
-            <button
-              type="button"
-              onClick={() => startEdit()}
-              disabled={loadingDoc}
-              className="tap-target flex-shrink-0 inline-flex items-center gap-2 h-11 px-4 lg:px-5 rounded-[14px] lg:rounded-xl bg-brandLight text-brand text-sm font-semibold hover:bg-brandTint transition-colors disabled:opacity-60"
-            >
-              <Pencil aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={1.75} />
-              {t('profile_edit_profile_btn')}
-            </button>
-          )}
+          <button
+            ref={toggleRef}
+            type="button"
+            onClick={editing ? cancelEdit : () => startEdit()}
+            disabled={editing ? saving : loadingDoc}
+            className="tap-target flex-shrink-0 inline-flex items-center justify-center gap-2 h-11 px-4 lg:px-5 rounded-[14px] lg:rounded-xl bg-brandLight text-brand text-sm font-semibold hover:bg-brandTint transition-colors disabled:opacity-60"
+          >
+            {!editing && <Pencil aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={1.75} />}
+            {t(editing ? 'profile_cancel_btn' : 'profile_edit_profile_btn')}
+          </button>
         </div>
         <div className="order-5">
           {editing ? (
             <form onSubmit={handleSave} noValidate>
               {details}
               {/* Pinned to the bottom edge while the form is open: a hairline above, Cancel and Save equal width (Cancel at the start, Save at the end). */}
-              <div className="sticky bottom-0 z-10 -mx-5 mt-6 flex gap-3 border-t border-slate-200 bg-white/95 px-5 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] backdrop-blur-sm sm:-mx-6 sm:px-6 lg:-mx-8 lg:mt-8 lg:px-8">
+              <div data-floating-clearance="" className="sticky bottom-0 z-10 -mx-5 mt-6 flex gap-3 border-t border-slate-200 bg-white/95 px-5 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] backdrop-blur-sm sm:-mx-6 sm:px-6 lg:-mx-8 lg:mt-8 lg:px-8">
                 <button type="button" onClick={cancelEdit} disabled={saving} className="ds-btn ds-btn-secondary ds-btn-md min-w-0 flex-1">
                   {t('profile_cancel_btn')}
                 </button>
@@ -517,6 +543,7 @@ export default function ProfileSection({ user }: { user: User }) {
           )}
         </div>
       </div>
+      {confirmDiscard && <DiscardChangesDialog onKeep={() => setConfirmDiscard(false)} onDiscard={closeEditor} />}
       {otp && (
         <OtpDialog
           user={user}

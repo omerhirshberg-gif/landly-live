@@ -179,25 +179,62 @@ describe('Apple\'s first-time name', () => {
   })
 })
 
-describe('marketing opt-in on the sign-up form', () => {
+describe('marketing opt-in: off the sign-up form, its own unticked card in setup', () => {
   const read = async (path: string) => (await import('node:fs/promises')).readFile(path, 'utf8')
 
   it.each([
     ['web', 'components/auth/entrance/AuthScreen.tsx'],
     ['app', 'landly-mobile/src/app/(auth)/login.tsx'],
-  ])('%s: an optional checkbox, unticked by default, sent with the sign-up', async (_, path) => {
+  ])('%s: Sign Up asks only the mandatory Terms consent and sends no marketing choice', async (_, path) => {
     const src = await read(path)
-    expect(src).toContain('const [marketingOptIn, setMarketingOptIn] = useState(false)')
-    expect(src).toContain("t('signup_marketing_optin')")
-    expect(src).toMatch(/signUpCustomer\(\{ firstName, lastName, agreedToTerms: true, marketingOptIn, legalReviewed: true \}/)
-    // It never gates submission: only the Terms box is validated.
-    expect(src).not.toMatch(/signUpFieldErrors\([^)]*marketingOptIn/)
-    // Placed after the Terms box and before the submit button.
-    const terms = src.indexOf("t('signup_terms_agree')")
-    const marketing = src.indexOf("t('signup_marketing_optin')")
-    const cta = src.indexOf("t('onb_createAccount')")
-    expect(terms).toBeLessThan(marketing)
-    expect(marketing).toBeLessThan(cta)
+    expect(src).toContain("t('signup_terms_agree')")
+    expect(src).not.toContain("t('signup_marketing_optin')")
+    expect(src).not.toContain('setMarketingOptIn')
+    expect(src).toMatch(/signUpCustomer\(\{ firstName, lastName, agreedToTerms: true, legalReviewed: true \}/)
+  })
+
+  it.each([
+    ['web', 'components/auth/onboarding/OnboardingWizard.tsx', 'components/auth/onboarding/UpdatesStep.tsx', "''"],
+    ['app', 'landly-mobile/src/auth/onboarding/OnboardingWizard.tsx', 'landly-mobile/src/auth/onboarding/UpdatesStep.tsx', 'API_BASE_URL'],
+  ])('%s: the updates card starts unticked, never gates Continue, and is recorded only when ticked', async (_, wizardPath, stepPath, base) => {
+    const wizard = await read(wizardPath)
+    const step = await read(stepPath)
+    expect(wizard).toContain("phoneSkipped: false, verifiedPhone: '', marketingOptIn: false }")
+    expect(wizard).toContain("updates: { title: 'onb_updates_title', subtitle: 'onb_updates_subtitle' }")
+    expect(wizard).toContain("checked={data.marketingOptIn} onChange={(v) => set('marketingOptIn', v)}")
+    // No validation rule for the card: Continue moves on ticked or not.
+    expect(wizard).not.toMatch(/step === 'updates' && !data\.marketingOptIn/)
+    // Saved through the server (its time and source are server-only), and only for a tick, once setup finishes.
+    expect(wizard).toContain(`if (data.marketingOptIn && (await requestMarketingPreference(() => user.getIdToken(), true, ${base}, 'onboarding')))`)
+    expect(wizard.indexOf('await completeOnboardingProfile(')).toBeLessThan(wizard.indexOf('requestMarketingPreference(() =>'))
+    expect(step).toContain("t('signup_marketing_optin')")
+    expect(step).toContain("t('onb_updates_note')")
+  })
+
+  it('records an onboarding tick with its own source; anything else is the Settings switch', async () => {
+    const { marketingOptInSource } = await import('@/lib/newsletter/marketingPreference.server')
+    expect(marketingOptInSource('onboarding')).toBe('onboarding')
+    for (const value of [undefined, null, 'settings', 'signup', 'admin', 1, true]) expect(marketingOptInSource(value)).toBe('settings')
+    const route = await read('app/api/account/marketing/route.ts')
+    expect(route).toContain('marketingOptInSource(body?.source)')
+    expect(route).toContain('requireVerifiedCustomer(request)')
+  })
+
+  it('sends the source only from setup, so the Settings switch keeps its request shape', async () => {
+    const calls: unknown[] = []
+    const realFetch = globalThis.fetch
+    globalThis.fetch = (async (_url: string, init: RequestInit) => {
+      calls.push(JSON.parse(init.body as string))
+      return new Response('{}', { status: 200 })
+    }) as typeof fetch
+    try {
+      const { requestMarketingPreference } = await import('@/lib/account/marketingPreferenceClient')
+      expect(await requestMarketingPreference(async () => 't', true)).toBe(true)
+      expect(await requestMarketingPreference(async () => 't', true, '', 'onboarding')).toBe(true)
+    } finally {
+      globalThis.fetch = realFetch
+    }
+    expect(calls).toEqual([{ optIn: true }, { optIn: true, source: 'onboarding' }])
   })
 
   it('renders the web checkbox unticked with its label', async () => {

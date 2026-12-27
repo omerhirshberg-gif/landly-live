@@ -82,22 +82,26 @@ describe('category filter', () => {
 
 describe('admin labels', () => {
   it('has the Show all, also-listed-under and category keys in both admin languages, and none of the retired GoLandly ones', () => {
-    for (const key of ['rc.showAll', 'rc.alsoIn', 'rc.categoryLabel'] as const) { expect(en[key], key).toBeTruthy(); expect(he[key], key).toBeTruthy() }
-    expect(he['rc.showAll']).toBe('הצג הכל')
+    for (const key of ['inv.biz.allCategories', 'rc.alsoIn', 'rc.categoryFilter'] as const) { expect(en[key], key).toBeTruthy(); expect(he[key], key).toBeTruthy() }
+    expect(he['inv.biz.allCategories']).toBe('כל הקטגוריות')
     expect(Object.keys(en).some((k) => k.startsWith('rc.cat.') || k === 'rc.allCategories')).toBe(false)
     expect(Object.keys(he).some((k) => k.startsWith('rc.cat.') || k === 'rc.allCategories')).toBe(false)
   })
 })
 
 describe('the card panel', () => {
-  const src = readFileSync(new URL('../../components/admin/inventory/RaayonitCardsPanel.tsx', import.meta.url), 'utf8')
+  const read = (path: string) => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8')
+  const page = read('app/admin/inventory/page.tsx')
+  const review = read('components/admin/inventory/PendingReviewTab.tsx')
+  const src = read('components/admin/inventory/BusinessesTab.tsx')
+  const all = page + review + src + read('components/admin/inventory/useRaayonitCards.ts')
   it('no longer has the legacy full-rewrite sync button or the bulk Publish all, and keeps the Excel actions', () => {
-    expect(src).not.toContain("sync('web')")
-    expect(src).not.toContain("t('rc.sync')")
-    expect(src).toContain("t('rc.uploadSheet')")
-    expect(src).toContain("t('rc.template')")
+    expect(all).not.toContain("sync('web')")
+    expect(all).not.toContain("t('rc.sync')")
+    expect(page).toContain("t('rc.uploadSheet')")
+    expect(page).toContain("t('rc.template')")
     // Approve publishes in one step, so there is no draft pile to publish in bulk.
-    expect(src).not.toContain("t('rc.publishNew')")
+    expect(all).not.toContain("t('rc.publishNew')")
   })
   it('sticky category headers use the approved offsets', () => {
     expect(src).toContain('sticky top-[72px] z-10 lg:top-16')
@@ -105,13 +109,13 @@ describe('the card panel', () => {
   it('lists all 18 categories in the filter (empty ones disabled) with LTR-isolated counts', () => {
     expect(src).toContain('disabled={g.cards.length === 0}')
     expect(src).toContain('isolateLtr(String(g.cards.length))')
-    expect(src).toContain("t('rc.showAll')")
+    expect(src).toContain("t('inv.biz.allCategories')")
   })
   it('a new business in the review tab has the same single Approve with a quiet Ignore as the review table', () => {
-    expect(src).toContain('{newCards.map(renderNewRow)}')
-    expect(src).toContain("<ApproveIgnore t={t} busy={busy !== null} onApprove={() => void review('approve', card)} onIgnore={() => void review('reject', card)} />")
-    expect(src).not.toContain('BUSINESS_CATEGORIES')
-    expect(src).not.toContain("t('rs.approve')")
-    expect(src).not.toContain("t('rs.reject')")
+    expect(review).toContain('{newCards.map(renderNewRow)}')
+    expect(review).toContain("<ApproveIgnore t={t} busy={busy !== null} onApprove={() => void review('approve', card)} onIgnore={() => void review('reject', card)} />")
+    expect(all).not.toContain('BUSINESS_CATEGORIES')
+    expect(all).not.toContain("t('rs.approve')")
+    expect(all).not.toContain("t('rs.reject')")
   })
 })

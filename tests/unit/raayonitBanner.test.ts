@@ -1,6 +1,18 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { BANNER_INTERVAL_MS, BANNER_SLIDES, nextSlide } from '@/lib/home/raayonitBanner'
+import {
+  BANNER_INTERVAL_MS,
+  BANNER_SLIDES,
+  backPosition,
+  bannerTrack,
+  forwardPosition,
+  nextSlide,
+  positionAt,
+  realIndexAt,
+  scrollOffsetFor,
+  trackPosition,
+  wrapPosition,
+} from '@/lib/home/raayonitBanner'
 import { translations } from '@/lib/i18n/translations'
 
 const read = (p: string) => readFileSync(new URL(`../../${p}`, import.meta.url), 'utf8')
@@ -50,10 +62,95 @@ describe('Raayonit Card banner on Home', () => {
   })
 })
 
+describe('the banner loops forward without rewinding', () => {
+  const total = BANNER_SLIDES.length
+
+  it('renders the last slide cloned in front and the first slide cloned after', () => {
+    const track = bannerTrack(BANNER_SLIDES)
+    expect(track.map((t) => `${t.slide.photo}${t.clone ? '*' : ''}`)).toEqual(['shopping*', 'dining', 'spa', 'shopping', 'dining*'])
+    expect(track.map((t) => t.real)).toEqual([2, 0, 1, 2, 0])
+    // One slide (or none) needs no loop.
+    expect(bannerTrack(['only'])).toEqual([{ slide: 'only', real: 0, clone: false }])
+  })
+
+  it('maps every track slot, clones included, to a real slide 0..n-1 for the dots', () => {
+    expect([0, 1, 2, 3, 4].map((p) => realIndexAt(p, total))).toEqual([2, 0, 1, 2, 0])
+    for (let real = 0; real < total; real++) expect(realIndexAt(trackPosition(real), total)).toBe(real)
+  })
+
+  it('goes forward from the last slide on to the first slide’s clone, then jumps to the real first slide', () => {
+    expect(forwardPosition(0)).toBe(2)
+    expect(forwardPosition(total - 1)).toBe(total + 1)
+    expect(realIndexAt(forwardPosition(total - 1), total)).toBe(0)
+    expect(wrapPosition(total + 1, total)).toBe(trackPosition(0))
+    // The dot is the same before and after the jump: no flicker.
+    expect(realIndexAt(total + 1, total)).toBe(realIndexAt(wrapPosition(total + 1, total)!, total))
+  })
+
+  it('goes back from the first slide on to the last slide’s clone, then jumps to the real last slide', () => {
+    expect(backPosition(0)).toBe(0)
+    expect(realIndexAt(backPosition(0), total)).toBe(total - 1)
+    expect(wrapPosition(0, total)).toBe(trackPosition(total - 1))
+  })
+
+  it('never jumps from a real slide', () => {
+    for (let real = 0; real < total; real++) expect(wrapPosition(trackPosition(real), total)).toBeNull()
+  })
+
+  it('mirrors the scroll offset in a right-to-left row and reads it back in either direction', () => {
+    expect(scrollOffsetFor(2, 400)).toBe(800)
+    expect(scrollOffsetFor(2, 400, true)).toBe(-800)
+    expect(positionAt(-800, 400)).toBe(2)
+    expect(positionAt(799, 400)).toBe(2)
+    expect(positionAt(-1600, 400)).toBe(total + 1)
+    expect(positionAt(123, 0)).toBe(1)
+  })
+
+  it('wires the loop, the silent jump and the timer guards on both platforms', () => {
+    const web = read('components/perks/RaayonitBanner.tsx')
+    const native = read('landly-mobile/src/components/RaayonitBanner.tsx')
+    for (const src of [web, native]) {
+      expect(src).toContain('bannerTrack(BANNER_SLIDES)')
+      expect(src).toContain('goToPosition(forwardPosition(indexRef.current))')
+      expect(src).toContain('wrapPosition(')
+      expect(src).not.toContain('nextSlide(')
+    }
+    // The jump is never animated, and paging never scrolls the page (no scrollIntoView).
+    expect(native).toContain('ref.current?.scrollTo({ x: real * step, animated: false })')
+    expect(web).toContain("behavior: smooth && !reduce ? 'smooth' : 'instant'")
+    expect(web).toContain("el.addEventListener('scrollend', settle)")
+    expect(web).not.toContain('.scrollIntoView(')
+    // Timers stop when the screen or the tab is not in front, and on unmount.
+    expect(native).toContain('useFocusEffect(')
+    expect(native).toContain("AppState.addEventListener('change'")
+    expect(native).toContain('useEffect(() => () => clearTimeout(settleTimer.current), [])')
+    expect(web).toContain("document.addEventListener('visibilitychange', sync)")
+    expect(web).toContain('useEffect(() => () => window.clearTimeout(restTimer.current), [])')
+    // A paging tap or tick holds the dot on its slide until it lands: no flicker back halfway through.
+    for (const src of [web, native]) expect(src).toContain('if (target.current === null && real !== indexRef.current) showReal(real)')
+    // No jump while a finger is on the row.
+    expect(native).toContain('if (touchingRef.current) return')
+    // Clones are hidden from assistive technology and the tab order.
+    expect(web).toContain('inert={clone || undefined}')
+    expect(native).toContain("importantForAccessibility={clone ? 'no-hide-descendants' : 'auto'}")
+  })
+})
+
 describe('member Home category rail arrows', () => {
   it('ride the heading line instead of taking a row of their own, on member Home only', () => {
     expect(read('components/home/CategoryPhotoRail.tsx')).toContain('onTitle={!contained}')
     expect(read('components/discover/OfferCardRail.tsx')).toContain("'tile-rail-bar tile-rail-bar-up'")
     expect(read('app/globals.css')).toMatch(/\.tile-rail-bar-up\{margin-top:-44px/)
+  })
+})
+
+describe('full-size scrims on native', () => {
+  it('give every absolute-fill <Svg> an explicit 100% size (without it react-native-web draws a 300x150 box: a dark patch behind the text)', async () => {
+    const { readdirSync } = await import('node:fs')
+    const files = (readdirSync(new URL('../../landly-mobile/src/', import.meta.url), { recursive: true }) as string[]).filter((f) => f.endsWith('.tsx'))
+    const offenders = files.filter((f) =>
+      [...read(`landly-mobile/src/${f}`).matchAll(/<Svg style=\{StyleSheet\.absoluteFill(?:Object)?\}[^>]*>/g)].some((m) => !/width="100%"/.test(m[0]) || !/height="100%"/.test(m[0]))
+    )
+    expect(offenders).toEqual([])
   })
 })

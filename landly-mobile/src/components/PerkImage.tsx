@@ -70,7 +70,7 @@ export function CategoryPanel({ category, initial, size = 'card' }: { category: 
   const hero = size === 'hero'
   return (
     <View style={[styles.fill, styles.fallback]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <Svg style={StyleSheet.absoluteFill} preserveAspectRatio="none">
+      <Svg style={StyleSheet.absoluteFill} width="100%" height="100%" preserveAspectRatio="none">
         <Defs>
           <LinearGradient id="perkFallback" x1="0" y1="0" x2="1" y2="1">
             <Stop offset="0" stopColor={colors.brandTint} />

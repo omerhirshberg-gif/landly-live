@@ -18,7 +18,8 @@ const MENU_ITEM_BUTTON = 'flex min-h-11 w-full items-center gap-3 rounded-lg px-
 // a small menu of its actions, the destructive ones last and in red. Opens
 // below the button's end edge; Escape, a click outside or choosing an item
 // closes it, and focus goes back to the button. Every item is a 44px target.
-export default function RowActionsMenu({ label, actions, className = '' }: { label: string; actions: readonly RowAction[]; className?: string }) {
+// `trigger` with `triggerClassName` replaces the bare ⋯ with a page's own labelled button.
+export default function RowActionsMenu({ label, actions, className = '', trigger, triggerClassName }: { label: string; actions: readonly RowAction[]; className?: string; trigger?: React.ReactNode; triggerClassName?: string }) {
   const [open, setOpen] = useState(false)
   const id = useId()
   const rootRef = useRef<HTMLDivElement>(null)
@@ -84,9 +85,9 @@ export default function RowActionsMenu({ label, actions, className = '' }: { lab
         aria-expanded={open}
         aria-controls={open ? id : undefined}
         onClick={() => setOpen((was) => !was)}
-        className="flex h-11 w-11 items-center justify-center rounded-xl text-adm-text-2 transition-colors hover:bg-adm-raised hover:text-adm-text active:bg-adm-line focus-visible:outline focus-visible:outline-2 focus-visible:outline-adm-accent [-webkit-tap-highlight-color:transparent]"
+        className={triggerClassName ?? 'flex h-11 w-11 items-center justify-center rounded-xl text-adm-text-2 transition-colors hover:bg-adm-raised hover:text-adm-text active:bg-adm-line focus-visible:outline focus-visible:outline-2 focus-visible:outline-adm-accent [-webkit-tap-highlight-color:transparent]'}
       >
-        <i className="fa-solid fa-ellipsis" aria-hidden="true" />
+        {trigger ?? <i className="fa-solid fa-ellipsis" aria-hidden="true" />}
       </button>
       {open && (
         <div
@@ -94,7 +95,7 @@ export default function RowActionsMenu({ label, actions, className = '' }: { lab
           role="menu"
           aria-label={label}
           style={place}
-          className="fixed z-50 w-56 overflow-y-auto rounded-xl border border-adm-line bg-adm-surface p-1 shadow-lg shadow-slate-900/10"
+          className={`fixed z-50 ${trigger ? 'w-72 max-w-[calc(100vw-1rem)]' : 'w-56'} overflow-y-auto rounded-xl border border-adm-line bg-adm-surface p-1 shadow-lg shadow-slate-900/10`}
         >
           {[safe, danger].map(
             (group, i) =>

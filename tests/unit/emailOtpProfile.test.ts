@@ -28,7 +28,9 @@ describe.each(SCREENS)('email change by code ($name)', ({ profile, form, otp, ot
 
   it('closes the email form when Edit profile is cancelled or saved', () => {
     const src = read(profile)
-    expect(src.match(/setEditing\(false\)\s*\n\s*setEmailFormOpen\(false\)/g)?.length ?? 0).toBeGreaterThanOrEqual(2)
+    // Cancel leaves through closeEditor; a save closes both too (inline on the web, through closeEditor in the app).
+    expect(src).toMatch(/const closeEditor = \(\) => \{[\s\S]{0,200}?setEditing\(false\)\s*\n\s*setEmailFormOpen\(false\)/)
+    expect(src).toMatch(/(closeEditor\(\)|setEditing\(false\)\s*\n\s*setEmailFormOpen\(false\))\s*\n\s*if \(verify\)/)
   })
 
   it('opens the code UI for the address the form sent to, and from the pending notice', () => {

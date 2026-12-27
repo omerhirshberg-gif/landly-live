@@ -9,6 +9,8 @@ import { getAuthErrorMessage } from '@/lib/firebase/authErrors'
 import { confirmPhoneVerified, useLiveUserDocument } from '@/lib/firebase/useLiveUserDocument'
 import { completeOnboardingProfile } from '@/lib/firebase/users'
 import { requestConsentRecord } from '@/lib/auth/requestConsentRecord'
+import { requestMarketingPreference } from '@/lib/account/marketingPreferenceClient'
+import { invalidateMemberProfile } from '@/lib/firebase/useMemberProfile'
 import { legalReviewed, markLegalReviewed } from '@/lib/legal/legalReview'
 import LegalReaderDialog from '@/components/legal/LegalReaderDialog'
 import { requestWelcomeEmail } from '@/lib/auth/requestWelcomeEmail'
@@ -43,6 +45,7 @@ import NotificationsStep from './NotificationsStep'
 import PersonaStep from './PersonaStep'
 import StepHeader from './StepHeader'
 import StepIntro from './StepIntro'
+import UpdatesStep from './UpdatesStep'
 import WelcomeStep from './WelcomeStep'
 import { requestNotificationPermission } from './notificationPermission'
 import { fetchPushEnabled } from '@/lib/push/pushClient'
@@ -52,7 +55,7 @@ import { ONBOARDING_VARS } from './onboardingVars'
 
 type WizardData = Omit<OnboardingDraft, 'step'>
 
-const EMPTY_DATA: WizardData = { customerType: '', customerTypeOther: '', countryOfOrigin: '', country: DEFAULT_COUNTRY, phone: '', phoneSkipped: false, verifiedPhone: '' }
+const EMPTY_DATA: WizardData = { customerType: '', customerTypeOther: '', countryOfOrigin: '', country: DEFAULT_COUNTRY, phone: '', phoneSkipped: false, verifiedPhone: '', marketingOptIn: false }
 
 function saveDraft(uid: string, draft: OnboardingDraft | null) {
   try {
@@ -79,6 +82,7 @@ const TITLES: Partial<Record<OnboardingStep, { title: TranslationKey; subtitle: 
   persona: { title: 'onb_persona_title', subtitle: 'onb_persona_subtitle' },
   origin: { title: 'onb_origin_title', subtitle: 'onb_origin_subtitle' },
   phone: { title: 'onb_phone_title', subtitle: 'onb_phone_subtitle' },
+  updates: { title: 'onb_updates_title', subtitle: 'onb_updates_subtitle' },
   notifications: { title: 'onb_notif_title', subtitle: 'onb_notif_subtitle' },
 }
 
@@ -86,7 +90,8 @@ const reducedMotion = () => typeof window !== 'undefined' && window.matchMedia('
 
 // Post-sign-in onboarding (web counterpart of landly-mobile/src/auth/
 // onboarding/OnboardingWizard.tsx): welcome, language, persona, country of
-// origin, WhatsApp number, notifications and a celebration, one card at a time. It only runs
+// origin, WhatsApp number, the optional marketing email opt-in (unticked), notifications and a celebration, one card
+// at a time. It only runs
 // for a signed-in, verified member who hasn't finished it, so the answers are
 // saved with a single update when the notifications card is left. All answers
 // live in one state object so ← never loses anything. Step order:
@@ -133,6 +138,7 @@ export default function OnboardingWizard({
           phone: draft.phone,
           phoneSkipped: draft.phoneSkipped,
           verifiedPhone: draft.verifiedPhone,
+          marketingOptIn: draft.marketingOptIn,
         }
       : EMPTY_DATA
   )
@@ -355,6 +361,10 @@ export default function OnboardingWizard({
         preferredLanguage: lang,
         notificationsOptIn,
       })
+      // The updates card's tick, kept with its time and source server-side (users/{uid} rules keep that record
+      // server-only). Nothing is sent without one: a new account is already opted out. A failed save never holds
+      // up setup; the member can still turn it on in Settings > Notifications.
+      if (data.marketingOptIn && (await requestMarketingPreference(() => user.getIdToken(), true, '', 'onboarding'))) invalidateMemberProfile(user.uid)
       saveDraft(uid, null)
       // Not awaited: the welcome email never holds up the celebration card.
       void requestWelcomeEmail(() => user.getIdToken())
@@ -438,6 +448,8 @@ export default function OnboardingWizard({
                 )}
               </div>
             )}
+
+            {s === 'updates' && <UpdatesStep checked={data.marketingOptIn} onChange={(v) => set('marketingOptIn', v)} />}
 
             {s === 'phone' && (
               <TextField
