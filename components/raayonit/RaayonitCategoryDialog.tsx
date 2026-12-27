@@ -2,11 +2,12 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { BadgeCheck, Search, X } from 'lucide-react'
+import { BadgeCheck, X } from 'lucide-react'
 import { useLang } from '@/lib/i18n/useLang'
 import { useBodyScrollLock } from '@/lib/useBodyScrollLock'
 import { useSheetDrag } from '@/lib/useSheetDrag'
 import { useIsSheet } from '@/lib/useIsSheet'
+import { useBlurOnDrag } from '@/lib/useSearchFocusScroll'
 import type { OfferDocument } from '@/lib/firebase/offers'
 import { normalizeQuery } from '@/lib/perks/perksFilter'
 import { raayonitCategoriesOf, raayonitCategoryOf, raayonitCategoryShortName, type RaayonitCategoryId } from '@/lib/offers/raayonitCategories'
@@ -15,6 +16,7 @@ import { hasKashrut, KASHRUT_FILTERS, matchesKashrut, type KashrutFilter } from 
 import { KASHRUT_FILTER_LABEL_KEYS } from './RaayonitFilterMenu'
 import RailArrows, { useRail } from '@/components/offers/RailArrows'
 import ChainTile from './ChainTile'
+import RaayonitSearchField from './RaayonitSearchField'
 import { cardFooterWidth } from '@/lib/offers/cardFooter'
 
 // A category's full list (native: landly-mobile/src/components/RaayonitCategorySheet.tsx), opened by the row's "Show all": a bottom sheet on phones,
@@ -40,6 +42,8 @@ export default function RaayonitCategoryDialog({ title, offers, onClose, initial
   const footerWidth = cardFooterWidth(shown, lang)
   const isSheet = useIsSheet()
   const panelRef = useRef<HTMLDivElement>(null)
+  const inputRef = useRef<HTMLInputElement>(null)
+  useBlurOnDrag(inputRef)
   const titleId = useId()
   useBodyScrollLock(true)
   useSheetDrag(panelRef, isSheet, onClose)
@@ -61,10 +65,7 @@ export default function RaayonitCategoryDialog({ title, offers, onClose, initial
           <X aria-hidden="true" className="h-5 w-5" strokeWidth={2} />
         </button>
       </div>
-      <label className="mb-3 flex h-11 shrink-0 items-center gap-2 rounded-[14px] bg-slate-100 px-3.5 focus-within:ring-2 focus-within:ring-brand/40">
-        <Search aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-500" strokeWidth={2} />
-        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('raayonit_search_business')} aria-label={t('raayonit_search_business')} className="min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-slate-500" />
-      </label>
+      <RaayonitSearchField className="mb-3 shrink-0" value={query} onChange={setQuery} inputRef={inputRef} />
       {kashrutShown && <div role="radiogroup" aria-label={t('filter_kashrut')} className="mb-3 flex shrink-0 gap-1 rounded-xl bg-slate-100 p-[3px] sm:max-w-md">
         {KASHRUT_FILTERS.map((k) => {
           const on = applied === k

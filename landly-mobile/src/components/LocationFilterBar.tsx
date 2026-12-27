@@ -27,7 +27,7 @@ export default function LocationFilterBar({ filter, onRadius, onClear }: {
   if (!filter) return null
   return (
     <View style={styles.wrap}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} showsVerticalScrollIndicator={false} contentContainerStyle={styles.row} accessibilityRole="toolbar">
+      <ScrollView horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false} showsVerticalScrollIndicator={false} contentContainerStyle={styles.row} accessibilityRole="toolbar">
         {filter?.kind === 'gps' &&
           RADII_KM.map((km) => (
             <Pressable key={km} accessibilityRole="button" accessibilityState={{ selected: filter.radiusKm === km }} accessibilityLabel={`${t('loc_radius_label')} ${km}`} onPress={() => onRadius(km)} style={[styles.pill, filter.radiusKm === km && styles.pillOn]}>

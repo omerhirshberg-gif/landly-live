@@ -66,7 +66,7 @@ export default function CategoryPhotoRail({ onSelect }: { onSelect: (category: s
           >
             <Image source={CATEGORY_PHOTOS[tile.photo]} style={[styles.photo, card]} contentFit="cover" cachePolicy="memory" accessibilityIgnoresInvertColors />
             <View pointerEvents="none" style={styles.scrim}>
-              <Svg style={StyleSheet.absoluteFill} preserveAspectRatio="none">
+              <Svg style={StyleSheet.absoluteFill} width="100%" height="100%" preserveAspectRatio="none">
                 <Defs>
                   <LinearGradient id={`categoryScrim-${tile.photo}`} x1="0" y1="0" x2="0" y2="1">
                     <Stop offset="0" stopColor="#000000" stopOpacity={0} />

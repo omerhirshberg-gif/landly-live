@@ -99,7 +99,10 @@ export function localizeText<F extends string>(
   field: F
 ): LocalizedText {
   const out = localizeRaw(source, translations, lang, field)
-  return field === 'redemptionTerms' ? { ...out, text: cleanTermsText(out.text) } : out
+  if (field !== 'redemptionTerms') return out
+  // A translation is cleaned against its source, so a condition the source repeats goes even where the translation words it differently.
+  const translated = !!translations && out.lang !== translations.sourceLang
+  return { ...out, text: cleanTermsText(out.text, translated ? source : undefined) }
 }
 
 /** Whether any of `fields` shows Google's wording in `lang` (and so needs the attribution line). */

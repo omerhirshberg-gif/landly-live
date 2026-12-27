@@ -134,6 +134,6 @@ describe('three-place workflow and one badge', () => {
     for (const k of ['rc.tbl.approve', 'rc.tbl.ignore', 'rc.tbl.auto', 'rc.tbl.autoHint', 'rc.tbl.kind.returning', 'rc.chg.settled.network_member', 'rc.wf.new', 'rs.summary']) {
       expect(translate('he', k as never, { parent: 'x', n: 1 })).not.toBe(translate('en', k as never, { parent: 'x', n: 1 }))
     }
-    expect(readFileSync('components/admin/inventory/RaayonitCardsPanel.tsx', 'utf8')).toContain('<ChangesTable rows={rows}')
+    expect(readFileSync('components/admin/inventory/PendingReviewTab.tsx', 'utf8')).toContain('<ChangesTable rows={rows}')
   })
 })

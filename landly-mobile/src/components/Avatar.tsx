@@ -23,7 +23,7 @@ export default function Avatar({ uri, initials, size = 40 }: { uri: string | nul
         <Image source={{ uri: sizedAvatarUrl(uri, size * PixelRatio.get()) }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="memory-disk" transition={150} onError={() => setFailedUri(uri)} />
       ) : (
         <>
-          <Svg style={StyleSheet.absoluteFill} viewBox="0 0 100 100" preserveAspectRatio="none">
+          <Svg style={StyleSheet.absoluteFill} width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none">
             <Defs>
               {/* One shared id: every avatar draws the identical gradient, so a clash on web is harmless. */}
               <LinearGradient id="landlyAvatarGradient" x1="0" y1="0" x2="1" y2="1">

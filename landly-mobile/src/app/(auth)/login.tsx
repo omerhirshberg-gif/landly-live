@@ -90,6 +90,16 @@ const SHEET_RISE = 120
 const MODE_IN = FadeIn.duration(180).easing(Easing.bezier(...CURVES.easeOut))
 const MODE_LAYOUT = LinearTransition.springify().damping(22).stiffness(260).mass(0.8)
 
+/**
+ * A gap in the sheet. Every gap above the footer is fixed at its `min` on both tabs, so the first field sits at the same
+ * offset under the tabs and Sign In / Sign Up share one rhythm (zero jump on switching). Only the last gap, above the
+ * footer, grows (`grow`): the sheet runs to the foot of the screen and the spare height collects there, above the
+ * bottom-anchored accessibility link, never between controls. On the floating card (tablet, wide web) the card hugs its content and each gap is its `min`.
+ */
+function SheetGap({ min, max, grow = 1 }: { min: number; max?: number; grow?: number }) {
+  return <Animated.View layout={MODE_LAYOUT} style={{ flexGrow: grow, flexShrink: 0, minHeight: min, maxHeight: max }} />
+}
+
 // Both tabs share one hero above the card and one tab control inside it, so
 // switching never re-mounts either (the splash logo may still be landing on
 // the hero). Sign Up asks for the name and credentials; the
@@ -113,7 +123,10 @@ export default function LoginScreen() {
   // Fixed at mount, like the shared values it seeds.
   const [entering] = useState(() => phase !== 'done')
   const insets = useSafeAreaInsets()
-  const { width } = useWindowDimensions()
+  const { width, height } = useWindowDimensions()
+  // Sign Up's five fields are `dense` (44pt) so the form fits a standard phone without scrolling; a tall phone (Pro Max,
+  // Plus: 830pt or more between the safe-area insets) has the room for the regular 50pt fields, and the sheet's gaps take the rest.
+  const denseFields = height - insets.top - insets.bottom < 830
   // An unfolded foldable or a tablet (600pt and up; src/lib/layout.ts), or a wide browser window: the header and
   // a floating card sit in one centred 440pt column instead of a sheet running to the screen's bottom edge.
   const floating = (!isWeb && usesPanes(formFactor(width))) || (isWeb && width >= 600)
@@ -173,8 +186,6 @@ export default function LoginScreen() {
   const [legalAccepted, setLegalAccepted] = useState(false)
   const [reader, setReader] = useState<{ intent: 'form' | 'view' | 'google' | 'apple'; step: LegalStep }>({ intent: 'view', step: 'terms' })
   const [readerOpen, setReaderOpen] = useState(false)
-  // Optional and unticked by default (Israeli Spam Law / GDPR consent).
-  const [marketingOptIn, setMarketingOptIn] = useState(false)
   const [passwordFocused, setPasswordFocused] = useState(false)
   // The gate closes (`onboarding`) the moment sign-in finds onboarding
   // unfinished; the wizard itself only replaces the card once it has faded out.
@@ -343,7 +354,7 @@ export default function LoginScreen() {
     // Keeps the root layout from reacting to the brief unverified session.
     setChecking(true)
     try {
-      const result = await signUpCustomer({ firstName, lastName, agreedToTerms: true, marketingOptIn, legalReviewed: true }, email.trim(), password, lang, API_BASE_URL)
+      const result = await signUpCustomer({ firstName, lastName, agreedToTerms: true, legalReviewed: true }, email.trim(), password, lang, API_BASE_URL)
       setPending({ variant: 'signup', email: result.email, idToken: result.idToken, send: result.send })
     } catch (err) {
       showAuthError(err)
@@ -553,8 +564,8 @@ export default function LoginScreen() {
       {/* The entry screens' shared blue canvas: the splash fades off this same surface, so there is no seam. */}
       <BrandCanvas />
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined} onLayout={reportHero}>
-        {/* Sign In fits one phone screen without scrolling; Sign Up scrolls a little on the smallest ones. The
-            onboarding cards are sized to fit too. Scrolling remains as a fallback for very large accessibility
+        {/* Sign In and Sign Up both fit one standard phone screen without scrolling (Sign Up's fields are `dense` below
+            830pt of safe height); only the smallest phones (iPhone SE, 3-button Android in Russian or French) scroll Sign Up a little. The onboarding cards are sized to fit too. Scrolling remains as a fallback for very large accessibility
             text, and never bounces. */}
         <ScrollView
           showsVerticalScrollIndicator={false}
@@ -590,7 +601,7 @@ export default function LoginScreen() {
 
             {!restoring && (
               <Animated.View
-                style={[styles.card, floating ? styles.cardFloating : [styles.cardSheet, { paddingBottom: insets.bottom + 12 }], riseStyle]}
+                style={[styles.card, floating ? styles.cardFloating : [styles.cardSheet, { paddingBottom: insets.bottom }], riseStyle]}
                 onLayout={reportHero}
               >
                 {wizardShown && wizard ? (
@@ -606,6 +617,7 @@ export default function LoginScreen() {
                       onChange={switchMode}
                       style={styles.modeSwitch}
                     />
+                    <SheetGap min={floating ? 18 : 10} grow={0} />
 
                     {error && <Notice message={withIsolatedCode(t(error.key), error.code)} />}
                     {verifiedNotice && !error && <Notice tone="info" message={t('signupOtp_verifiedSignIn')} />}
@@ -639,6 +651,7 @@ export default function LoginScreen() {
                                 }}
                                 error={signUpErrorText('firstName')}
                                 shake={signUpShake}
+                                dense={denseFields}
                                 autoCapitalize="words"
                                 autoComplete="given-name"
                                 textContentType="givenName"
@@ -660,6 +673,7 @@ export default function LoginScreen() {
                                 }}
                                 error={signUpErrorText('lastName')}
                                 shake={signUpShake}
+                                dense={denseFields}
                                 autoCapitalize="words"
                                 autoComplete="family-name"
                                 textContentType="familyName"
@@ -683,6 +697,7 @@ export default function LoginScreen() {
                             }}
                             error={signUpErrorText('email')}
                             shake={signUpShake}
+                            dense={denseFields}
                             autoCapitalize="none"
                             autoComplete="email"
                             keyboardType="email-address"
@@ -722,6 +737,7 @@ export default function LoginScreen() {
                             }}
                             error={signUpErrorText('password')}
                             shake={signUpShake}
+                            dense={denseFields}
                             secureTextEntry
                             autoComplete="new-password"
                             textContentType="newPassword"
@@ -742,6 +758,7 @@ export default function LoginScreen() {
                             }}
                             error={signUpErrorText('confirm')}
                             shake={signUpShake}
+                            dense={denseFields}
                             secureTextEntry
                             autoComplete="new-password"
                             textContentType="newPassword"
@@ -763,9 +780,8 @@ export default function LoginScreen() {
                             {signUpErrors.terms && (
                               <AppText accessibilityRole="alert" style={styles.consentError}>{t('signup_termsRequired')}</AppText>
                             )}
-                            <View style={styles.marketing}>
-                              <Checkbox label={t('signup_marketing_optin')} checked={marketingOptIn} onChange={setMarketingOptIn} />
-                            </View>
+                            {/* The optional marketing email opt-in is not asked here: it has its own unticked card in
+                                setup (OnboardingWizard 'updates'), apart from the mandatory Terms consent. */}
                           </View>
                           <View style={styles.cta}>
                             <Button
@@ -826,11 +842,13 @@ export default function LoginScreen() {
                       )}
                     </Animated.View>
 
+                    <SheetGap min={floating ? 16 : 10} grow={0} />
                     <Animated.View layout={MODE_LAYOUT} style={styles.divider}>
                       <View style={styles.rule} />
                       <AppText style={styles.or}>{t('login_orDivider')}</AppText>
                       <View style={styles.rule} />
                     </Animated.View>
+                    <SheetGap min={floating ? 14 : 8} grow={0} />
                     {/* Two equal 48pt buttons side by side, in render order (VoiceOver and TalkBack follow it): the
                         provider's own name shows, the full localized action is what a screen reader says. Apple keeps
                         its black fill and is never smaller than Google (Apple HIG). */}
@@ -862,20 +880,16 @@ export default function LoginScreen() {
                       ))}
                     </Animated.View>
 
-                    {/* The footer: the Google / Apple disclosure (on both tabs: either can create an account), then the
-                        other tab's link and the accessibility statement on one row. */}
+                    {/* The footer, the same on both tabs: the Google / Apple disclosure (either can create an account), then
+                        the accessibility statement. No "Sign up" / "Sign in" prompt: the segmented control above switches
+                        tabs. It rests at the foot of the sheet; the gap above it (SheetGap) takes what the others leave. */}
+                    <SheetGap min={floating ? 18 : 10} grow={1.5} />
                     {!pending && (
                       <Animated.View layout={MODE_LAYOUT} style={[styles.footer, fadeStyle]}>
                         <AppText style={styles.disclosure}>
                           <ConsentText template={t('auth_google_disclosure')} t={t} onOpen={signUp ? openLegalLink : openWebSheet} />
                         </AppText>
                         <View style={styles.footerRow}>
-                          <View style={styles.footerSwitch}>
-                            <AppText style={styles.muted}>{t(signUp ? 'signup_haveAccount' : 'login_noAccount')}</AppText>
-                            <Pressable accessibilityRole="link" onPress={() => switchMode(signUp ? 'signIn' : 'signUp')} style={[styles.footerLink, styles.pointer]}>
-                              <AppText style={styles.link}>{t(signUp ? 'signup_loginLink' : 'login_signupLink')}</AppText>
-                            </Pressable>
-                          </View>
                           <Pressable accessibilityRole="link" onPress={() => openWebSheet(`/accessibility?lang=${lang}`)} style={[styles.footerLink, styles.pointer]}>
                             <AppText style={styles.a11yLinkText}>{t('a11y_title')}</AppText>
                           </Pressable>
@@ -923,14 +937,14 @@ const styles = StyleSheet.create({
   main: { flexGrow: 1 },
   boundedColumn: { flexGrow: 0, width: '100%', maxWidth: 440, alignSelf: 'center', ...webOnly({ marginHorizontal: 'auto' }) },
   // The compact lockup (LOCKUP_SCALE), with room under it before the sheet.
-  header: { alignSelf: 'center', marginBottom: 20 },
+  header: { alignSelf: 'center', marginBottom: 12 },
   hidden: { opacity: 0 },
   // The white sheet over the canvas. Layered shadow lifting it off the blue; boxShadow renders natively on the New
   // Architecture and on web alike.
   card: {
     backgroundColor: canvas.sheet,
     paddingHorizontal: 20,
-    paddingTop: 20,
+    paddingTop: 16,
     borderCurve: 'continuous',
     boxShadow: '0 -12px 40px rgba(0, 16, 64, 0.28)',
   },
@@ -943,14 +957,12 @@ const styles = StyleSheet.create({
     boxShadow: '0 1px 2px rgba(0, 16, 64, 0.10), 0 24px 56px -12px rgba(0, 16, 64, 0.45)',
     ...webOnly({ padding: 32 }),
   },
-  modeSwitch: { marginBottom: 16 },
+  modeSwitch: {},
   nameRow: { flexDirection: 'row', gap: 12 },
   nameCell: { flex: 1, minWidth: 0 },
   cta: { marginTop: 0 },
-  consent: { marginTop: 0, marginBottom: 16 },
+  consent: { marginTop: 2, marginBottom: 14 },
   consentError: { marginTop: 8, fontSize: 13, fontWeight: '600', color: colors.danger },
-  // 24 apart, so the two boxes' hitSlops (12 each way) never overlap.
-  marketing: { marginTop: 24 },
   center: { textAlign: 'center' },
   businessNotice: { marginBottom: 16 },
   actionRow: {
@@ -959,24 +971,22 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     gap: 12,
-    marginTop: -4,
-    marginBottom: 16,
+    marginTop: -2,
+    marginBottom: 20,
   },
   forgotText: { fontSize: 13, fontWeight: '700', color: colors.brand },
   pointer: webOnly({ cursor: 'pointer' }),
   link: { fontSize: 14, fontWeight: '700', color: colors.brand },
-  muted: { fontSize: 14, color: colors.textMuted },
-  divider: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 16, marginBottom: 12 },
+  divider: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   providerRow: { flexDirection: 'row', gap: 12, alignSelf: 'stretch' },
   providerCell: { flex: 1, minWidth: 0 },
   rule: { flex: 1, height: 1, backgroundColor: colors.border },
   or: { fontSize: 12, fontWeight: '600', color: colors.textFaint, textTransform: 'uppercase' },
-  footer: { marginTop: 12, alignItems: 'center' },
+  footer: { alignItems: 'center' },
   // Centred in both directions (overrides AppText's reading-side alignment).
-  disclosure: { fontSize: 12, lineHeight: 17, color: colors.textMuted, textAlign: 'center' },
-  // The other tab's link and the accessibility statement: one row, wrapping on the narrowest screens; each a 44pt target.
-  footerRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', columnGap: 16, marginTop: 4 },
-  footerSwitch: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  disclosure: { fontSize: 12, lineHeight: 16, color: colors.textMuted, textAlign: 'center' },
+  // The accessibility statement, centred on its own row, a 44pt target.
+  footerRow: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', marginTop: 2 },
   footerLink: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 2 },
   a11yLinkText: { fontSize: 13, color: colors.textMuted, textDecorationLine: 'underline', textAlign: 'center' },
 })

@@ -92,11 +92,11 @@ describe('the Changed businesses tab', () => {
   })
   it('is wired: API view, panel tab, he and en labels, other tabs untouched', () => {
     expect(readFileSync('app/api/admin/raayonit/offers/route.ts', 'utf8')).toContain("view === 'changes'")
-    const panel = readFileSync('components/admin/inventory/RaayonitCardsPanel.tsx', 'utf8')
-    expect(panel).toContain('WORKFLOW_TABS')
+    const panel = readFileSync('components/admin/inventory/PendingReviewTab.tsx', 'utf8')
+    expect(readFileSync('components/admin/inventory/useRaayonitCards.ts', 'utf8')).toContain("/api/admin/raayonit/offers?view=changes")
     expect(panel).toContain('<ReviewList')
-    expect(readFileSync('lib/admin/translations/he.ts', 'utf8')).toContain("'rc.tab.changed': 'שינויים לאישור'")
-    expect(readFileSync('lib/admin/translations/en.ts', 'utf8')).toContain("'rc.tab.changed': 'Changes for review'")
+    expect(readFileSync('lib/admin/translations/he.ts', 'utf8')).toContain("'inv.tab.review': 'שינויים לאישור'")
+    expect(readFileSync('lib/admin/translations/en.ts', 'utf8')).toContain("'inv.tab.review': 'Pending Review'")
   })
 })
 

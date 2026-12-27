@@ -98,7 +98,7 @@ describe('Member type settings page (web)', () => {
   })
 
   it('is also editable from the profile, and back from settings returns there', () => {
-    expect(read('components/profile/ProfileSection.tsx')).toMatch(/idPrefix="profile-customer-type"[\s\S]*?CUSTOMER_TYPES\.map/)
+    expect(read('components/profile/ProfileSection.tsx')).toMatch(/id="profile-customer-type"[\s\S]*?CUSTOMER_TYPES\.map/)
     expect(read('lib/navigation/settingsBack.ts')).toContain("SETTINGS_EDIT_OPENERS: readonly string[] = ['/profile']")
   })
 })
@@ -113,8 +113,8 @@ describe('Customer type screen (app)', () => {
     expect(screen).toContain("<Button label={t('profile_save_btn')} onPress={save} busy={saving} disabled={!canSave} />")
   })
 
-  it('is in the settings stack, and the Profile tab edits it inline with the same chips', () => {
+  it('is in the settings stack, and the Profile tab edits it inline with the same types', () => {
     expect(read('landly-mobile/src/app/settings/_layout.tsx')).toContain('<Stack.Screen name="member-type" />')
-    expect(read('landly-mobile/src/app/(tabs)/profile.tsx')).toMatch(/t\('signup_customerTypeLabel'\)\}<\/AppText>\s*<PersonaStep/)
+    expect(read('landly-mobile/src/app/(tabs)/profile.tsx')).toMatch(/<OptionSelect\s+label=\{t\('signup_customerTypeLabel'\)\}[\s\S]{0,200}CUSTOMER_TYPES\.map/)
   })
 })

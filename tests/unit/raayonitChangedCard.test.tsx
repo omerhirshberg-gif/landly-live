@@ -104,7 +104,7 @@ describe('the review table (ChangesTable)', () => {
     expect(en).toContain('Cafe Naomi')
   })
   it('is what the review tab renders; the old two-button card is gone', () => {
-    const panel = readFileSync('components/admin/inventory/RaayonitCardsPanel.tsx', 'utf8')
+    const panel = readFileSync('components/admin/inventory/PendingReviewTab.tsx', 'utf8')
     expect(panel).toContain('<ChangesTable rows={rows}')
     expect(panel).not.toContain('r.details.map')
     expect(existsSync('components/admin/inventory/ChangedCard.tsx')).toBe(false)

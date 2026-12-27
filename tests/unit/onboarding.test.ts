@@ -28,8 +28,8 @@ import { CUSTOMER_TYPES } from '@/lib/customerTypes'
 import { translations } from '@/lib/i18n/translations'
 
 describe('step order', () => {
-  it('runs welcome, the five questions and the celebration, with no credentials among them', () => {
-    expect(ONBOARDING_STEPS).toEqual(['welcome', 'language', 'persona', 'origin', 'phone', 'notifications', 'done'])
+  it('runs welcome, the six questions and the celebration, with no credentials among them', () => {
+    expect(ONBOARDING_STEPS).toEqual(['welcome', 'language', 'persona', 'origin', 'phone', 'updates', 'notifications', 'done'])
   })
 
   it('moves forward and back between neighbours only', () => {
@@ -39,6 +39,10 @@ describe('step order', () => {
     expect(nextStep('done')).toBeNull()
     expect(nextStep('persona')).toBe('origin')
     expect(nextStep('origin')).toBe('phone')
+    expect(nextStep('phone')).toBe('updates')
+    expect(nextStep('updates')).toBe('notifications')
+    expect(prevStep('notifications')).toBe('updates')
+    expect(prevStep('updates')).toBe('phone')
     expect(prevStep('phone')).toBe('origin')
     expect(prevStep('origin')).toBe('persona')
     expect(prevStep('language')).toBe('welcome')
@@ -55,7 +59,7 @@ describe('step order', () => {
   })
 
   it('reports progress continuously from the welcome (empty) to the celebration (full)', () => {
-    expect(ONBOARDING_STEPS.map(onboardingProgress)).toEqual([0, 1 / 6, 2 / 6, 3 / 6, 4 / 6, 5 / 6, 1])
+    expect(ONBOARDING_STEPS.map(onboardingProgress)).toEqual([0, 1 / 7, 2 / 7, 3 / 7, 4 / 7, 5 / 7, 6 / 7, 1])
   })
 
   it('lists the personas in the spec order', () => {
@@ -202,6 +206,7 @@ describe('onboarding draft', () => {
     phone: '50 123 4567',
     phoneSkipped: false,
     verifiedPhone: '',
+    marketingOptIn: false,
   } as const
 
   it('keeps the verified number, and resumes an older draft with none verified', () => {
@@ -226,6 +231,14 @@ describe('onboarding draft', () => {
 
   it('round-trips the card and the answers', () => {
     expect(parseOnboardingDraft(serializeOnboardingDraft(draft))).toEqual(draft)
+    const ticked = { ...draft, step: 'updates', marketingOptIn: true } as const
+    expect(parseOnboardingDraft(serializeOnboardingDraft(ticked))).toEqual(ticked)
+  })
+
+  it('resumes the marketing box unticked unless it was explicitly ticked', () => {
+    const { marketingOptIn: _omitted, ...older } = draft
+    expect(parseOnboardingDraft(JSON.stringify(older))?.marketingOptIn).toBe(false)
+    for (const value of ['true', 1, 'yes', null]) expect(parseOnboardingDraft(JSON.stringify({ ...draft, marketingOptIn: value }))?.marketingOptIn).toBe(false)
   })
 
   it('resumes a draft saved before the origin card with the origin unanswered', () => {

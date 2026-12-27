@@ -7,7 +7,7 @@ import type { ChangedRow } from '@/lib/inventory/raayonitChangedList'
 import type { useAdminT } from '@/lib/admin/translations'
 import { PRIMARY_BUTTON, SECONDARY_BUTTON } from '@/components/admin/formStyles'
 
-// The pieces of the review table (ChangesTable.tsx) and the new-business list (RaayonitCardsPanel.tsx): an updated business's before/after lines,
+// The pieces of the review table (ChangesTable.tsx) and the new-business list (PendingReviewTab.tsx): an updated business's before/after lines,
 // the single Approve with a quiet Ignore beside it, and a failed action shown inline under them. Hebrew names and addresses sit in
 // <bdi dir="auto">, phones and numbers in <bdi dir="ltr">. Only monochrome line icons.
 
@@ -31,10 +31,10 @@ export function linesOf(row: ChangedRow, lang: LabelLang): Line[] {
 }
 
 /** The one decision a row offers: Approve applies it; Ignore, quiet beside it, keeps things as they are. */
-export function ApproveIgnore({ t, busy, onApprove, onIgnore }: { t: T; busy: boolean; onApprove: () => void; onIgnore: () => void }) {
+export function ApproveIgnore({ t, busy, blocked = false, onApprove, onIgnore }: { t: T; busy: boolean; /** Approving is refused right now; ignoring still works. */ blocked?: boolean; onApprove: () => void; onIgnore: () => void }) {
   return (
     <span className="flex flex-col items-stretch gap-1 sm:items-start">
-      <button type="button" className={`${PRIMARY_BUTTON} min-h-11 w-full sm:w-auto`} disabled={busy} onClick={onApprove} data-testid="approve">{t('rc.tbl.approve')}</button>
+      <button type="button" className={`${PRIMARY_BUTTON} min-h-11 w-full sm:w-auto`} disabled={busy || blocked} onClick={onApprove} data-testid="approve">{t('rc.tbl.approve')}</button>
       <button type="button" className="inline-flex min-h-11 items-center justify-center rounded-lg px-2 text-[13px] text-adm-muted underline-offset-4 hover:text-adm-text hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-adm-accent disabled:opacity-50 sm:justify-start" disabled={busy} onClick={onIgnore} data-testid="ignore">{t('rc.tbl.ignore')}</button>
     </span>
   )

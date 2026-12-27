@@ -17,6 +17,8 @@ type T = ReturnType<typeof useAdminT>['t']
 
 export interface TableActions {
   busy: boolean
+  /** Rows whose approval the server refuses while Raayonit is hidden. */
+  isBlocked?: (row: ChangedRow) => boolean
   onApprove: (row: ChangedRow) => void
   onIgnore: (row: ChangedRow) => void
   onDismissError: (id: string) => void
@@ -70,7 +72,7 @@ function Notes({ row, t }: { row: ChangedRow; t: T }) {
 
 function Action({ row, t, actions }: { row: ChangedRow; t: T; actions?: TableActions }) {
   if (!actions) return <span className="text-xs text-adm-muted">{t(`rc.changed.status.${row.status}` as 'rc.changed.status.approved')}</span>
-  return <ApproveIgnore t={t} busy={actions.busy} onApprove={() => actions.onApprove(row)} onIgnore={() => actions.onIgnore(row)} />
+  return <ApproveIgnore t={t} busy={actions.busy} blocked={actions.isBlocked?.(row) ?? false} onApprove={() => actions.onApprove(row)} onIgnore={() => actions.onIgnore(row)} />
 }
 
 export default function ChangesTable({ rows, actions, errors = {}, testId = 'changes-table' }: { rows: readonly ChangedRow[]; actions?: TableActions; errors?: Record<string, RowError>; testId?: string }) {

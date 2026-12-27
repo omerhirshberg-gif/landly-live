@@ -259,14 +259,15 @@ describe('admin pills and scroll reveal', () => {
   const files = readdirSync('components/admin/inventory').filter((f) => f.endsWith('.tsx')).map((f) => `components/admin/inventory/${f}`)
   it('no count badge uses a margin on its bdi (it flips in Hebrew); the parent has a gap', () => {
     for (const f of files) expect(readFileSync(f, 'utf8'), f).not.toMatch(/<bdi[^>]*className="[^"]*\b(ms|me|ml|mr)-/)
-    const panel = readFileSync('components/admin/inventory/RaayonitCardsPanel.tsx', 'utf8')
-    expect((panel.match(/gap-2 rounded-full border/g) ?? []).length + (panel.match(/gap-2 whitespace-nowrap rounded-full/g) ?? []).length).toBeGreaterThanOrEqual(2)
+    expect(readFileSync('components/admin/inventory/InventoryTabs.tsx', 'utf8')).toMatch(/shrink-0 items-center gap-1\.5 whitespace-nowrap/)
+    expect(readFileSync('components/admin/inventory/BusinessesTab.tsx', 'utf8')).toMatch(/justify-center gap-1\.5 whitespace-nowrap/)
   })
   it('tabs, filters, details, accordions and expanded diffs scroll what they reveal into view', () => {
-    const panel = readFileSync('components/admin/inventory/RaayonitCardsPanel.tsx', 'utf8')
-    expect(panel).toContain("scrollRevealIntoView(panelRef.current, 'top')")
-    expect(panel).toContain('onToggle=')
-    expect(panel).toContain('scrollRevealIntoView(sec)')
+    expect(readFileSync('app/admin/inventory/page.tsx', 'utf8')).toContain("scrollRevealIntoView(panelRef.current, 'top')")
+    for (const f of ['PendingReviewTab', 'StockTab']) expect(readFileSync(`components/admin/inventory/${f}.tsx`, 'utf8'), f).toContain('onToggle=')
+    const businesses = readFileSync('components/admin/inventory/BusinessesTab.tsx', 'utf8')
+    expect(businesses).toContain("scrollRevealIntoView(listRef.current, 'top')")
+    expect(businesses).toContain('scrollRevealIntoView(sec)')
   })
   it('respects reduced motion and clears the sticky header', () => {
     const src = readFileSync('lib/admin/scrollReveal.ts', 'utf8')

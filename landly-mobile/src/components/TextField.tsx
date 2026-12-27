@@ -35,6 +35,8 @@ const EYE_OFF =
 // `shake` plays a short side-to-side shake each time it goes up while there's
 // an error (a submit that failed validation; web: lib/useShake.ts), skipped
 // under reduced motion.
+// `dense` packs a long form (Sign Up) onto one phone screen: a 44pt box (still
+// the minimum tap target) with 8 under it instead of 50 and 16.
 const HINT_COLOR = '#94A3B8'
 const BOX_BG = '#F8FAFC'
 const BOX_BORDER = '#E2E8F0'
@@ -53,6 +55,7 @@ export default function TextField({
   secureTextEntry,
   prefix,
   shake = 0,
+  dense = false,
   ...props
 }: TextInputProps & {
   label: string
@@ -64,6 +67,8 @@ export default function TextField({
   error?: string | null
   prefix?: ReactNode
   shake?: number
+  /** A 44pt box and tighter spacing, for a long form that should fit one screen. */
+  dense?: boolean
   /** Reaches the TextInput through ...props (React 19 passes ref as a prop). */
   ref?: Ref<TextInput>
 }) {
@@ -85,9 +90,9 @@ export default function TextField({
 
   const shakeStyle = useAnimatedStyle(() => ({ transform: [{ translateX: shift.get() }] }))
   return (
-    <View style={styles.wrap}>
-      {showLabel && <AppText style={styles.label}>{label}</AppText>}
-      <Animated.View style={[styles.field, focused && styles.fieldFocused, !!error && styles.fieldError, shakeStyle]}>
+    <View style={[styles.wrap, dense && styles.wrapDense]}>
+      {showLabel && <AppText style={[styles.label, dense && styles.labelDense]}>{label}</AppText>}
+      <Animated.View style={[styles.field, dense && styles.fieldDense, focused && styles.fieldFocused, !!error && styles.fieldError, shakeStyle]}>
         {prefix}
         {icon && (
           <Svg
@@ -123,7 +128,7 @@ export default function TextField({
             setFocused(false)
             onBlur?.(e)
           }}
-          style={[styles.input, { textAlign: isRtl ? 'right' : 'left', writingDirection: rtlText ? 'rtl' : 'ltr' }]}
+          style={[styles.input, dense && styles.inputDense, { textAlign: isRtl ? 'right' : 'left', writingDirection: rtlText ? 'rtl' : 'ltr' }]}
         />
         {secureTextEntry && (
           <Pressable
@@ -150,7 +155,9 @@ export default function TextField({
 
 const styles = StyleSheet.create({
   wrap: { marginBottom: 16 },
+  wrapDense: { marginBottom: 8 },
   label: { marginBottom: 6, fontSize: 12, fontWeight: '600', color: colors.textMuted },
+  labelDense: { marginBottom: 3, lineHeight: 16 },
   field: {
     minHeight: 50,
     flexDirection: 'row',
@@ -171,6 +178,7 @@ const styles = StyleSheet.create({
     }),
   },
   // Focus: brand border and a soft brand ring (iOS shadow; Android keeps the border).
+  fieldDense: { minHeight: 44, ...webOnly({ minHeight: 0, height: 44 }) },
   fieldFocused: {
     borderColor: FOCUS_BORDER,
     backgroundColor: colors.white,
@@ -197,4 +205,5 @@ const styles = StyleSheet.create({
     // (RN's outlineStyle type has no 'none'; react-native-web passes it through to CSS.)
     ...webOnly({ minHeight: 0, height: '100%', outlineWidth: 0, outlineStyle: 'none' as TextStyle['outlineStyle'] }),
   },
+  inputDense: { minHeight: 44, ...webOnly({ minHeight: 0 }) },
 })

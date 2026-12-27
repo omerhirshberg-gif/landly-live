@@ -1,6 +1,6 @@
 // Cleans the redemption terms of every Raayonit offer in a project: removes the section blurb that older builds copied into businesses with no notes
 // box of their own ("התו אינו תקף לארוחות עסקיות ולמשלוחים (אלא אם מצוין אחרת)") and deduplicates repeated lines (JAPAN JAPAN's takeaway line), in Hebrew and in
-// every stored translation. Idempotent: a card already clean is not written.
+// every stored translation, and splits a line that holds two conditions joined by an inline bullet ("… - …"). Idempotent: a card already clean is not written.
 //   npx esbuild scripts/fix-raayonit-terms.mts --bundle --platform=node --format=esm --packages=external --alias:@=. \
 //     --alias:server-only=./scripts/lib/emptyModule.mjs --outfile=node_modules/.cache/fix-terms.mjs && node node_modules/.cache/fix-terms.mjs --project landly-dev [--live]
 //   --live   write the difference (the default is a dry run that only prints it)
@@ -46,7 +46,8 @@ for (const d of snap.docs) {
       const entry = byField?.redemptionTerms
       if (!entry?.text) continue
       // cleanTermsText keeps each surviving line exactly as stored (a French line keeps its non-breaking spaces).
-      const cleaned = lines.length === 0 ? '' : cleanTermsText(entry.text)
+      // Cleaned against the Hebrew it was translated from, so a repeat the translation words differently ("voucher" / "token") goes too.
+      const cleaned = lines.length === 0 ? '' : cleanTermsText(entry.text, he)
       const hash = hashSource(nextHe)
       // Only a card whose Hebrew terms changed gets a new source hash; a translation that is already clean is left alone.
       if (cleaned === '' || cleaned !== entry.text || (patch.redemptionTerms !== undefined && entry.sourceHash !== hash)) {

@@ -12,7 +12,10 @@ export interface SignUpNames {
   agreedToTerms?: boolean
   /** The form's legal reader was scrolled through and accepted. */
   legalReviewed?: boolean
-  /** The sign-up form's optional marketing email checkbox (unticked by default). */
+  /**
+   * Sent by older app builds' sign-up forms only: the opt-in now has its own card in setup (OnboardingWizard
+   * 'updates', recorded with source 'onboarding'). Current forms leave it out, so a new account starts opted out.
+   */
   marketingOptIn?: boolean
 }
 
